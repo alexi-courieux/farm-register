@@ -28,6 +28,8 @@ export interface AnimalState {
   registered_at: string;
   status: AnimalStatus;
   exit?: { cause: string; at: string; party_id?: string };
+  /** Earlier exits of an animal that came back (bought back, found), oldest first. */
+  past_exits: { cause: string; at: string; party_id?: string; returned_at: string }[];
   identifiers: Identifier[];
   group_ids: string[];
   offspring_ids: string[];

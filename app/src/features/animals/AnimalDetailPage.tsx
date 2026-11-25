@@ -88,6 +88,12 @@ export function AnimalDetailPage() {
       />
       <Flash />
 
+      {(a.status === 'exited' || a.status === 'away') && recordable.includes('core.movement') ? (
+        <Button asChild size="lg" className="h-12">
+          <Link to={`/record?type=core.movement&animal=${a.id}&direction=in`}>{t('animals.bringBack')}</Link>
+        </Button>
+      ) : null}
+
       {quick.length && a.status !== 'exited' && a.status !== 'stillborn' ? (
         <div className="flex flex-wrap gap-2">
           {quick.map((type) => (
@@ -117,6 +123,11 @@ export function AnimalDetailPage() {
             ) : null}
             {a.origin ? <Row label={labels.field('core.subject_registered', 'origin')}>{labels.enumValue('origin', a.origin)}</Row> : null}
             {a.weight ? <Row label={labels.field('core.weighing', 'weight_kg')}>{t('animals.weightAt', { weight: labels.weight(a.weight.kg), date: labels.date(a.weight.at) })}</Row> : null}
+            {a.past_exits.map((x, n) => (
+              <Row key={n} label={t('animals.leftEarlier')}>
+                {t('animals.pastExit', { cause: labels.enumValue('cause', x.cause), date: labels.date(x.at), back: labels.date(x.returned_at) })}
+              </Row>
+            ))}
             {a.exit ? <Row label={labels.field('core.exit', 'cause')}>{t('animals.causeAt', { cause: labels.enumValue('cause', a.exit.cause), date: labels.date(a.exit.at) })}</Row> : null}
           </dl>
         </Section>

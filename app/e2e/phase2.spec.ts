@@ -194,6 +194,21 @@ test('phase 2: a goat herd recorded offline', async ({ page, context }) => {
     await expect(page.getByText('Kids born')).toBeVisible();
   });
 
+  await test.step('a sold animal is bought back: same animal, sale kept in its history', async () => {
+    // Registering her ear tag again points to the animal that left instead of making a duplicate.
+    await go(page, 'Animals');
+    await page.getByRole('link', { name: 'Register an animal' }).click();
+    await page.getByLabel('Official ID (ear tag)').fill('FR12345600002');
+    await page.getByRole('link', { name: 'Bring Noisette back' }).click();
+    await expect(page.getByLabel('Direction')).toHaveValue('in');
+    await expect(page.getByLabel('Reason')).toHaveValue('purchase');
+    await page.getByLabel('Contact').selectOption({ label: 'Martin · 87654321' });
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Noisette' })).toBeVisible();
+    await expect(page.getByText('Left', { exact: true })).toHaveCount(0);
+    await expect(page.getByText(/Sale on .*, back on /)).toBeVisible();
+  });
+
   await test.step('an employee cannot record a sale', async () => {
     await go(page, 'Settings');
     await page.getByLabel('Name', { exact: true }).fill('Sam');

@@ -176,11 +176,11 @@ export interface IdentificationPayload {
   reason?: 'initial' | 'replacement' | 'correction' | 'other';
 }
 /**
- * Animals arrive on or leave the holding without leaving the register for good (purchase arrival, pasture elsewhere, show, loan). Definitive departures are core.exit.
+ * Animals arrive on or leave the holding. Out: temporary departures (pasture elsewhere, quarantine, show, loan); the animal stays in the register as away. In: back from a temporary departure, bought in, or found. A movement in also brings back an animal that had left for good (sold and bought back, lost and found); its previous exit stays in its history. Definitive departures are core.exit.
  */
 export interface MovementPayload {
   direction: 'in' | 'out';
-  reason?: 'purchase' | 'return' | 'pasture' | 'show' | 'loan' | 'other';
+  reason?: 'purchase' | 'return' | 'found' | 'pasture' | 'quarantine' | 'show' | 'loan' | 'other';
   /**
    * Seller, origin or destination.
    */

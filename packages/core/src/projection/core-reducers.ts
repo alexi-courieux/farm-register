@@ -53,9 +53,10 @@ function animals(state: ProjectionState, event: Pick<FarmEvent, 'subjects'>): An
   return result;
 }
 
-function newAnimal(fields: Omit<AnimalState, 'kind' | 'identifiers' | 'group_ids' | 'offspring_ids' | 'parturitions' | 'treatment_count' | 'withdrawal' | 'vaccinations' | 'attributes' | 'event_ids'> & Partial<Pick<AnimalState, 'attributes'>>): AnimalState {
+function newAnimal(fields: Omit<AnimalState, 'kind' | 'past_exits' | 'identifiers' | 'group_ids' | 'offspring_ids' | 'parturitions' | 'treatment_count' | 'withdrawal' | 'vaccinations' | 'attributes' | 'event_ids'> & Partial<Pick<AnimalState, 'attributes'>>): AnimalState {
   return {
     kind: 'animal',
+    past_exits: [],
     identifiers: [],
     group_ids: [],
     offspring_ids: [],
@@ -230,7 +231,13 @@ const reducers: { [K in CoreEvent['type']]?: Reducer<K> } = {
 
   'core.movement': (state, e) => {
     for (const a of animals(state, e)) {
-      if (a.status === 'exited' || a.status === 'stillborn') continue;
+      if (a.status === 'stillborn') continue;
+      if (a.status === 'exited') {
+        // Back on the farm after leaving for good (bought back, found): same animal, its exit kept in history.
+        if (e.payload.direction !== 'in') continue;
+        if (a.exit) a.past_exits.push({ ...a.exit, returned_at: e.occurred_at });
+        a.exit = undefined;
+      }
       a.status = e.payload.direction === 'in' ? 'present' : 'away';
     }
   },
@@ -279,7 +286,8 @@ export function trackSubjects(state: ProjectionState, event: FarmEvent): void {
       if (!CREATES_SUBJECTS.has(event.type)) state.issues.push({ event_id: event.id, code: 'unknown_subject', subject_id: ref.id });
       continue;
     }
-    if (s.kind === 'animal' && (s.status === 'exited' || s.status === 'stillborn') && !ALLOWED_AFTER_EXIT.has(event.type) && !CREATES_SUBJECTS.has(event.type)) {
+    const comesBack = event.type === 'core.movement' && event.payload['direction'] === 'in' && s.kind === 'animal' && s.status === 'exited';
+    if (s.kind === 'animal' && (s.status === 'exited' || s.status === 'stillborn') && !comesBack && !ALLOWED_AFTER_EXIT.has(event.type) && !CREATES_SUBJECTS.has(event.type)) {
       state.issues.push({ event_id: event.id, code: 'event_after_exit', subject_id: ref.id });
     }
   }

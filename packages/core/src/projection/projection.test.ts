@@ -159,6 +159,45 @@ describe('groups', () => {
   });
 });
 
+describe('animals that leave and come back', () => {
+  it('a temporary departure (quarantine elsewhere) makes the animal away, then present', () => {
+    const out = ev('core.movement', { at: '2025-04-01', subjects: [animal(DOE)], payload: { direction: 'out', reason: 'quarantine', holding_number: '99999999' } });
+    const back = ev('core.movement', { at: '2025-04-21', subjects: [animal(DOE)], payload: { direction: 'in', reason: 'return' } });
+    expect(animalOf(run([...goatHerd(), out]), DOE).status).toBe('away');
+    const state = run([...goatHerd(), out, back]);
+    expect(animalOf(state, DOE).status).toBe('present');
+    expect(state.issues).toEqual([]);
+  });
+
+  it('sold and bought back: the same animal, with its sale kept in its history', () => {
+    const sale = ev('core.exit', { at: '2025-06-01', subjects: [animal(DOE)], payload: { cause: 'sale', party_id: BUYER } });
+    const buyBack = ev('core.movement', { at: '2025-09-01', subjects: [animal(DOE)], payload: { direction: 'in', reason: 'purchase', party_id: BUYER } });
+    const state = run([...goatHerd(), sale, buyBack]);
+    const doe = animalOf(state, DOE);
+    expect(doe.status).toBe('present');
+    expect(doe.exit).toBeUndefined();
+    expect(doe.past_exits).toEqual([{ cause: 'sale', at: '2025-06-01T08:00:00Z', party_id: BUYER, returned_at: '2025-09-01T08:00:00Z' }]);
+    expect(doe.event_ids).toEqual(expect.arrayContaining([sale.id, buyBack.id]));
+    expect(state.issues).toEqual([]);
+  });
+
+  it('lost and found, then sold again', () => {
+    const lost = ev('core.exit', { at: '2025-05-01', subjects: [animal(DOE)], payload: { cause: 'lost' } });
+    const found = ev('core.movement', { at: '2025-05-03', subjects: [animal(DOE)], payload: { direction: 'in', reason: 'found' } });
+    const sale = ev('core.exit', { at: '2025-10-01', subjects: [animal(DOE)], payload: { cause: 'sale', party_id: BUYER } });
+    const doe = animalOf(run([...goatHerd(), lost, found, sale]), DOE);
+    expect(doe).toMatchObject({ status: 'exited', exit: { cause: 'sale' }, past_exits: [{ cause: 'lost', returned_at: '2025-05-03T08:00:00Z' }] });
+  });
+
+  it('still flags other entries about an animal that left, including a departure', () => {
+    const sale = ev('core.exit', { at: '2025-06-01', subjects: [animal(DOE)], payload: { cause: 'sale', party_id: BUYER } });
+    const out = ev('core.movement', { at: '2025-07-01', subjects: [animal(DOE)], payload: { direction: 'out', reason: 'pasture' } });
+    const state = run([...goatHerd(), sale, out]);
+    expect(state.issues.map((i) => i.code)).toEqual(['event_after_exit']);
+    expect(animalOf(state, DOE).status).toBe('exited');
+  });
+});
+
 describe('corrections and voids', () => {
   const weighing = ev('core.weighing', { id: uid(100), at: '2025-05-01', subjects: [animal(DOE)], payload: { weight_kg: 40 } });
   const fix1 = ev('core.correction', { id: uid(101), at: '2025-05-02', recorded_at: '2025-05-02T09:00:00Z', subjects: [animal(DOE)], payload: { target_event_id: uid(100), reason: 'Typo', changes: { payload: { weight_kg: 42 } } } });

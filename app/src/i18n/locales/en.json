@@ -141,7 +141,14 @@
     "causeAt": "{{cause}} · {{date}}",
     "addNationalId": "Add the official ID",
     "addEid": "Add the electronic ID",
-    "correctDetails": "Correct the details"
+    "correctDetails": "Correct the details",
+    "bringBack": "Back on the farm",
+    "bringBackNamed": "Bring {{name}} back",
+    "openNamed": "Open {{name}}",
+    "leftEarlier": "Left earlier",
+    "pastExit": "{{cause}} on {{date}}, back on {{back}}",
+    "idBelongsToExited": "This ear tag belongs to {{name}}, who left the farm. If it is the same animal coming back, bring it back instead of registering it again.",
+    "idBelongsTo": "This ear tag already belongs to {{name}}."
   },
   "groups": {
     "title": "Groups",
@@ -350,7 +357,9 @@
       "return": "Return",
       "pasture": "Pasture",
       "show": "Show",
-      "loan": "Loan"
+      "loan": "Loan",
+      "found": "Found",
+      "quarantine": "Quarantine"
     },
     "ease": {
       "unassisted": "Without help",

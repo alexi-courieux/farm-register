@@ -34,12 +34,23 @@ export function RecordEventPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const labels = useLabels();
-  const { events } = useFarm();
+  const { events, projection } = useFarm();
   const types = useRecordableTypes();
   const type = params.get('type');
   const animal = params.get('animal') ?? undefined;
   const scheme = params.get('scheme') ?? undefined;
   const correctId = params.get('correct');
+
+  /** Prefilled values from the link that opened the form ("Add the official ID", "Back on the farm"). */
+  const initialValuesFor = (ty: string): Record<string, string> => {
+    if (ty === 'core.identification' && scheme) return { scheme, reason: 'initial', ...(scheme === 'national_id' ? { carrier: 'ear_tag' } : {}) };
+    if (ty === 'core.movement' && params.get('direction') === 'in') {
+      const s = animal ? projection?.subjects.get(animal) : undefined;
+      const cause = s?.kind === 'animal' && s.status === 'exited' ? s.exit?.cause : undefined;
+      return { direction: 'in', reason: cause === 'lost' ? 'found' : cause === 'sale' ? 'purchase' : 'return' };
+    }
+    return {};
+  };
 
   const correcting = useMemo(() => (correctId ? effectiveEvents(events).events.find((e) => e.id === correctId) : undefined), [correctId, events]);
 
@@ -97,7 +108,7 @@ export function RecordEventPage() {
   return (
     <section className="max-w-xl">
       <PageHeader title={labels.eventType(type)} />
-      {type === 'core.birth' ? <BirthForm damId={animal} onDone={done} /> : <EventForm key={type} type={type} initialAnimals={animal ? [animal] : []} initialValues={type === 'core.identification' && scheme ? { scheme, reason: 'initial', ...(scheme === 'national_id' ? { carrier: 'ear_tag' } : {}) } : {}} onDone={done} />}
+      {type === 'core.birth' ? <BirthForm damId={animal} onDone={done} /> : <EventForm key={type} type={type} initialAnimals={animal ? [animal] : []} initialValues={initialValuesFor(type)} onDone={done} />}
     </section>
   );
 }

@@ -141,7 +141,14 @@
     "causeAt": "{{cause}} · {{date}}",
     "addNationalId": "Ajouter le numéro officiel",
     "addEid": "Ajouter le numéro électronique",
-    "correctDetails": "Corriger les informations"
+    "correctDetails": "Corriger les informations",
+    "bringBack": "Retour sur l'exploitation",
+    "bringBackNamed": "Faire revenir {{name}}",
+    "openNamed": "Ouvrir {{name}}",
+    "leftEarlier": "Sortie précédente",
+    "pastExit": "{{cause}} le {{date}}, revenu le {{back}}",
+    "idBelongsToExited": "Cette boucle appartient à {{name}}, sorti de l'exploitation. Si c'est le même animal qui revient, faites-le revenir au lieu de l'enregistrer une seconde fois.",
+    "idBelongsTo": "Cette boucle appartient déjà à {{name}}."
   },
   "groups": {
     "title": "Lots",
@@ -350,7 +357,9 @@
       "return": "Retour",
       "pasture": "Pâturage",
       "show": "Concours",
-      "loan": "Prêt"
+      "loan": "Prêt",
+      "found": "Retrouvé",
+      "quarantine": "Quarantaine"
     },
     "ease": {
       "unassisted": "Sans aide",

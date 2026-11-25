@@ -144,7 +144,7 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
       {animalRule ? (
         singleAnimal ? (
           <Field label={t('record.animal')} htmlFor="event-animal" required error={subjectError ? issueText(subjectError) : undefined}>
-            <AnimalSelect id="event-animal" value={animalIds[0] ?? ''} onChange={(v) => setAnimalIds(v ? [v] : [])} required filter={{ includeExited: !!correcting }} />
+            <AnimalSelect id="event-animal" value={animalIds[0] ?? ''} onChange={(v) => setAnimalIds(v ? [v] : [])} required filter={{ includeExited: !!correcting || type === 'core.movement' }} />
           </Field>
         ) : (
           <fieldset className="space-y-2">
@@ -152,7 +152,7 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
               {t('record.animals')}
               {animalRule.min ? ' *' : ''}
             </legend>
-            <AnimalMultiSelect value={animalIds} onChange={setAnimalIds} filter={{ includeExited: !!correcting }} />
+            <AnimalMultiSelect value={animalIds} onChange={setAnimalIds} filter={{ includeExited: !!correcting || type === 'core.movement' }} />
             {subjectError ? <p className="text-sm text-destructive">{issueText(subjectError)}</p> : null}
           </fieldset>
         )

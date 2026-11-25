@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /** Register an animal already on the farm or bought in: registration + its official IDs, in one atomic save. */
-import { normalizeIdentifier, uuidv7, type ValidationIssue } from '@farm-register/core';
+import { normalizeIdentifier, uuidv7, type AnimalState, type ValidationIssue } from '@farm-register/core';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { Field, NativeSelect, Notice, PageHeader } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -20,7 +20,7 @@ export function RegisterAnimalPage() {
   const { t } = useTranslation();
   const store = useFarmStore();
   const navigate = useNavigate();
-  const { registry } = useFarm();
+  const { registry, projection } = useFarm();
   const labels = useLabels();
   const issueText = useIssueText();
   const species = registry?.species ?? [];
@@ -72,6 +72,11 @@ export function RegisterAnimalPage() {
     return issue ? issueText(issue) : undefined;
   };
   const idError = errors.find((e) => e.code === 'invalid_identifier');
+  const typedId = normalizeIdentifier(form.national);
+  const existing =
+    typedId.length >= 6
+      ? [...(projection?.subjects.values() ?? [])].find((s): s is AnimalState => s.kind === 'animal' && s.identifiers.some((i) => !i.replaced_at && normalizeIdentifier(i.value) === typedId))
+      : undefined;
 
   return (
     <section>
@@ -93,6 +98,21 @@ export function RegisterAnimalPage() {
         <Field label={t('animals.nationalId')} htmlFor="reg-national" help={t('animals.nationalIdHelp')} error={idError ? issueText(idError) : undefined}>
           <Input id="reg-national" value={form.national} autoCapitalize="characters" onChange={(e) => set({ national: e.target.value })} className="h-11 text-base" />
         </Field>
+        {existing ? (
+          <Notice tone="warning">
+            <p>{existing.status === 'exited' ? t('animals.idBelongsToExited', { name: existing.name ?? typedId }) : t('animals.idBelongsTo', { name: existing.name ?? typedId })}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {existing.status === 'exited' ? (
+                <Button asChild className="h-11">
+                  <Link to={`/record?type=core.movement&animal=${existing.id}&direction=in`}>{t('animals.bringBackNamed', { name: existing.name ?? typedId })}</Link>
+                </Button>
+              ) : null}
+              <Button asChild variant="outline" className="h-11">
+                <Link to={`/animals/${existing.id}`}>{t('animals.openNamed', { name: existing.name ?? typedId })}</Link>
+              </Button>
+            </div>
+          </Notice>
+        ) : null}
         <Field label={labels.field('core.subject_registered', 'sex')} htmlFor="reg-sex" required error={fieldError('sex')}>
           <NativeSelect id="reg-sex" value={form.sex} onChange={(e) => set({ sex: e.target.value })}>
             <option value="">{t('common.choose')}</option>
