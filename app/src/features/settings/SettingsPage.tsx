@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { CheckboxRow, Field, NativeSelect, Notice, PageHeader } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { useCan, useFarm, useFarmStore } from '@/data/farm-context';
 import { BUILT_IN_MODULES, COUNTRY_MODULES, SPECIES_MODULES } from '@/data/modules';
 import { moduleNamespace } from '@/i18n/modules';
@@ -29,7 +30,7 @@ export function SettingsPage() {
   const can = useCan();
   const manage = can('farm.settings');
   const members = can('members.manage');
-  const [farmForm, setFarmForm] = useState({ name: farm?.name ?? '', holding: farm?.holding_number ?? '' });
+  const [farmForm, setFarmForm] = useState({ name: farm?.name ?? '', holding: farm?.holding_number ?? '', address: farm?.address ?? '', holder: farm?.holder ?? '' });
   const [user, setUser] = useState({ name: '', role: 'employee', pin: '' });
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string }>();
 
@@ -38,7 +39,7 @@ export function SettingsPage() {
   const saveFarm = async (e: FormEvent) => {
     e.preventDefault();
     try {
-      await store.updateFarm({ name: farmForm.name.trim(), holding_number: farmForm.holding.trim() || undefined });
+      await store.updateFarm({ name: farmForm.name.trim(), holding_number: farmForm.holding.trim() || undefined, address: farmForm.address.trim() || undefined, holder: farmForm.holder.trim() || undefined });
       setMessage({ tone: 'success', text: t('common.saved') });
     } catch (err) {
       setMessage({ tone: 'error', text: t('common.error', { message: err instanceof Error ? err.message : String(err) }) });
@@ -69,6 +70,12 @@ export function SettingsPage() {
             </Field>
             <Field label={t('setup.holdingNumber')} htmlFor="farm-holding">
               <Input id="farm-holding" value={farmForm.holding} onChange={(e) => setFarmForm({ ...farmForm, holding: e.target.value })} className="h-11 text-base" />
+            </Field>
+            <Field label={t('settings.address')} htmlFor="farm-address" help={t('settings.addressHelp')}>
+              <Textarea id="farm-address" value={farmForm.address} rows={2} onChange={(e) => setFarmForm({ ...farmForm, address: e.target.value })} className="text-base" />
+            </Field>
+            <Field label={t('settings.holder')} htmlFor="farm-holder">
+              <Input id="farm-holder" value={farmForm.holder} onChange={(e) => setFarmForm({ ...farmForm, holder: e.target.value })} className="h-11 text-base" />
             </Field>
             <Button type="submit" className="h-11">
               {t('common.save')}

@@ -36,7 +36,7 @@ export interface ArchiveManifest {
   format: typeof ARCHIVE_FORMAT;
   version: number;
   exported_at: string;
-  farm: { id: string; name: string; country: string; holding_number?: string };
+  farm: { id: string; name: string; country: string; holding_number?: string; address?: string; holder?: string };
   enabled_modules: string[];
   users: ArchiveUser[];
 }

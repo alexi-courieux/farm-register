@@ -47,6 +47,8 @@ export function ExportsPage() {
           cover: [
             farm?.name ?? '',
             t('exports.cover.holding', { value: farm?.holding_number ?? '–' }),
+            t('exports.cover.address', { value: farm?.address ?? '–' }),
+            t('exports.cover.holder', { value: farm?.holder ?? '–' }),
             t('exports.cover.species', { value: species.join(', ') }),
             t('exports.cover.vets', { value: vets.join(', ') || '–' }),
             t('exports.cover.period', { from: from ? labels.date(from) : t('exports.cover.start'), to: labels.date(to) }),

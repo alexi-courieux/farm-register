@@ -227,7 +227,10 @@
     "rebuildHelp": "Recalcule chaque animal à partir de l'historique enregistré. À utiliser si quelque chose semble faux.",
     "rebuilt": "Recalculé à partir de {{count}} saisies.",
     "eventsCount": "{{count}} saisies enregistrées sur cet appareil.",
-    "troubleshooting": "Dépannage"
+    "troubleshooting": "Dépannage",
+    "address": "Adresse de l'exploitation",
+    "addressHelp": "Imprimée sur le registre.",
+    "holder": "Nom et adresse du détenteur (si différents)"
   },
   "notFound": {
     "title": "Page introuvable",
@@ -599,7 +602,9 @@
       "vets": "Vétérinaires : {{value}}",
       "period": "Période : du {{from}} au {{to}}",
       "start": "début du registre",
-      "printed": "Imprimé le {{date}} par {{name}}"
+      "printed": "Imprimé le {{date}} par {{name}}",
+      "address": "Adresse : {{value}}",
+      "holder": "Détenteur : {{value}}"
     },
     "signatures": {
       "title": "Visites et contrôles",

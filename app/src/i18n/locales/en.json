@@ -227,7 +227,10 @@
     "rebuildHelp": "Recomputes every animal from the recorded history. Use it if something looks wrong.",
     "rebuilt": "Rebuilt from {{count}} entries.",
     "eventsCount": "{{count}} entries recorded on this device.",
-    "troubleshooting": "Troubleshooting"
+    "troubleshooting": "Troubleshooting",
+    "address": "Farm address",
+    "addressHelp": "Printed on the register.",
+    "holder": "Holder's name and address (if not the farm's)"
   },
   "notFound": {
     "title": "Page not found",
@@ -599,7 +602,9 @@
       "vets": "Vets: {{value}}",
       "period": "Period: {{from}} to {{to}}",
       "start": "start of the register",
-      "printed": "Printed on {{date}} by {{name}}"
+      "printed": "Printed on {{date}} by {{name}}",
+      "address": "Address: {{value}}",
+      "holder": "Holder: {{value}}"
     },
     "signatures": {
       "title": "Visits and inspections",

@@ -33,6 +33,9 @@ export interface Farm {
   name: string;
   country: string;
   holding_number?: string;
+  /** Farm address and the holder's name and address, for the register's cover page (FR arrêté of 5 June 2000, art. 4). */
+  address?: string;
+  holder?: string;
 }
 
 export interface LocalUser {
@@ -259,7 +262,7 @@ export class FarmStore {
     if (owner) this.set({ currentUser: owner });
   }
 
-  async updateFarm(patch: Partial<Pick<Farm, 'name' | 'holding_number'>>): Promise<void> {
+  async updateFarm(patch: Partial<Pick<Farm, 'name' | 'holding_number' | 'address' | 'holder'>>): Promise<void> {
     const farm = this.requireFarm();
     this.setSetting('farm', JSON.stringify({ ...farm, ...patch }));
     await this.persist();
@@ -500,8 +503,8 @@ export class FarmStore {
     const at = this.nowIso();
     this.sql.transaction(() => {
       if (!current) {
-        const { id, name, country, holding_number } = manifest.farm;
-        this.setSetting('farm', JSON.stringify({ id, name, country, ...(holding_number ? { holding_number } : {}) }));
+        const { id } = manifest.farm;
+        this.setSetting('farm', JSON.stringify(manifest.farm));
         const available = new Set(this.options.modules.map((m) => m.id));
         for (const m of manifest.enabled_modules) if (available.has(m)) this.sql.run('INSERT OR IGNORE INTO modules_enabled (farm_id, module_id, enabled_at) VALUES (?, ?, ?)', [id, m, at]);
         const owner = manifest.users.find((u) => u.role === 'owner' && !u.disabled_at);
