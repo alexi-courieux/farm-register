@@ -12,6 +12,8 @@ import { defineModule, MODULE_API_VERSION } from '@farm-register/module-sdk';
 const SOURCE_CATTLE = 'https://idele.fr/fileadmin/medias/Images/ITA-identification/Plaquette_RFID_bovine_bd.pdf';
 const SOURCE_GOATS = 'https://tarn.gouv.fr/contenu/telechargement/12153/121174/file/plaquetteidentificationcaprine.pdf';
 const SOURCE_REGISTER = 'docs/regulations/fr/register.md';
+const SOURCE_EU_2021_520 = 'https://eur-lex.europa.eu/eli/reg_impl/2021/520/oj/eng';
+const SOURCE_GOAT_ARRETE = 'https://legifrance.gouv.fr/loda/id/JORFTEXT000000633936/';
 const SOURCE_ARRETE_2000 = 'https://www.legifrance.gouv.fr/loda/id/LEGITEXT000005629556';
 
 export const frModule = defineModule({
@@ -75,6 +77,86 @@ export const frModule = defineModule({
       severity: 'warning',
       message: 'requirement.exit_party',
       source: SOURCE_REGISTER,
+    },
+  ],
+  // Notification deadlines (docs/regulations/fr/register.md, "Deadlines used by reminders").
+  // The app can't see the EdE/BDNI, so the farmer marks each one done. Deadlines can change at
+  // short notice (goats: 48 hours in spring 2026), which is why they are data with a source.
+  reads: ['core.birth', 'core.movement', 'core.exit'],
+  reminders: [
+    {
+      // Two ear tags within 20 days of birth, then notify within 7 days of tagging (27 days at
+      // most). A DGAL instruction quotes 21 days: to verify. Reminding at 20 days covers both.
+      id: 'cattle_birth',
+      title: 'reminder.cattle_birth',
+      from: { event: 'core.birth' },
+      offsetDays: 20,
+      window: { before: 20, after: 14 },
+      species: ['cattle'],
+      scope: 'register.write',
+      source: SOURCE_EU_2021_520,
+    },
+    {
+      id: 'cattle_entry',
+      title: 'reminder.notify_entry',
+      from: { event: 'core.movement', when: { field: 'direction', in: ['in'] } },
+      offsetDays: 7,
+      window: { before: 7, after: 14 },
+      species: ['cattle'],
+      scope: 'register.write',
+      source: SOURCE_EU_2021_520,
+    },
+    {
+      id: 'cattle_exit',
+      title: 'reminder.notify_exit',
+      from: { event: 'core.movement', when: { field: 'direction', in: ['out'] } },
+      offsetDays: 7,
+      window: { before: 7, after: 14 },
+      species: ['cattle'],
+      scope: 'register.write',
+      source: SOURCE_EU_2021_520,
+    },
+    {
+      // Every cattle exit, deaths included (using the date of death).
+      id: 'cattle_exit_final',
+      title: 'reminder.notify_exit',
+      from: { event: 'core.exit' },
+      offsetDays: 7,
+      window: { before: 7, after: 14 },
+      species: ['cattle'],
+      scope: 'register.write',
+      source: SOURCE_EU_2021_520,
+    },
+    {
+      id: 'goat_entry',
+      title: 'reminder.notify_entry',
+      from: { event: 'core.movement', when: { field: 'direction', in: ['in'] } },
+      offsetDays: 7,
+      window: { before: 7, after: 14 },
+      species: ['goat'],
+      scope: 'register.write',
+      source: SOURCE_GOAT_ARRETE,
+    },
+    {
+      id: 'goat_exit',
+      title: 'reminder.notify_exit',
+      from: { event: 'core.movement', when: { field: 'direction', in: ['out'] } },
+      offsetDays: 7,
+      window: { before: 7, after: 14 },
+      species: ['goat'],
+      scope: 'register.write',
+      source: SOURCE_GOAT_ARRETE,
+    },
+    {
+      // Goat deaths are notified by the rendering company; sales and slaughter by the holder.
+      id: 'goat_exit_final',
+      title: 'reminder.notify_exit',
+      from: { event: 'core.exit', when: { field: 'cause', in: ['sale', 'slaughter'] } },
+      offsetDays: 7,
+      window: { before: 7, after: 14 },
+      species: ['goat'],
+      scope: 'register.write',
+      source: SOURCE_GOAT_ARRETE,
     },
   ],
   exports: [
@@ -158,6 +240,9 @@ export const frModule = defineModule({
       'id.goat_legacy': 'French goat ID, tagged before July 2005',
       'requirement.movement_party': 'The French register records where animals come from or go to.',
       'requirement.exit_party': 'The French register records the buyer or slaughterhouse.',
+      "reminder.cattle_birth": "Tag {{animal}}'s calf and notify the birth to the EdE",
+      "reminder.notify_entry": "Notify the arrival of {{animal}} to the EdE",
+      "reminder.notify_exit": "Notify the departure of {{animal}} to the EdE",
       "export.registre": "Farm register (registre d'élevage)",
       "export.registre_help": "Inventory, movements and treatments, in date order, to print and file with the paper register.",
       "export.inventory": "Animals on the farm",
@@ -205,6 +290,9 @@ export const frModule = defineModule({
       'id.goat_legacy': 'Numéro national caprin, identifié avant juillet 2005',
       'requirement.movement_party': "Le registre d'élevage indique la provenance ou la destination des animaux.",
       'requirement.exit_party': "Le registre d'élevage indique l'acheteur ou l'abattoir.",
+      "reminder.cattle_birth": "Boucler le veau de {{animal}} et notifier la naissance à l'EdE",
+      "reminder.notify_entry": "Notifier l'entrée de {{animal}} à l'EdE",
+      "reminder.notify_exit": "Notifier la sortie de {{animal}} à l'EdE",
       "export.registre": "Registre d'élevage",
       "export.registre_help": "Inventaire, entrées et sorties, soins et traitements, par ordre chronologique, à imprimer et à joindre au registre papier.",
       "export.inventory": "Animaux présents",

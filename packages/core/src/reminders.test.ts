@@ -98,4 +98,25 @@ describe('reminders', () => {
       expect(() => createRegistry([...builtInRegistry().modules, bad])).toThrow(RegistryError);
     });
   });
+
+  describe('fr notification deadlines', () => {
+    const COW = uid(20);
+    const fr = (log: FarmEvent[], today: string) => remindersOn(log, today).filter((r) => r.moduleId === 'fr').map((r) => [r.rule, r.due, r.animal_id]);
+
+    it('asks to notify goat movements and sales within 7 days, not deaths (the rendering company does)', () => {
+      const out = ev('core.movement', { at: '2025-05-01', subjects: [animal(DOE)], payload: { direction: 'out', reason: 'pasture' } });
+      expect(fr([reg(DOE), out], '2025-05-03')).toEqual([['goat_exit', '2025-05-08', DOE]]);
+      const death = ev('core.exit', { at: '2025-05-01', subjects: [animal(DOE)], payload: { cause: 'death' } });
+      expect(fr([reg(DOE), death], '2025-05-03')).toEqual([]);
+      const sale = ev('core.exit', { at: '2025-05-01', subjects: [animal(DOE)], payload: { cause: 'sale' } });
+      expect(fr([reg(DOE), sale], '2025-05-03')).toEqual([['goat_exit_final', '2025-05-08', DOE]]);
+    });
+
+    it('asks to notify every cattle exit, deaths included, even though the animal has left', () => {
+      const cow = ev('core.subject_registered', { at: '2025-01-01', subjects: [animal(COW)], payload: { species: 'cattle', sex: 'female' } });
+      const death = ev('core.exit', { at: '2025-05-01', subjects: [animal(COW)], payload: { cause: 'death' } });
+      expect(fr([cow, death], '2025-05-10')).toEqual([['cattle_exit_final', '2025-05-08', COW]]);
+      expect(fr([cow, death], '2025-05-23')).toEqual([]);
+    });
+  });
 });

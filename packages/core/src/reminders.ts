@@ -102,11 +102,13 @@ function moduleReminders(rule: ReminderRule & { moduleId: string }, state: Proje
       if (due) out.push(make({ ...base, animal_id: a.id, due }, today, rule.window));
     }
   } else if ('event' in rule.from) {
-    const { event: type, date = 'occurred_at' } = rule.from;
+    const { event: type, date = 'occurred_at', when } = rule.from;
     for (const e of events) {
       if (e.type !== type) continue;
-      // About the first animal of the event that is still in the herd and matches (for a birth: the mother).
-      const a = e.subjects.map((s) => state.subjects.get(s.id)).find((s): s is AnimalState => s?.kind === 'animal' && inHerd(s) && matchesAnimal(rule, s));
+      if (when && !when.in.includes(getPath(e.payload, when.field) as never)) continue;
+      // About the first animal of the event that matches (for a birth: the mother). It may have
+      // left since: an exit still has to be notified.
+      const a = e.subjects.map((s) => state.subjects.get(s.id)).find((s): s is AnimalState => s?.kind === 'animal' && s.status !== 'stillborn' && matchesAnimal(rule, s));
       const due = a ? dueFrom(getPath(e, date)) : undefined;
       if (a && due) out.push(make({ ...base, animal_id: a.id, event_id: e.id, due }, today, rule.window));
     }

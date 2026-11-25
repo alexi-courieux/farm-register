@@ -191,7 +191,7 @@ export interface ReminderRule {
   title: I18nKey;
   from:
     | { animal: string }
-    | { event: string; date?: string }
+    | { event: string; date?: string; when?: { field: string; in: readonly JsonPrimitive[] } }
     | { record: string; field: string };
   offsetDays?: number;
   window: { before: number; after: number };
