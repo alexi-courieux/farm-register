@@ -67,7 +67,16 @@ export function HerdPage() {
 
       <Flash />
       {animals.length ? <FindAnimal /> : null}
-      {animals.length === 0 ? <p className="rounded-lg border border-dashed p-8 text-center text-muted-foreground">{t('herd.empty')}</p> : null}
+      {animals.length === 0 ? (
+        <div className="space-y-3 rounded-lg border border-dashed p-8 text-center text-muted-foreground">
+          <p>{t('herd.empty')}</p>
+          {can('register.write') ? (
+            <Button asChild variant="outline" className="h-11">
+              <Link to="/import">{t('import.link')}</Link>
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
 
       <RemindersList />
 

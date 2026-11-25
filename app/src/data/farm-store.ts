@@ -58,6 +58,18 @@ export interface FarmSnapshot {
   currentUser?: LocalUser;
   /** Reminders marked done on this device (keys from evaluateReminders). */
   doneReminders: readonly string[];
+  /** Herd imports done on this device, newest first. */
+  imports: readonly ImportBatch[];
+}
+
+export interface ImportBatch {
+  id: string;
+  at: string;
+  file: string;
+  author: string;
+  animals: number;
+  event_ids: string[];
+  undone_at?: string;
 }
 
 export interface EventDraft {
@@ -68,9 +80,12 @@ export interface EventDraft {
   attachments?: AttachmentRef[];
 }
 
+/** A validation issue with the index of the draft it is about (for imports, one row per animal). */
+export type DraftIssue = ValidationIssue & { index?: number };
+
 export type AppendResult =
-  | { ok: true; events: FarmEvent[]; warnings: ValidationIssue[] }
-  | { ok: false; reason: 'no_user' | 'forbidden' | 'invalid'; errors: ValidationIssue[] };
+  | { ok: true; events: FarmEvent[]; warnings: DraftIssue[] }
+  | { ok: false; reason: 'no_user' | 'forbidden' | 'invalid'; errors: DraftIssue[] };
 
 export interface SetupInput {
   name: string;
@@ -129,7 +144,7 @@ export interface FarmStoreOptions {
 export class FarmStore {
   private db?: SqlDriver;
   private validator?: EventValidator;
-  private snapshot: FarmSnapshot = { status: 'loading', enabledModules: [], modules: [], events: [], users: [], doneReminders: [] };
+  private snapshot: FarmSnapshot = { status: 'loading', enabledModules: [], modules: [], events: [], users: [], doneReminders: [], imports: [] };
   private listeners = new Set<() => void>();
   private deviceId = '';
   private readonly now: () => Date;
@@ -211,7 +226,8 @@ export class FarmStore {
       currentUser = last && !last.hasPin ? last : active.length === 1 && !active[0]?.hasPin ? active[0] : undefined;
     }
     const doneReminders = JSON.parse(this.setting('reminders_done') ?? '[]') as string[];
-    this.set({ status: 'ready', farm, doneReminders, enabledModules, modules: registry.modules, registry, events, users, currentUser, projection: project(events, registry) });
+    const imports = JSON.parse(this.setting('imports') ?? '[]') as ImportBatch[];
+    this.set({ status: 'ready', farm, doneReminders, imports, enabledModules, modules: registry.modules, registry, events, users, currentUser, projection: project(events, registry) });
   }
 
   /** Rebuilds the projection from the log (the "rebuild" action in settings). */
@@ -306,6 +322,38 @@ export class FarmStore {
     this.set({ doneReminders: list });
   }
 
+  /**
+   * Records a herd import in one go and remembers it as a batch, so it can be undone. The
+   * events are recorded by the person running the import, like anything else they record.
+   */
+  async importHerd(drafts: readonly EventDraft[], file: string, animals: number): Promise<AppendResult> {
+    const result = await this.appendEvents(drafts);
+    if (!result.ok) return result;
+    const batch: ImportBatch = { id: uuidv7(this.now().getTime()), at: this.nowIso(), file: file.slice(0, 200), author: this.snapshot.currentUser?.id ?? '', animals, event_ids: result.events.map((e) => e.id) };
+    await this.saveImports([batch, ...this.snapshot.imports]);
+    return result;
+  }
+
+  /** Undoes an import: every one of its entries is struck out (core.void), never deleted. */
+  async undoImport(id: string, reason: string): Promise<AppendResult> {
+    const batch = this.snapshot.imports.find((b) => b.id === id);
+    if (!batch || batch.undone_at) return { ok: false, reason: 'invalid', errors: [] };
+    const voided = new Set(this.snapshot.events.filter((e) => e.type === 'core.void').map((e) => e.payload['target_event_id']));
+    const byId = new Map(this.snapshot.events.map((e) => [e.id, e]));
+    const targets = batch.event_ids.map((x) => byId.get(x)).filter((e): e is FarmEvent => !!e && !voided.has(e.id)).toReversed();
+    const at = this.nowIso();
+    const result = await this.appendEvents(targets.map((e) => ({ type: 'core.void', occurred_at: at, subjects: e.subjects, payload: { target_event_id: e.id, reason } })));
+    if (result.ok) await this.saveImports(this.snapshot.imports.map((b) => (b.id === id ? { ...b, undone_at: at } : b)));
+    return result;
+  }
+
+  private async saveImports(imports: ImportBatch[]): Promise<void> {
+    const list = imports.slice(0, 50);
+    this.setSetting('imports', JSON.stringify(list));
+    await this.persist();
+    this.set({ imports: list });
+  }
+
   signOut(): void {
     this.set({ currentUser: undefined });
   }
@@ -317,8 +365,11 @@ export class FarmStore {
 
   // --- Recording ------------------------------------------------------------------------
 
-  /** Records events atomically: all are written, or none. */
-  async appendEvents(drafts: readonly EventDraft[]): Promise<AppendResult> {
+  /**
+   * Records events atomically: all are written, or none. With `dryRun`, runs every check
+   * (permissions, schemas, country rules) and writes nothing: the import preview uses it.
+   */
+  async appendEvents(drafts: readonly EventDraft[], options: { dryRun?: boolean } = {}): Promise<AppendResult> {
     const farm = this.requireFarm();
     const { registry, currentUser, events: log, projection } = this.snapshot;
     if (!registry || !this.validator) throw new Error('FarmStore is not ready');
@@ -348,14 +399,14 @@ export class FarmStore {
       return s?.kind === 'animal' ? s.species : batchSpecies.get(id);
     };
 
-    const errors: ValidationIssue[] = [];
-    const warnings: ValidationIssue[] = [];
+    const errors: DraftIssue[] = [];
+    const warnings: DraftIssue[] = [];
     for (const [i, e] of events.entries()) {
       const auth = authorizeEvent(e, { role: currentUser.role }, registry, { getEvent });
       if (!auth.ok) return { ok: false, reason: 'forbidden', errors: [{ code: auth.reason, message: `Not allowed (${auth.scope ?? auth.reason})` }] };
       const result = this.validator.validate(e, { getEvent, getAnimalSpecies });
-      errors.push(...result.errors.map((x) => ({ ...x, message: `#${i} ${x.message}` })));
-      warnings.push(...result.warnings);
+      errors.push(...result.errors.map((x) => ({ ...x, message: `#${i} ${x.message}`, index: i })));
+      warnings.push(...result.warnings.map((x) => ({ ...x, index: i })));
       if (e.type === 'core.subject_registered' && typeof e.payload['species'] === 'string') {
         batchSpecies.set(e.subjects[0]?.id ?? '', e.payload['species']);
       }
@@ -365,6 +416,7 @@ export class FarmStore {
       }
     }
     if (errors.length) return { ok: false, reason: 'invalid', errors };
+    if (options.dryRun) return { ok: true, events, warnings };
 
     this.sql.transaction(() => {
       for (const e of events) {

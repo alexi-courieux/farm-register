@@ -49,9 +49,14 @@ export function AnimalListPage() {
         title={t('animals.title')}
         actions={
           can('register.write') ? (
-            <Button asChild size="lg" className="h-11">
-              <Link to="/animals/new">{t('animals.register')}</Link>
-            </Button>
+            <>
+              <Button asChild variant="outline" size="lg" className="h-11">
+                <Link to="/import">{t('import.link')}</Link>
+              </Button>
+              <Button asChild size="lg" className="h-11">
+                <Link to="/animals/new">{t('animals.register')}</Link>
+              </Button>
+            </>
           ) : null
         }
       />
