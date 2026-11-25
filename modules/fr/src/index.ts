@@ -78,6 +78,15 @@ export const frModule = defineModule({
       message: 'requirement.exit_party',
       source: SOURCE_REGISTER,
     },
+    {
+      // Deaths: the register keeps the rendering voucher (arrêté of 5 June 2000, art. 6).
+      eventType: 'core.exit',
+      when: { field: 'cause', in: ['death', 'euthanasia'] },
+      require: ['document_number'],
+      severity: 'warning',
+      message: 'requirement.exit_voucher',
+      source: SOURCE_ARRETE_2000,
+    },
   ],
   // Notification deadlines (docs/regulations/fr/register.md, "Deadlines used by reminders").
   // The app can't see the EdE/BDNI, so the farmer marks each one done. Deadlines can change at
@@ -240,6 +249,7 @@ export const frModule = defineModule({
       'id.goat_legacy': 'French goat ID, tagged before July 2005',
       'requirement.movement_party': 'The French register records where animals come from or go to.',
       'requirement.exit_party': 'The French register records the buyer or slaughterhouse.',
+      'requirement.exit_voucher': "The French register keeps the rendering voucher number (bon d'enlèvement).",
       "reminder.cattle_birth": "Tag {{animal}}'s calf and notify the birth to the EdE",
       "reminder.notify_entry": "Notify the arrival of {{animal}} to the EdE",
       "reminder.notify_exit": "Notify the departure of {{animal}} to the EdE",
@@ -290,6 +300,7 @@ export const frModule = defineModule({
       'id.goat_legacy': 'Numéro national caprin, identifié avant juillet 2005',
       'requirement.movement_party': "Le registre d'élevage indique la provenance ou la destination des animaux.",
       'requirement.exit_party': "Le registre d'élevage indique l'acheteur ou l'abattoir.",
+      'requirement.exit_voucher': "Le registre d'élevage conserve le numéro du bon d'enlèvement de l'équarrisseur.",
       "reminder.cattle_birth": "Boucler le veau de {{animal}} et notifier la naissance à l'EdE",
       "reminder.notify_entry": "Notifier l'entrée de {{animal}} à l'EdE",
       "reminder.notify_exit": "Notifier la sortie de {{animal}} à l'EdE",

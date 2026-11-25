@@ -340,3 +340,15 @@ describe('modules', () => {
     expect(disabled.records.size).toBe(0);
   });
 });
+
+describe('vaccinations', () => {
+  it('count a vaccine withdrawal period like a treatment one, and drop it when struck out', () => {
+    const reg = ev('core.subject_registered', { at: '2025-01-01', subjects: [animal(DOE)], payload: { species: 'goat', sex: 'female' } });
+    const vaccine = ev('core.vaccination', { at: '2025-03-01', subjects: [animal(DOE)], payload: { product_name: 'V', route: 'injection_sc', milk_withdrawal_until: '2025-03-15' } });
+    const log = [reg, vaccine];
+    expectValid(registry, log);
+    expect((project(log, registry).subjects.get(DOE) as AnimalState).withdrawal).toEqual({ milk_until: '2025-03-15' });
+    const voided = [...log, ev('core.void', { at: '2025-03-02', subjects: [animal(DOE)], payload: { target_event_id: vaccine.id, reason: 'typo' } })];
+    expect((project(voided, registry).subjects.get(DOE) as AnimalState).withdrawal).toEqual({});
+  });
+});

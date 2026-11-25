@@ -324,7 +324,7 @@
     "party_id": "Contact",
     "holding_number": "Holding number",
     "transporter_party_id": "Transporter",
-    "document_number": "Document number",
+    "document_number": "Document or voucher number",
     "cause": "Cause",
     "carcass_party_id": "Rendering service",
     "roles": "Role",

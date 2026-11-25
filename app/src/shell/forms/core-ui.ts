@@ -33,16 +33,16 @@ export const CORE_UI: Readonly<Record<string, AppUiSchema>> = {
     fields: { prescriber_party_id: { widget: 'party', partyRoles: ['vet'] }, notes: { widget: 'textarea' } },
   },
   'core.vaccination': {
-    order: ['product_name', 'disease', 'dose', 'dose_unit', 'administered_by', 'next_due_on'],
-    fields: { product_ref: { widget: 'hidden' } },
-    prefillFromLast: ['product_name', 'disease', 'dose', 'dose_unit', 'administered_by'],
+    order: ['product_name', 'disease', 'dose', 'dose_unit', 'route', 'administered_by', 'prescription_id', 'next_due_on', 'meat_withdrawal_until', 'milk_withdrawal_until'],
+    fields: { product_ref: { widget: 'hidden' }, prescription_id: { widget: 'prescription' }, meat_withdrawal_until: { widget: 'daysAfter' }, milk_withdrawal_until: { widget: 'daysAfter' } },
+    prefillFromLast: ['product_name', 'disease', 'dose', 'dose_unit', 'route', 'administered_by', 'meat_withdrawal_until', 'milk_withdrawal_until'],
   },
   'core.movement': {
     order: ['direction', 'reason', 'party_id', 'holding_number', 'transporter_party_id', 'document_number'],
     fields: { direction: { widget: 'toggle' }, party_id: { widget: 'party' }, transporter_party_id: { widget: 'party', partyRoles: ['transporter'] } },
   },
   'core.exit': {
-    order: ['cause', 'party_id', 'holding_number', 'reason', 'carcass_party_id', 'transporter_party_id'],
+    order: ['cause', 'party_id', 'holding_number', 'carcass_party_id', 'document_number', 'transporter_party_id', 'reason'],
     fields: {
       party_id: { widget: 'party', partyRoles: ['buyer', 'slaughterhouse'] },
       carcass_party_id: { widget: 'party', partyRoles: ['rendering'] },

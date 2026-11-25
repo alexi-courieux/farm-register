@@ -324,7 +324,7 @@
     "party_id": "Contact",
     "holding_number": "Numéro d'exploitation",
     "transporter_party_id": "Transporteur",
-    "document_number": "Numéro de document",
+    "document_number": "N° de document ou de bon d'enlèvement",
     "cause": "Cause",
     "carcass_party_id": "Équarrissage",
     "roles": "Rôle",

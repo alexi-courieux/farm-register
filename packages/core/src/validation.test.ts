@@ -76,8 +76,11 @@ describe('fr module rules', () => {
   it('warns when a sale or movement has no party', () => {
     const sale = ev('core.exit', { at: '2025-01-01', subjects: [animal(A)], payload: { cause: 'sale' } });
     expect(validator.validate(sale)).toMatchObject({ ok: true, warnings: [{ code: 'requirement.exit_party', path: '/payload/party_id' }] });
+    // A death needs no buyer, but the register keeps the rendering voucher number.
     const death = ev('core.exit', { at: '2025-01-01', subjects: [animal(A)], payload: { cause: 'death' } });
-    expect(validator.validate(death).warnings).toEqual([]);
+    expect(validator.validate(death).warnings).toMatchObject([{ code: 'requirement.exit_voucher', path: '/payload/document_number' }]);
+    const withVoucher = ev('core.exit', { at: '2025-01-01', subjects: [animal(A)], payload: { cause: 'death', document_number: 'BE-2025-0042' } });
+    expect(validator.validate(withVoucher).warnings).toEqual([]);
   });
 });
 

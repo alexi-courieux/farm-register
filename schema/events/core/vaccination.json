@@ -47,6 +47,29 @@
     },
     "next_due_on": {
       "$ref": "urn:farm-register:schema:defs#/$defs/date"
+    },
+    "route": {
+      "type": "string",
+      "enum": [
+        "oral",
+        "injection_im",
+        "injection_sc",
+        "injection_iv",
+        "intramammary",
+        "intrauterine",
+        "topical",
+        "other"
+      ]
+    },
+    "prescription_id": {
+      "$ref": "urn:farm-register:schema:defs#/$defs/uuid",
+      "description": "ID of the core.prescription event."
+    },
+    "meat_withdrawal_until": {
+      "$ref": "urn:farm-register:schema:defs#/$defs/date"
+    },
+    "milk_withdrawal_until": {
+      "$ref": "urn:farm-register:schema:defs#/$defs/date"
     }
   }
 }

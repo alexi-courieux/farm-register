@@ -472,6 +472,12 @@ export const CORE_PAYLOAD_SCHEMAS: Readonly<Record<CoreEventType, JsonSchema>> =
         "type": "string",
         "minLength": 1,
         "maxLength": 500
+      },
+      "document_number": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100,
+        "description": "Number of the movement document or, for a death, of the rendering voucher (bon d'enlèvement)."
       }
     }
   },
@@ -1148,6 +1154,29 @@ export const CORE_PAYLOAD_SCHEMAS: Readonly<Record<CoreEventType, JsonSchema>> =
         "maxLength": 100
       },
       "next_due_on": {
+        "$ref": "urn:farm-register:schema:defs#/$defs/date"
+      },
+      "route": {
+        "type": "string",
+        "enum": [
+          "oral",
+          "injection_im",
+          "injection_sc",
+          "injection_iv",
+          "intramammary",
+          "intrauterine",
+          "topical",
+          "other"
+        ]
+      },
+      "prescription_id": {
+        "$ref": "urn:farm-register:schema:defs#/$defs/uuid",
+        "description": "ID of the core.prescription event."
+      },
+      "meat_withdrawal_until": {
+        "$ref": "urn:farm-register:schema:defs#/$defs/date"
+      },
+      "milk_withdrawal_until": {
         "$ref": "urn:farm-register:schema:defs#/$defs/date"
       }
     }

@@ -226,6 +226,9 @@ const reducers: { [K in CoreEvent['type']]?: Reducer<K> } = {
     const p = e.payload;
     for (const a of animals(state, e)) {
       a.vaccinations[p.disease ?? p.product_name] = { at: e.occurred_at, product_name: p.product_name, next_due_on: p.next_due_on };
+      // Some vaccines have withdrawal periods too.
+      a.withdrawal.meat_until = laterDate(a.withdrawal.meat_until, p.meat_withdrawal_until);
+      a.withdrawal.milk_until = laterDate(a.withdrawal.milk_until, p.milk_withdrawal_until);
     }
   },
 

@@ -148,6 +148,10 @@ export interface ExitPayload {
   holding_number?: string;
   transporter_party_id?: string;
   reason?: string;
+  /**
+   * Number of the movement document or, for a death, of the rendering voucher (bon d'enlèvement).
+   */
+  document_number?: string;
 }
 /**
  * Animals join a group. With from_group_id, it is a move between groups.
@@ -330,6 +334,14 @@ export interface VaccinationPayload {
   dose_unit?: string;
   administered_by?: string;
   next_due_on?: string;
+  route?:
+    'oral' | 'injection_im' | 'injection_sc' | 'injection_iv' | 'intramammary' | 'intrauterine' | 'topical' | 'other';
+  /**
+   * ID of the core.prescription event.
+   */
+  prescription_id?: string;
+  meat_withdrawal_until?: string;
+  milk_withdrawal_until?: string;
 }
 /**
  * Cancels an earlier event (recorded by mistake). Voiding a correction restores the previous values.

@@ -49,6 +49,12 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 500
+    },
+    "document_number": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "description": "Number of the movement document or, for a death, of the rendering voucher (bon d'enlèvement)."
     }
   }
 }
