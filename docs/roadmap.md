@@ -165,13 +165,22 @@ Notes from building it:
 
 ## Phase 3: Finding animals, reminders, exports, herd import (2–3 weekends)
 
-**Status:** in progress (branch `mvp`). Built so far, with unit tests and Playwright tests (`app/e2e/phase3-*.spec.ts`):
-- All the field UX items below; finding animals by work number, ear tag or a stick reader in keyboard mode (the 15-digit electronic ID resolves to the national ID); "Find an animal" on the home page.
-- Reminders engine: core reminders (withdrawal ends, boosters, expected births) plus declarative module `reminders` in the contract; goat weaning prompt at 8 weeks (common practice, not a rule). "Done" is a per-device setting for now (not a register fact, so not an event); it should sync with farm settings in Phase 6.
-- NDJSON backup of the full log with attachments (zip, `fflate`, MIT): restore on a new device, or merge into the same farm without duplicates.
-- Phone testing: `pnpm phone:certs` + `pnpm phone` (local HTTPS, so offline mode and PINs work on a phone on the same Wi-Fi).
+**Status:** built (branch `mvp`), except what needs a farmer or vet (below). Unit tests in `packages/core` and `app`, Playwright tests in `app/e2e/phase3-*.spec.ts` (desktop and phone sizes). Notes from building it:
+- **Finding animals:** a search-first picker on every form; ranking as planned; a 15-digit electronic ID read by a stick reader in keyboard mode resolves to the national ID. **Enter picks an animal only on an exact match** (work number, tag, EID, name), never on a partial one (field UX review: "123" must not become 04123). A reading session in a multi-animal form says "added", "already in the list" or "not found". "Register animal no. …" is offered only for a full official ID or a 15-digit reading; a number belonging to an animal that left says so instead.
+- **Field UX items:** all done. The treatment/vaccination prefill uses the last product **for the same species**, says so on screen, and is taken back out if another species is picked.
+- **Reminders:** core reminders (withdrawal ends, boosters, expected births) plus declarative module `reminders` (date from the animal state, an event type with an optional payload condition, or a module record). Goat weaning prompt at 8 weeks (common practice). `fr` EdE notification deadlines for cattle and goats, each with its source (`docs/regulations/fr/register.md`). "Done" is a per-device setting (not a register fact, so not an event); it should sync with farm settings in Phase 6.
+- **Exports:** the core builds generic register tables (`registerRows`: inventory on a date, movement journal, treatment register; corrections noted, struck-out entries kept and marked); modules declare `exports` as data; the app draws the PDF (`pdf-lib`, MIT) with numbered pages and a visits/signatures page, and CSV per table. The French register must be on paper, updated at least every quarter (arrêté of 5 June 2000, art. 10), so the app reminds to print it 92 days after the last "Printed and filed".
+- **Herd import:** CSV (Windows-1252 or UTF-8, `;` or `,`), column mapping guessed from French and English headers, dry run with the same checks as recording, first rows shown as they will be saved, errors by line (downloadable), import as an undoable batch. 200 animals import in a few seconds. Excel files must be saved as CSV first.
+- **Backups:** NDJSON log + attachments in a zip (`fflate`, MIT): restore on a new device, or merge into the same farm without duplicates.
+- **Schema additions** (optional fields, old logs unchanged): `core.exit.document_number` (rendering voucher for deaths, with an `fr` warning), `core.vaccination` route, prescription and withdrawal dates. Farm address and holder in the farm settings, for the register cover.
+- **Phone testing:** `pnpm phone:certs` + `pnpm phone` (local HTTPS, so offline mode and PINs work on a phone on the same Wi-Fi).
+- The `/add-country-export` skill is written from the `fr` register.
 
-**Still to do:** herd import (CSV parser done in `app/src/features/import/csv.ts`; the mapping wizard, dry run and error report are next), the exports engine and the `fr` register PDF (`pdf-lib`), the `fr` notification-deadline reminders (waiting on `docs/regulations/fr/register.md` research), and the `/add-country-export` skill.
+**Not done, needs someone outside the code:**
+- **A farmer or vet accepts the PDF register** (Done-when). Open questions are in `docs/regulations/fr/register.md` (does an inspector accept an app register plus a quarterly printout; cattle birth notification 21 or 27 days; official cause codes).
+- **`fr` import adapter for the BDNI/EDE herd inventory:** we haven't seen the export formats. Ask a farmer for a sample file (`/farmer-interview`).
+- **Schema gaps left for a decision:** recording "notified to the EdE on …" as an event (so notification reminders clear themselves and the register shows it), a vet-visit event, vehicle registration for goat movements, the *vétérinaire sanitaire* flag on a contact. See "Gaps" in `docs/regulations/fr/register.md`.
+- Camera OCR of tag numbers and the BLE reader mode need the native app (Phase 4).
 
 **Change from the plan:** imported events can't have the author "import". The envelope's `author` must be an accountable person (the Phase 5 server checks the author's membership), so imports are recorded by the person who runs them, kept as a batch, and undone by voiding the whole batch.
 
