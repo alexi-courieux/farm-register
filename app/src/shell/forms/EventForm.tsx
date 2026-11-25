@@ -5,7 +5,7 @@
  * Generic event form, generated from the event type's payload schema and UI hints.
  * Also used to correct an existing event (which records a core.correction).
  */
-import { normalizeIdentifier, type AttachmentRef, type FarmEvent, type SubjectRef, type ValidationIssue } from '@farm-register/core';
+import { normalizeIdentifier, uuidv7, type AttachmentRef, type FarmEvent, type SubjectRef, type ValidationIssue } from '@farm-register/core';
 import { useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Field, Notice } from '@/components/form';
@@ -28,6 +28,9 @@ export interface EventFormProps {
   initialAnimals?: string[];
   /** Prefilled payload values, e.g. `{ scheme: "national_id" }` from "Add official ID". */
   initialValues?: FormValues;
+  /** Correction only: open with an extra empty row in this list (e.g. "offspring" for a newborn that came later). */
+  addRowTo?: string;
+  initialReason?: string;
   /** The event to correct, with its current (already corrected) values. */
   correcting?: FarmEvent;
   onDone: (result: Extract<AppendResult, { ok: true }>) => void;
@@ -38,7 +41,7 @@ export function useIssueText() {
   return (issue: ValidationIssue) => t(`errors.${issue.code}`, { defaultValue: issue.message });
 }
 
-export function EventForm({ type, initialAnimals = [], initialValues = {}, correcting, onDone }: EventFormProps) {
+export function EventForm({ type, initialAnimals = [], initialValues = {}, addRowTo, initialReason = '', correcting, onDone }: EventFormProps) {
   const { t } = useTranslation();
   const store = useFarmStore();
   const { registry, modules } = useFarm();
@@ -66,9 +69,14 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, corre
   const [date, setDate] = useState(correcting ? correcting.occurred_at.slice(0, 10) : today());
   const [animalIds, setAnimalIds] = useState<string[]>(initialSubjects.filter((s) => s.kind === 'animal').map((s) => s.id));
   const [groupId, setGroupId] = useState(initialSubjects.find((s) => s.kind === 'group')?.id ?? '');
-  const [values, setValues] = useState<FormValues>(correcting ? fromPayload(correcting.payload) : initialValues);
+  const [values, setValues] = useState<FormValues>(() => {
+    if (!correcting) return initialValues;
+    const v = fromPayload(correcting.payload);
+    if (addRowTo) v[addRowTo] = [...(Array.isArray(v[addRowTo]) ? (v[addRowTo] as FormValues[]) : []), {}];
+    return v;
+  });
   const [files, setFiles] = useState<File[]>([]);
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useState(initialReason);
   const [errors, setErrors] = useState<ValidationIssue[]>([]);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -87,11 +95,17 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, corre
     setConfirming(false);
     setBusy(true);
     try {
-      const subjects: SubjectRef[] = [...animalIds.map((id) => ({ kind: 'animal', id })), ...(groupId ? [{ kind: 'group', id: groupId }] : [])];
+      let subjects: SubjectRef[] = [...animalIds.map((id) => ({ kind: 'animal', id })), ...(groupId ? [{ kind: 'group', id: groupId }] : [])];
       const payload = toPayload(values, info.schema as never);
       // IDs are stored as printed without spaces ("FR 123456 00001" -> "FR12345600001"), as on the registration page.
       if (type === 'core.identification') {
         for (const k of ['value', 'replaces']) if (typeof payload[k] === 'string') payload[k] = normalizeIdentifier(payload[k] as string);
+      }
+      // A birth's animals are its mother and its newborns: newborns added on a correction get an id here.
+      if (type === 'core.birth' && Array.isArray(payload['offspring'])) {
+        const offspring = (payload['offspring'] as Record<string, unknown>[]).map((o) => ({ ...o, id: typeof o['id'] === 'string' ? o['id'] : uuidv7(), sex: o['sex'] ?? 'unknown' }));
+        payload['offspring'] = offspring;
+        subjects = [{ kind: 'animal', id: String(payload['dam_id']) }, ...offspring.map((o) => ({ kind: 'animal', id: o.id as string }))];
       }
       let result: AppendResult;
       if (correcting) {

@@ -100,6 +100,17 @@ describe('corrections', () => {
     expect(codes(validator.validate(again, { getEvent: (id) => (id === first.id ? first : getEvent(id)) }))).toEqual(['cannot_correct_correction']);
   });
 
+  it('requires a corrected birth to still list the dam and every newborn', () => {
+    const KID = uid(2);
+    const LATE = uid(3);
+    const birth = ev('core.birth', { id: uid(200), at: '2025-03-01', subjects: [animal(A), animal(KID)], payload: { dam_id: A, offspring: [{ id: KID, sex: 'female' }] } });
+    const withLate = { dam_id: A, offspring: [{ id: KID, sex: 'female' }, { id: LATE, sex: 'male' }] };
+    const correct = (changes: Record<string, unknown>) => ev('core.correction', { at: '2025-03-02', subjects: [animal(A)], payload: { target_event_id: birth.id, reason: 'Late kid', changes } });
+    const ctx = { getEvent: (id: string) => (id === birth.id ? birth : undefined) };
+    expect(codes(validator.validate(correct({ payload: withLate }), ctx))).toEqual(['birth_subjects_mismatch']);
+    expect(validator.validate(correct({ payload: withLate, subjects: [animal(A), animal(KID), animal(LATE)] }), ctx).ok).toBe(true);
+  });
+
   it('needs at least one change', () => {
     expect(codes(validator.validate(fix({}), { getEvent }))).toEqual(['invalid_payload']);
   });

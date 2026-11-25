@@ -196,7 +196,8 @@
     "confirmExitTitle": "Confirmer la sortie",
     "confirmExit_one": "Marquer 1 animal « {{cause}} » le {{date}} ? Il n'apparaîtra plus dans le troupeau.",
     "confirmExit_other": "Marquer {{count}} animaux « {{cause}} » le {{date}} ? Ils n'apparaîtront plus dans le troupeau.",
-    "confirmExitButton": "Confirmer la sortie"
+    "confirmExitButton": "Confirmer la sortie",
+    "lateNewbornReason": "Un petit est né plus tard"
   },
   "settings": {
     "title": "Réglages",

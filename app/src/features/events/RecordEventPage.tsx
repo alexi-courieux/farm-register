@@ -51,8 +51,10 @@ export function RecordEventPage() {
     const first = result.events[0];
     const what = labels.eventType(correctId ? 'core.correction' : (first?.type ?? ''));
     const animals = new Set(result.events.flatMap((e) => e.subjects.filter((s) => s.kind === 'animal').map((s) => s.id)));
-    if (first?.type === 'core.birth') animals.clear();
-    const target = animal ?? (animals.size <= 1 ? (first?.subjects.find((s) => s.kind === 'animal')?.id ?? (first?.payload['dam_id'] as string | undefined)) : undefined);
+    // A birth, or any correction, is about one animal from the farmer's point of view: the mother, or the animal corrected.
+    if (first?.type === 'core.birth' || correctId) animals.clear();
+    const corrected = correctId ? ((correcting?.payload['dam_id'] as string | undefined) ?? correcting?.subjects.find((s) => s.kind === 'animal')?.id) : undefined;
+    const target = corrected ?? animal ?? (animals.size <= 1 ? (first?.subjects.find((s) => s.kind === 'animal')?.id ?? (first?.payload['dam_id'] as string | undefined)) : undefined);
     const message = animals.size > 1 && !animal ? t('record.savedMany', { what, count: animals.size }) : t('record.savedOne', { what });
     navigate(target ? `/animals/${target}` : '/', { state: { flash: { message, warnings: result.warnings } } satisfies FlashState });
   };
@@ -62,7 +64,14 @@ export function RecordEventPage() {
     return (
       <section className="max-w-xl">
         <PageHeader title={t('record.correctTitleOf', { type: labels.eventType(correcting.type) })} />
-        <EventForm key={correcting.id} type={correcting.type} correcting={correcting} onDone={done} />
+        <EventForm
+          key={correcting.id}
+          type={correcting.type}
+          correcting={correcting}
+          addRowTo={params.get('add') === 'offspring' ? 'offspring' : undefined}
+          initialReason={params.get('add') === 'offspring' ? t('record.lateNewbornReason') : ''}
+          onDone={done}
+        />
       </section>
     );
   }

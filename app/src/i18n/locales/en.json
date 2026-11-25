@@ -196,7 +196,8 @@
     "confirmExitTitle": "Confirm the exit",
     "confirmExit_one": "Mark 1 animal as \"{{cause}}\" on {{date}}? It will no longer appear in the herd.",
     "confirmExit_other": "Mark {{count}} animals as \"{{cause}}\" on {{date}}? They will no longer appear in the herd.",
-    "confirmExitButton": "Confirm the exit"
+    "confirmExitButton": "Confirm the exit",
+    "lateNewbornReason": "A newborn arrived later"
   },
   "settings": {
     "title": "Settings",

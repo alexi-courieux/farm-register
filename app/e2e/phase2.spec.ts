@@ -148,6 +148,15 @@ test('phase 2: a goat herd recorded offline', async ({ page, context }) => {
     await expect(page.getByText('Kids born')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Family' })).toBeVisible();
     await expect(page.locator('section', { hasText: 'Family' }).getByRole('link')).toHaveCount(3);
+
+    // A fourth kid comes out after the birth was recorded: add it to the same birth.
+    await page.getByRole('link', { name: 'Add a newborn' }).click();
+    await expect(page.getByLabel('What was wrong?')).toHaveValue('A newborn arrived later');
+    const rows = page.getByRole('group', { name: 'Newborns' });
+    await rows.getByLabel('Sex').last().selectOption({ label: 'Male' });
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.locator('section', { hasText: 'Family' }).getByRole('link')).toHaveCount(4);
+    await expect(page.locator('section', { hasText: 'Kidding' })).toContainText('4');
   });
 
   await test.step('record a treatment with a photographed prescription', async () => {

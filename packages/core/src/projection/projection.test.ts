@@ -95,6 +95,26 @@ describe('births', () => {
     expect(animalOf(state, CALF).species).toBe('cattle');
   });
 
+  it('adds a newborn that came later by correcting the birth: still one kidding', () => {
+    const birth = triplets();
+    const LATE = uid(9);
+    const late = ev('core.correction', {
+      at: '2025-03-01T20:00:00Z',
+      subjects: [...birth.subjects, animal(LATE)],
+      payload: {
+        target_event_id: birth.id,
+        reason: 'A newborn arrived later',
+        changes: { payload: { ...birth.payload, offspring: [...(birth.payload['offspring'] as object[]), { id: LATE, sex: 'male' }] }, subjects: [...birth.subjects, animal(LATE)] },
+      },
+    });
+    const state = run([...goatHerd(), birth, late]);
+    const doe = animalOf(state, DOE);
+    expect(doe.parturitions).toBe(1);
+    expect(doe.offspring_ids).toEqual([KID_A, KID_B, KID_C, LATE]);
+    expect(animalOf(state, LATE)).toMatchObject({ dam_id: DOE, birth_date: '2025-03-01', status: 'present' });
+    expect(state.records.get(recordKey('goat', 'kidding_summary', DOE))?.data).toMatchObject({ kiddings: 1, kids_born: 4, largest_litter: 4 });
+  });
+
   it('flags a birth recorded on a male', () => {
     const wrong = ev('core.birth', { at: '2025-03-01', subjects: [animal(BUCK), animal(KID_A)], payload: { dam_id: BUCK, offspring: [{ id: KID_A, sex: 'female' }] } });
     const state = run([...goatHerd(), wrong]);

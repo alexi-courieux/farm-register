@@ -142,6 +142,14 @@ function checkSubjects(event: FarmEvent, info: EventTypeInfo): ValidationIssue[]
   return issues;
 }
 
+/** A birth's subjects are exactly its dam and every offspring, once each. */
+function birthSubjectsMatch(payload: Record<string, unknown>, subjects: FarmEvent['subjects']): boolean {
+  const offspring = ((payload['offspring'] as { id: string }[] | undefined) ?? []).map((o) => o.id);
+  const expected = new Set([payload['dam_id'] as string, ...offspring]);
+  const actual = new Set(subjects.map((s) => s.id));
+  return expected.size === offspring.length + 1 && actual.size === subjects.length && actual.size === expected.size && [...expected].every((id) => actual.has(id));
+}
+
 /** Rules that need other events or the registry, beyond JSON Schema. */
 function checkDomain(
   event: FarmEvent,
@@ -168,13 +176,8 @@ function checkDomain(
     }
   }
 
-  if (event.type === 'core.birth') {
-    const offspring = (p['offspring'] as { id: string }[]).map((o) => o.id);
-    const expected = new Set([p['dam_id'] as string, ...offspring]);
-    const actual = new Set(event.subjects.map((s) => s.id));
-    if (expected.size !== offspring.length + 1 || actual.size !== expected.size || [...expected].some((id) => !actual.has(id))) {
-      issues.push({ code: 'birth_subjects_mismatch', message: 'Subjects must be the dam and every offspring, once each', path: '/subjects' });
-    }
+  if (event.type === 'core.birth' && !birthSubjectsMatch(p, event.subjects)) {
+    issues.push({ code: 'birth_subjects_mismatch', message: 'Subjects must be the dam and every offspring, once each', path: '/subjects' });
   }
 
   if (event.type === 'core.correction' || event.type === 'core.void') {
@@ -185,9 +188,14 @@ function checkDomain(
       if (target.type === 'core.correction' || target.type === 'core.void') {
         issues.push({ code: 'cannot_correct_correction', message: 'Correct the original event instead, or void this correction', path: '/payload/target_event_id' });
       } else {
-        const changes = p['changes'] as { payload?: unknown };
+        const changes = p['changes'] as { payload?: Record<string, unknown>; subjects?: FarmEvent['subjects'] };
         if (changes.payload !== undefined) {
-          issues.push(...validatePayload(target.type, changes.payload).map((i) => ({ ...i, path: `/payload/changes${i.path ?? ''}` })));
+          const payloadIssues = validatePayload(target.type, changes.payload).map((i) => ({ ...i, path: `/payload/changes${i.path ?? ''}` }));
+          issues.push(...payloadIssues);
+          // A corrected birth (e.g. a newborn that came later) must still list the dam and every newborn.
+          if (!payloadIssues.length && target.type === 'core.birth' && !birthSubjectsMatch(changes.payload, changes.subjects ?? target.subjects)) {
+            issues.push({ code: 'birth_subjects_mismatch', message: 'Subjects must be the dam and every offspring, once each', path: '/payload/changes/subjects' });
+          }
         }
       }
     }

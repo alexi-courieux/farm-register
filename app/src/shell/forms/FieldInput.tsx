@@ -135,8 +135,8 @@ function ObjectRows({ eventType, label, field, value, onChange, error }: { event
           ) : null}
         </div>
       ))}
-      <Button type="button" variant="outline" onClick={() => onChange([...rows, {}])}>
-        {t('common.add')}
+      <Button type="button" variant="outline" className="h-11" onClick={() => onChange([...rows, {}])}>
+        {field.name === 'offspring' ? t('record.addOffspring') : t('common.add')}
       </Button>
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
     </fieldset>

@@ -117,10 +117,15 @@ export function Timeline({ eventIds }: { eventIds: readonly string[] }) {
               </div>
             ) : null}
             {mayChange(e) ? (
-              <div className="mt-3 flex gap-3">
+              <div className="mt-3 flex flex-wrap gap-3">
                 <Button asChild variant="outline" className="h-11">
                   <Link to={`/record?correct=${e.id}`}>{t('record.correct')}</Link>
                 </Button>
+                {e.type === 'core.birth' ? (
+                  <Button asChild variant="outline" className="h-11">
+                    <Link to={`/record?correct=${e.id}&add=offspring`}>{t('record.addOffspring')}</Link>
+                  </Button>
+                ) : null}
                 <Button variant="outline" className="h-11" onClick={() => setVoiding(e)}>
                   {t('record.void')}
                 </Button>
