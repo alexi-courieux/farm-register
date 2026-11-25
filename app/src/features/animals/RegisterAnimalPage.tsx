@@ -5,8 +5,8 @@
 import { normalizeIdentifier, uuidv7, type AnimalState, type ValidationIssue } from '@farm-register/core';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router';
-import { Field, NativeSelect, Notice, PageHeader } from '@/components/form';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { ChoiceButtons, Field, NativeSelect, Notice, PageHeader } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useFarm, useFarmStore } from '@/data/farm-context';
@@ -24,8 +24,10 @@ export function RegisterAnimalPage() {
   const labels = useLabels();
   const issueText = useIssueText();
   const species = registry?.species ?? [];
+  // "Register animal no. …" from a search that found nothing brings the number along.
+  const [params] = useSearchParams();
 
-  const [form, setForm] = useState({ species: species.length === 1 ? (species[0]?.id ?? '') : '', sex: '', birth_date: '', breed: '', name: '', national: '', eid: '', origin: 'initial_inventory', dam: '', sire: '' });
+  const [form, setForm] = useState({ species: species.length === 1 ? (species[0]?.id ?? '') : '', sex: '', birth_date: '', breed: '', name: '', national: params.get('national') ?? '', eid: '', origin: 'initial_inventory', dam: '', sire: '' });
   const [errors, setErrors] = useState<ValidationIssue[]>([]);
   const [saved, setSaved] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -113,16 +115,14 @@ export function RegisterAnimalPage() {
             </div>
           </Notice>
         ) : null}
-        <Field label={labels.field('core.subject_registered', 'sex')} htmlFor="reg-sex" required error={fieldError('sex')}>
-          <NativeSelect id="reg-sex" value={form.sex} onChange={(e) => set({ sex: e.target.value })}>
-            <option value="">{t('common.choose')}</option>
-            {['female', 'male'].map((v) => (
-              <option key={v} value={v}>
-                {labels.enumValue('sex', v)}
-              </option>
-            ))}
-          </NativeSelect>
-        </Field>
+        <ChoiceButtons
+          legend={labels.field('core.subject_registered', 'sex')}
+          options={['female', 'male'].map((v) => ({ value: v, label: labels.enumValue('sex', v) }))}
+          value={form.sex}
+          onChange={(v) => set({ sex: v })}
+          required
+          error={fieldError('sex')}
+        />
         <Field label={labels.field('core.subject_registered', 'birth_date')} htmlFor="reg-birth">
           <Input id="reg-birth" type="date" value={form.birth_date} onChange={(e) => set({ birth_date: e.target.value })} className="h-11 text-base" />
         </Field>

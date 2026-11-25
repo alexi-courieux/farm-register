@@ -8,26 +8,38 @@ export const CORE_UI: Readonly<Record<string, AppUiSchema>> = {
   // Used to correct a registration; new animals are registered on their own page.
   'core.subject_registered': {
     order: ['name', 'sex', 'birth_date', 'species', 'breed', 'origin', 'dam_id', 'sire_id'],
-    fields: { species: { widget: 'species' }, breed: { widget: 'breed' }, dam_id: { widget: 'animal' }, sire_id: { widget: 'animal' }, attributes: { widget: 'hidden' } },
+    fields: { species: { widget: 'species' }, breed: { widget: 'breed' }, sex: { widget: 'toggle' }, dam_id: { widget: 'animal' }, sire_id: { widget: 'animal' }, attributes: { widget: 'hidden' } },
   },
   'core.birth': { order: ['dam_id', 'sire_id', 'ease', 'offspring'], fields: { dam_id: { widget: 'animal' }, sire_id: { widget: 'animal' } } },
-  'core.identification': { order: ['scheme', 'value', 'carrier', 'reason', 'replaces'] },
+  'core.identification': { order: ['scheme', 'value', 'carrier', 'reason', 'replaces'], clearOnNext: ['value', 'replaces'] },
+  'core.weighing': { clearOnNext: ['weight_kg'] },
   'core.group_assigned': { fields: { from_group_id: { widget: 'group' } } },
-  'core.note': { fields: { text: { widget: 'textarea' } } },
+  'core.note': { fields: { text: { widget: 'textarea' } }, clearOnNext: ['text'] },
   'core.breeding': { order: ['method', 'sire_id', 'sire_ref', 'expected_due_date'], fields: { sire_id: { widget: 'animal' } } },
-  'core.pregnancy_check': { order: ['result', 'foetus_count', 'method', 'expected_due_date'] },
+  'core.pregnancy_check': { order: ['result', 'foetus_count', 'method', 'expected_due_date'], fields: { result: { widget: 'toggle' } }, clearOnNext: ['result', 'foetus_count', 'expected_due_date'] },
   'core.treatment': {
     order: ['product_name', 'dose', 'dose_unit', 'route', 'reason', 'administered_by', 'prescription_id', 'duration_days', 'meat_withdrawal_until', 'milk_withdrawal_until'],
-    fields: { product_ref: { widget: 'hidden' }, prescription_id: { widget: 'prescription' }, reason: { widget: 'textarea' } },
+    fields: {
+      product_ref: { widget: 'hidden' },
+      prescription_id: { widget: 'prescription' },
+      reason: { widget: 'textarea' },
+      meat_withdrawal_until: { widget: 'daysAfter' },
+      milk_withdrawal_until: { widget: 'daysAfter' },
+    },
+    prefillFromLast: ['product_name', 'dose', 'dose_unit', 'route', 'administered_by', 'duration_days', 'meat_withdrawal_until', 'milk_withdrawal_until'],
   },
   'core.prescription': {
     order: ['prescriber_name', 'prescriber_party_id', 'prescription_number', 'issued_on', 'valid_until', 'items', 'notes'],
     fields: { prescriber_party_id: { widget: 'party', partyRoles: ['vet'] }, notes: { widget: 'textarea' } },
   },
-  'core.vaccination': { order: ['product_name', 'disease', 'dose', 'dose_unit', 'administered_by', 'next_due_on'], fields: { product_ref: { widget: 'hidden' } } },
+  'core.vaccination': {
+    order: ['product_name', 'disease', 'dose', 'dose_unit', 'administered_by', 'next_due_on'],
+    fields: { product_ref: { widget: 'hidden' } },
+    prefillFromLast: ['product_name', 'disease', 'dose', 'dose_unit', 'administered_by'],
+  },
   'core.movement': {
     order: ['direction', 'reason', 'party_id', 'holding_number', 'transporter_party_id', 'document_number'],
-    fields: { party_id: { widget: 'party' }, transporter_party_id: { widget: 'party', partyRoles: ['transporter'] } },
+    fields: { direction: { widget: 'toggle' }, party_id: { widget: 'party' }, transporter_party_id: { widget: 'party', partyRoles: ['transporter'] } },
   },
   'core.exit': {
     order: ['cause', 'party_id', 'holding_number', 'reason', 'carcass_party_id', 'transporter_party_id'],

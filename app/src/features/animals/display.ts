@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /** How animals are shown and found: by the work number farmers use, their tag, or their name. */
-import { matchFormat, normalizeIdentifier, workNumber, type AnimalState, type Registry } from '@farm-register/core';
+import { matchFormat, nationalFromEid, normalizeIdentifier, workNumber, type AnimalState, type Registry } from '@farm-register/core';
 
 export function activeId(animal: AnimalState, scheme: string): string | undefined {
   return animal.identifiers.findLast((i) => i.scheme === scheme && !i.replaced_at)?.value;
@@ -30,13 +30,67 @@ export function ageInMonths(animal: AnimalState, now: Date = new Date()): number
   return Math.max(0, months);
 }
 
-/** Whether an animal matches a search: work number, any identifier (also partly), or name. */
-export function matchesSearch(animal: AnimalState, query: string, registry: Registry | undefined): boolean {
+/**
+ * How well an animal matches a search, lower is better; undefined when it doesn't.
+ *   0: exact work number, exact ID (also an electronic ID read by a stick reader), exact name
+ *   1: work number ending with the query
+ *   2: an ID ending with the query, a name starting with it
+ *   3: a name containing it
+ *   4: an ID containing it (only for 6+ characters, so "12" doesn't match half the herd)
+ */
+export function searchRank(animal: AnimalState, query: string, registry: Registry | undefined, eidCandidates: readonly string[] = []): number | undefined {
   const q = normalizeIdentifier(query);
-  if (!q) return true;
-  if (animal.name?.toUpperCase().includes(query.trim().toUpperCase())) return true;
-  if (workNumberOf(animal, registry) === q) return true;
-  return animal.identifiers.some((i) => normalizeIdentifier(i.value).includes(q));
+  if (!q) return 0;
+  const name = animal.name?.trim().toUpperCase();
+  const typed = query.trim().toUpperCase();
+  const work = workNumberOf(animal, registry);
+  const ids = animal.identifiers.filter((i) => !i.replaced_at).map((i) => normalizeIdentifier(i.value));
+  const oldIds = animal.identifiers.filter((i) => i.replaced_at).map((i) => normalizeIdentifier(i.value));
+  if (work === q || ids.includes(q) || name === typed || eidCandidates.some((c) => ids.includes(c))) return 0;
+  if (work?.endsWith(q)) return 1;
+  if (ids.some((v) => v.endsWith(q)) || name?.startsWith(typed)) return 2;
+  if (name?.includes(typed)) return 3;
+  if (q.length >= 6 && [...ids, ...oldIds].some((v) => v.includes(q))) return 4;
+  return undefined;
+}
+
+/** National IDs an electronic ID number (15 digits from a stick reader) stands for. */
+export function eidCandidatesFor(query: string, registry: Registry | undefined): string[] {
+  const q = normalizeIdentifier(query);
+  return registry && /^\d{15}$/.test(q) ? nationalFromEid(q, registry.identifierFormats) : [];
+}
+
+/** Animals matching a search, best matches first, then by title. An empty query returns them all, by title. */
+export function searchAnimals(animals: readonly AnimalState[], query: string, registry: Registry | undefined): AnimalState[] {
+  const eids = eidCandidatesFor(query, registry);
+  return animals
+    .map((a) => ({ a, rank: searchRank(a, query, registry, eids) }))
+    .filter((x): x is { a: AnimalState; rank: number } => x.rank !== undefined)
+    .toSorted((x, y) => x.rank - y.rank || animalTitle(x.a, registry).localeCompare(animalTitle(y.a, registry), undefined, { numeric: true }))
+    .map((x) => x.a);
+}
+
+/**
+ * The animal to open or pick when Enter is pressed: the only match, or the only exact
+ * match (an ear tag or electronic ID read in full is never ambiguous).
+ */
+export function uniqueMatch(animals: readonly AnimalState[], query: string, registry: Registry | undefined): AnimalState | undefined {
+  if (!normalizeIdentifier(query)) return undefined;
+  const eids = eidCandidatesFor(query, registry);
+  const ranked = animals.map((a) => ({ a, rank: searchRank(a, query, registry, eids) })).filter((x) => x.rank !== undefined);
+  if (ranked.length === 1) return ranked[0]?.a;
+  const exact = ranked.filter((x) => x.rank === 0);
+  return exact.length === 1 ? exact[0]?.a : undefined;
+}
+
+/** Whether an animal matches a search: work number, any identifier, or name. */
+export function matchesSearch(animal: AnimalState, query: string, registry: Registry | undefined): boolean {
+  return searchRank(animal, query, registry, eidCandidatesFor(query, registry)) !== undefined;
+}
+
+/** Whether a search looks like an ear tag or work number (to offer "Register animal no. …"). */
+export function looksLikeNumber(query: string): boolean {
+  return /^[A-Z]{0,2}\d{3,}$/.test(normalizeIdentifier(query));
 }
 
 export function isInHerd(animal: AnimalState): boolean {

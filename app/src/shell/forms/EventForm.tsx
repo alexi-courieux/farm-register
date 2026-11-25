@@ -5,7 +5,7 @@
  * Generic event form, generated from the event type's payload schema and UI hints.
  * Also used to correct an existing event (which records a core.correction).
  */
-import { normalizeIdentifier, uuidv7, type AttachmentRef, type FarmEvent, type SubjectRef, type ValidationIssue } from '@farm-register/core';
+import { effectiveEvents, normalizeIdentifier, uuidv7, type AttachmentRef, type FarmEvent, type SubjectRef, type ValidationIssue } from '@farm-register/core';
 import { useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Field, Notice } from '@/components/form';
@@ -16,12 +16,36 @@ import { Textarea } from '@/components/ui/textarea';
 import { useLabels } from '@/lib/labels';
 import { useCan, useFarm, useFarmStore } from '@/data/farm-context';
 import type { AppendResult } from '@/data/farm-store';
-import { occurredAtFor, today } from '@/data/time';
+import { addDays, daysBetween, occurredAtFor, today } from '@/data/time';
 import { AttachmentInput } from './AttachmentInput';
 import { CORE_UI } from './core-ui';
 import { FieldInput } from './FieldInput';
+import { animalTitle } from '@/features/animals/display';
 import { AnimalMultiSelect, AnimalSelect, GroupSelect } from './pickers';
-import { formFields, fromPayload, toPayload, type FormValue, type FormValues } from './schema';
+import { ReasonChips } from './ReasonChips';
+import { formFields, fromPayload, toPayload, type AppUiSchema, type FormValue, type FormValues } from './schema';
+
+/** `daysAfter` fields hold a number of days in the form and an end date in the payload. */
+function datesToDays(values: FormValues, dayFields: readonly string[], from: string): FormValues {
+  const out = { ...values };
+  for (const f of dayFields) {
+    const v = out[f];
+    if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) out[f] = String(Math.max(0, daysBetween(from, v)));
+  }
+  return out;
+}
+
+function daysToDates(values: FormValues, dayFields: readonly string[], from: string): FormValues {
+  const out = { ...values };
+  for (const f of dayFields) {
+    const v = out[f];
+    if (typeof v !== 'string' || v.trim() === '') continue;
+    const n = Number(v.trim());
+    // Not a whole number of days: left as typed, so validation flags the field.
+    if (Number.isInteger(n) && n >= 0) out[f] = addDays(from.slice(0, 10), n);
+  }
+  return out;
+}
 
 export interface EventFormProps {
   type: string;
@@ -44,13 +68,14 @@ export function useIssueText() {
 export function EventForm({ type, initialAnimals = [], initialValues = {}, addRowTo, initialReason = '', correcting, onDone }: EventFormProps) {
   const { t } = useTranslation();
   const store = useFarmStore();
-  const { registry, modules } = useFarm();
+  const { registry, modules, projection, events } = useFarm();
   const can = useCan();
   const issueText = useIssueText();
   const info = registry?.eventType(type);
 
-  const ui = CORE_UI[type] ?? modules.find((m) => m.id === info?.moduleId)?.uiSchemas?.[type];
+  const ui: AppUiSchema | undefined = CORE_UI[type] ?? modules.find((m) => m.id === info?.moduleId)?.uiSchemas?.[type];
   const fields = useMemo(() => (info ? formFields(info, ui) : []), [info, ui]);
+  const dayFields = useMemo(() => fields.filter((f) => f.ui.widget === 'daysAfter').map((f) => f.name), [fields]);
   const hidden = useMemo(() => {
     const out: Record<string, string[]> = {};
     for (const rule of info?.scope.when ?? []) {
@@ -70,8 +95,15 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
   const [animalIds, setAnimalIds] = useState<string[]>(initialSubjects.filter((s) => s.kind === 'animal').map((s) => s.id));
   const [groupId, setGroupId] = useState(initialSubjects.find((s) => s.kind === 'group')?.id ?? '');
   const [values, setValues] = useState<FormValues>(() => {
-    if (!correcting) return initialValues;
-    const v = fromPayload(correcting.payload);
+    if (!correcting) {
+      // Same product as last time: prefill it, the farmer changes it if needed.
+      const keep = ui?.prefillFromLast ?? [];
+      const last = keep.length ? effectiveEvents(events).events.findLast((e) => e.type === type) : undefined;
+      if (!last) return initialValues;
+      const prev = datesToDays(fromPayload(last.payload), dayFields, last.occurred_at);
+      return { ...Object.fromEntries(Object.entries(prev).filter(([k]) => keep.includes(k))), ...initialValues };
+    }
+    const v = datesToDays(fromPayload(correcting.payload), dayFields, correcting.occurred_at);
     if (addRowTo) v[addRowTo] = [...(Array.isArray(v[addRowTo]) ? (v[addRowTo] as FormValues[]) : []), {}];
     return v;
   });
@@ -80,6 +112,9 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
   const [errors, setErrors] = useState<ValidationIssue[]>([]);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  /** "Save and next": how many were saved in a row, and the last animal's name. */
+  const [run, setRun] = useState<{ count: number; last: string }>();
+  const [round, setRound] = useState(0);
   const labels = useLabels();
 
   if (!info) return <Notice tone="error">{t('notFound.title')}</Notice>;
@@ -91,12 +126,12 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
   const subjectError = errors.find((e) => e.path === '/subjects');
   const otherErrors = errors.filter((e) => !e.path?.startsWith('/payload') && e.path !== '/subjects');
 
-  const save = async () => {
+  const save = async (next = false) => {
     setConfirming(false);
     setBusy(true);
     try {
       let subjects: SubjectRef[] = [...animalIds.map((id) => ({ kind: 'animal', id })), ...(groupId ? [{ kind: 'group', id: groupId }] : [])];
-      const payload = toPayload(values, info.schema as never);
+      const payload = toPayload(daysToDates(values, dayFields, date), info.schema as never);
       // IDs are stored as printed without spaces ("FR 123456 00001" -> "FR12345600001"), as on the registration page.
       if (type === 'core.identification') {
         for (const k of ['value', 'replaces']) if (typeof payload[k] === 'string') payload[k] = normalizeIdentifier(payload[k] as string);
@@ -119,7 +154,16 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
         for (const f of files) attachments.push(await store.saveAttachment(f, f.name));
         result = await store.appendEvents([{ type, occurred_at: occurredAtFor(date), subjects, payload, attachments }]);
       }
-      if (result.ok) onDone(result);
+      if (result.ok && next) {
+        // Keep the date and the product; empty the animal and what changes from one animal to the next.
+        const names = animalIds.map((id) => projection?.subjects.get(id)).map((a) => (a?.kind === 'animal' ? animalTitle(a, registry) : ''));
+        setRun((r) => ({ count: (r?.count ?? 0) + 1, last: names.filter(Boolean).join(', ') }));
+        setAnimalIds([]);
+        setValues((v) => Object.fromEntries(Object.entries(v).filter(([k]) => !ui?.clearOnNext?.includes(k))));
+        setFiles([]);
+        setErrors([]);
+        setRound((n) => n + 1);
+      } else if (result.ok) onDone(result);
       else setErrors(result.reason === 'forbidden' ? [{ code: 'forbidden', message: t('errors.forbidden') }] : result.errors.map((x) => ({ ...x, path: x.path })));
     } finally {
       setBusy(false);
@@ -127,14 +171,17 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
   };
 
   /** An exit takes animals out of the herd and the register: confirm it in plain words first. */
-  const submit = (e: FormEvent) => {
+  const submit = (e: FormEvent, next = false) => {
     e.preventDefault();
     if (type === 'core.exit' && !correcting && typeof values['cause'] === 'string' && values['cause']) setConfirming(true);
-    else void save();
+    else void save(next);
   };
+  // "Save and next" for a run of single animals (weighing the kids one by one).
+  const offerNext = !correcting && singleAnimal && type !== 'core.exit';
 
   return (
     <form onSubmit={submit} className="space-y-5" noValidate>
+      {run ? <Notice tone="success">{t('record.savedRun', { what: labels.eventType(type), name: run.last, count: run.count })}</Notice> : null}
       {errors.length ? <Notice tone="error">{otherErrors.length ? otherErrors.map(issueText).join(' ') : t('common.fixErrors')}</Notice> : null}
 
       <Field label={t('common.date')} htmlFor="event-date" required>
@@ -144,7 +191,7 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
       {animalRule ? (
         singleAnimal ? (
           <Field label={t('record.animal')} htmlFor="event-animal" required error={subjectError ? issueText(subjectError) : undefined}>
-            <AnimalSelect id="event-animal" value={animalIds[0] ?? ''} onChange={(v) => setAnimalIds(v ? [v] : [])} required filter={{ includeExited: !!correcting || type === 'core.movement' }} />
+            <AnimalSelect key={round} focusOnMount={round > 0} id="event-animal" value={animalIds[0] ?? ''} onChange={(v) => setAnimalIds(v ? [v] : [])} required filter={{ includeExited: !!correcting || type === 'core.movement' }} />
           </Field>
         ) : (
           <fieldset className="space-y-2">
@@ -165,20 +212,28 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
       ) : null}
 
       {fields.map((f) => (
-        <FieldInput key={f.name} eventType={type} field={f} value={values[f.name]} onChange={(v: FormValue) => setValues((prev) => ({ ...prev, [f.name]: v }))} error={fieldError(f.name)} hiddenValues={hidden[f.name]} values={values} />
+        <FieldInput key={f.name} eventType={type} field={f} value={values[f.name]} onChange={(v: FormValue) => setValues((prev) => ({ ...prev, [f.name]: v }))} error={fieldError(f.name)} hiddenValues={hidden[f.name]} values={values} eventDate={date} />
       ))}
 
       {correcting ? (
         <Field label={t('record.correctReason')} htmlFor="correct-reason" required>
+          <ReasonChips onPick={setReason} />
           <Textarea id="correct-reason" value={reason} onChange={(e) => setReason(e.target.value)} required rows={2} className="text-base" />
         </Field>
       ) : (
         <AttachmentInput files={files} onChange={setFiles} />
       )}
 
-      <Button type="submit" size="lg" className="h-12 w-full text-base sm:w-auto" disabled={busy || (!!correcting && !reason.trim())}>
-        {t('common.save')}
-      </Button>
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <Button type="submit" size="lg" className="h-12 w-full text-base sm:w-auto" disabled={busy || (!!correcting && !reason.trim())}>
+          {t('common.save')}
+        </Button>
+        {offerNext ? (
+          <Button type="button" size="lg" variant="outline" className="h-12 w-full text-base sm:w-auto" disabled={busy} onClick={(e) => submit(e, true)}>
+            {t('record.saveAndNext')}
+          </Button>
+        ) : null}
+      </div>
 
       <Dialog open={confirming} onOpenChange={setConfirming}>
         <DialogContent>

@@ -21,6 +21,7 @@ export const goatModule = defineModule({
       name: 'species.goat',
       // About 150 days (5 months) is the usual figure for goats.
       gestationDays: 150,
+      newborn: 'newborn',
       breeds: BREEDS.map((id) => ({ id, name: `breed.${id}` })),
     },
   ],
@@ -64,6 +65,7 @@ export const goatModule = defineModule({
       'field.largest_litter': 'Largest litter',
       'field.last_kidding_at': 'Last kidding',
       'species.goat': 'Goat',
+      newborn: 'Kid {{n}}',
       'breed.alpine': 'Alpine',
       'breed.saanen': 'Saanen',
       'breed.poitevine': 'Poitevine',
@@ -88,6 +90,7 @@ export const goatModule = defineModule({
       'field.largest_litter': 'Plus grande portée',
       'field.last_kidding_at': 'Dernière mise bas',
       'species.goat': 'Chèvre',
+      newborn: 'Chevreau {{n}}',
       'breed.alpine': 'Alpine',
       'breed.saanen': 'Saanen',
       'breed.poitevine': 'Poitevine',

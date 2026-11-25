@@ -5,12 +5,13 @@
 import { uuidv7, type ValidationIssue } from '@farm-register/core';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Field, NativeSelect, Notice } from '@/components/form';
+import { ChoiceButtons, Field, NativeSelect, Notice } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useFarm, useFarmStore } from '@/data/farm-context';
 import type { AppendResult } from '@/data/farm-store';
 import { occurredAtFor, today } from '@/data/time';
+import { moduleNamespace } from '@/i18n/modules';
 import { useLabels } from '@/lib/labels';
 import { useIssueText } from '@/shell/forms/EventForm';
 import { AnimalSelect } from '@/shell/forms/pickers';
@@ -26,7 +27,7 @@ const emptyRow = (): Row => ({ sex: '', weight: '', name: '', stillborn: false }
 export function BirthForm({ damId = '', onDone }: { damId?: string; onDone: (r: Extract<AppendResult, { ok: true }>) => void }) {
   const { t } = useTranslation();
   const store = useFarmStore();
-  const { projection } = useFarm();
+  const { projection, registry } = useFarm();
   const labels = useLabels();
   const issueText = useIssueText();
   const [date, setDate] = useState(today());
@@ -39,6 +40,10 @@ export function BirthForm({ damId = '', onDone }: { damId?: string; onDone: (r: 
 
   const damState = projection?.subjects.get(dam);
   const species = damState?.kind === 'animal' ? damState.species : undefined;
+  const speciesDef = registry?.species.find((s) => s.id === species);
+  /** "Kid 1" for goats, "Calf 1" for cattle, "Newborn 1" otherwise. */
+  const newbornLabel = (n: number) =>
+    speciesDef?.newborn ? t(speciesDef.newborn, { ns: moduleNamespace(speciesDef.moduleId), n, defaultValue: t('record.newborn', { n }) }) : t('record.newborn', { n });
   const update = (i: number, patch: Partial<Row>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
   const submit = async (e: FormEvent) => {
@@ -89,17 +94,14 @@ export function BirthForm({ damId = '', onDone }: { damId?: string; onDone: (r: 
 
       {rows.map((r, i) => (
         <fieldset key={i} className="space-y-3 rounded-md border p-3">
-          <legend className="px-1 text-sm font-semibold">{t('record.newborn', { n: i + 1 })}</legend>
-          <Field label={labels.field('core.birth', 'sex')} htmlFor={`kid-${i}-sex`} required>
-            <NativeSelect id={`kid-${i}-sex`} value={r.sex} onChange={(e) => update(i, { sex: e.target.value })}>
-              <option value="">{t('common.choose')}</option>
-              {['female', 'male', 'unknown'].map((v) => (
-                <option key={v} value={v}>
-                  {labels.enumValue('sex', v)}
-                </option>
-              ))}
-            </NativeSelect>
-          </Field>
+          <legend className="px-1 text-sm font-semibold">{newbornLabel(i + 1)}</legend>
+          <ChoiceButtons
+            legend={labels.field('core.birth', 'sex')}
+            name={`kid-${i}-sex`}
+            options={['female', 'male', 'unknown'].map((v) => ({ value: v, label: labels.enumValue('sex', v) }))}
+            value={r.sex}
+            onChange={(v) => update(i, { sex: v })}
+          />
           <Field label={labels.field('core.birth', 'weight_kg')} htmlFor={`kid-${i}-weight`}>
             <Input id={`kid-${i}-weight`} inputMode="decimal" value={r.weight} onChange={(e) => update(i, { weight: e.target.value })} className="h-11 text-base" />
           </Field>

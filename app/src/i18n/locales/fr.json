@@ -99,7 +99,10 @@
     "milkUntil": "Lait jusqu'au {{date}}",
     "issues": "Saisies à vérifier",
     "registerAnimal": "Enregistrer un animal",
-    "recordEvent": "Noter un événement"
+    "recordEvent": "Noter un événement",
+    "find": "Trouver un animal",
+    "findPlaceholder": "N° de travail, boucle, ou lire la puce",
+    "findButton": "Trouver"
   },
   "animals": {
     "title": "Animaux",
@@ -205,7 +208,11 @@
     "confirmExit_other": "Marquer {{count}} animaux « {{cause}} » le {{date}} ? Ils n'apparaîtront plus dans le troupeau.",
     "confirmExitButton": "Confirmer la sortie",
     "lateNewbornReason": "Un petit est né plus tard",
-    "showOut": "Afficher les animaux sortis (à l'extérieur ou partis)"
+    "showOut": "Afficher les animaux sortis (à l'extérieur ou partis)",
+    "saveAndNext": "Enregistrer et animal suivant",
+    "savedRun_one": "{{what}} enregistré pour {{name}}. Animal suivant ({{count}} enregistré).",
+    "savedRun_other": "{{what}} enregistré pour {{name}}. Animal suivant ({{count}} enregistrés).",
+    "until": "Jusqu'au {{date}}"
   },
   "settings": {
     "title": "Réglages",
@@ -321,7 +328,9 @@
     "carcass_party_id": "Équarrissage",
     "roles": "Rôle",
     "phone": "Téléphone",
-    "email": "E-mail"
+    "email": "E-mail",
+    "meat_withdrawal_until_days": "Délai d'attente viande (jours)",
+    "milk_withdrawal_until_days": "Délai d'attente lait (jours)"
   },
   "enum": {
     "sex": {
@@ -414,5 +423,19 @@
       "supplier": "Fournisseur",
       "other": "Autre"
     }
+  },
+  "picker": {
+    "change": "Changer",
+    "changeNamed": "Changer d'animal ({{name}})",
+    "matches": "Animaux trouvés",
+    "more_one": "{{count}} de plus : tapez plus de chiffres",
+    "more_other": "{{count}} de plus : tapez plus de chiffres",
+    "registerNumber": "Enregistrer l'animal n° {{number}}"
+  },
+  "reasons": {
+    "typo": "Erreur de saisie",
+    "wrongAnimal": "Mauvais animal",
+    "wrongDate": "Mauvaise date",
+    "duplicate": "Saisi deux fois"
   }
 }

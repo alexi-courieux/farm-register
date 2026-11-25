@@ -22,9 +22,21 @@ export type SchemaNode = {
   $ref?: string;
 };
 
-/** App-only widgets on top of the SDK ones. */
-export type AppFieldUi = Omit<FieldUi, 'widget'> & { widget?: FieldUi['widget'] | 'prescription' | 'species' | 'breed' };
-export type AppUiSchema = { order?: readonly string[]; fields?: Readonly<Record<string, AppFieldUi>> };
+/**
+ * App-only widgets on top of the SDK ones:
+ * - `toggle`: an enum as big buttons (sex, direction), easier with gloves than a list.
+ * - `daysAfter`: a date entered as a number of days after the event date (withdrawal periods,
+ *   which vets prescribe in days); the payload still stores the end date.
+ */
+export type AppFieldUi = Omit<FieldUi, 'widget'> & { widget?: FieldUi['widget'] | 'prescription' | 'species' | 'breed' | 'toggle' | 'daysAfter' };
+export type AppUiSchema = {
+  order?: readonly string[];
+  fields?: Readonly<Record<string, AppFieldUi>>;
+  /** Fields prefilled from the last entry of this type (the product used last time). */
+  prefillFromLast?: readonly string[];
+  /** Fields emptied by "Save and next"; the others (date, product) are kept for the next animal. */
+  clearOnNext?: readonly string[];
+};
 
 export interface FormField {
   name: string;

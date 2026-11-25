@@ -2,13 +2,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import type { AnimalState, GroupState, PartyState } from '@farm-register/core';
-import { useMemo, useState } from 'react';
+import { normalizeIdentifier } from '@farm-register/core';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import { NativeSelect } from '@/components/form';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { useFarm } from '@/data/farm-context';
-import { animalTitle, activeId, isInHerd, matchesSearch } from '@/features/animals/display';
+import { useCan, useFarm } from '@/data/farm-context';
+import { animalTitle, activeId, isInHerd, looksLikeNumber, searchAnimals, uniqueMatch } from '@/features/animals/display';
 import { useLabels } from '@/lib/labels';
+
+const MAX_SHOWN = 8;
 
 export interface AnimalFilter {
   sex?: AnimalState['sex'];
@@ -48,19 +53,97 @@ function useAnimalOptionLabel() {
   };
 }
 
-export function AnimalSelect({ id, value, onChange, filter, required }: { id?: string; value: string; onChange: (v: string) => void; filter?: AnimalFilter; required?: boolean }) {
+/**
+ * Search-first animal picker: type a work number, an ear tag or a name, or let a stick
+ * reader in keyboard mode type the electronic ID. Enter picks the only match. When
+ * nothing matches a number, offers to register the animal with that number.
+ */
+export function AnimalSelect({ id, value, onChange, filter, required, focusOnMount }: { id?: string; value: string; onChange: (v: string) => void; filter?: AnimalFilter; required?: boolean; focusOnMount?: boolean }) {
   const { t } = useTranslation();
+  const { registry } = useFarm();
+  const can = useCan();
   const animals = useAnimals(filter);
   const label = useAnimalOptionLabel();
+  const [query, setQuery] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
+  // After "Save and next", the search is ready for the next animal (typed or read by a stick reader).
+  useEffect(() => {
+    if (focusOnMount) inputRef.current?.focus();
+  }, [focusOnMount]);
+  const selected = animals.find((a) => a.id === value);
+  const matches = useMemo(() => searchAnimals(animals.filter((a) => a.status !== 'stillborn'), query, registry), [animals, query, registry]);
+  const shown = matches.slice(0, MAX_SHOWN);
+
+  const pick = (a: AnimalState) => {
+    onChange(a.id);
+    setQuery('');
+  };
+
+  if (value && selected) {
+    return (
+      <div className="flex min-h-11 items-center justify-between gap-3 rounded-md border bg-secondary/50 px-3 py-1.5">
+        <span className="font-medium" data-testid="picked-animal">
+          {label(selected)}
+        </span>
+        <Button
+          type="button"
+          variant="outline"
+          className="h-10"
+          aria-label={t('picker.changeNamed', { name: animalTitle(selected, registry) })}
+          onClick={() => {
+            onChange('');
+            requestAnimationFrame(() => inputRef.current?.focus());
+          }}
+        >
+          {t('picker.change')}
+        </Button>
+      </div>
+    );
+  }
+
   return (
-    <NativeSelect id={id} value={value} required={required} onChange={(e) => onChange(e.target.value)}>
-      <option value="">{t('common.choose')}</option>
-      {animals.map((a) => (
-        <option key={a.id} value={a.id}>
-          {label(a)}
-        </option>
-      ))}
-    </NativeSelect>
+    <div className="space-y-1.5">
+      <Input
+        ref={inputRef}
+        id={id}
+        type="search"
+        inputMode="search"
+        enterKeyHint="search"
+        autoComplete="off"
+        required={required}
+        placeholder={t('animals.searchPlaceholder')}
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter') return;
+          e.preventDefault();
+          const one = uniqueMatch(matches, query, registry);
+          if (one) pick(one);
+        }}
+        className="h-11 text-base"
+      />
+      {shown.length ? (
+        <ul className="max-h-64 space-y-0.5 overflow-y-auto rounded-md border p-1" aria-label={t('picker.matches')}>
+          {shown.map((a) => (
+            <li key={a.id}>
+              <button type="button" className="flex min-h-11 w-full items-center rounded px-2 text-left hover:bg-secondary" onClick={() => pick(a)}>
+                {label(a)}
+              </button>
+            </li>
+          ))}
+          {matches.length > shown.length ? <li className="px-2 py-1 text-sm text-muted-foreground">{t('picker.more', { count: matches.length - shown.length })}</li> : null}
+        </ul>
+      ) : query.trim() ? (
+        <div className="space-y-2 rounded-md border border-dashed p-3 text-sm">
+          <p>{t('animals.noMatch')}</p>
+          {can('register.write') && looksLikeNumber(query) ? (
+            <Button asChild variant="outline" className="h-11">
+              <Link to={`/animals/new?national=${encodeURIComponent(normalizeIdentifier(query))}`}>{t('picker.registerNumber', { number: normalizeIdentifier(query) })}</Link>
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -78,13 +161,38 @@ export function AnimalMultiSelect({ value, onChange, filter, outToggle = false }
   const [query, setQuery] = useState('');
   const [showOut, setShowOut] = useState(() => animals.some((a) => value.includes(a.id) && a.status !== 'present'));
   const listed = outToggle && !showOut ? animals.filter((a) => a.status === 'present') : animals.filter((a) => a.status !== 'stillborn');
-  const shown = animals.filter((a) => value.includes(a.id) || (listed.includes(a) && matchesSearch(a, query, registry)));
+  const matches = searchAnimals(listed, query, registry);
+  // Selected animals stay in view (first), then the matches, best first.
+  const shown = [...animals.filter((a) => value.includes(a.id)), ...matches.filter((a) => !value.includes(a.id))];
   const toggle = (id: string, on: boolean) => onChange(on ? [...value, id] : value.filter((x) => x !== id));
+  /** Enter adds the only match and clears the search, so a run of animals can be read one after another. */
+  const onEnter = () => {
+    const one = uniqueMatch(matches, query, registry);
+    if (!one) return;
+    if (!value.includes(one.id)) onChange([...value, one.id]);
+    setQuery('');
+  };
 
   return (
     <div className="space-y-2 rounded-md border p-3">
       <div className="flex flex-col gap-2 sm:flex-row">
-        <Input type="search" inputMode="search" aria-label={t('common.search')} placeholder={t('animals.searchPlaceholder')} value={query} onChange={(e) => setQuery(e.target.value)} className="h-11 text-base" />
+        <Input
+          type="search"
+          inputMode="search"
+          enterKeyHint="search"
+          autoComplete="off"
+          aria-label={t('common.search')}
+          placeholder={t('animals.searchPlaceholder')}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              onEnter();
+            }
+          }}
+          className="h-11 text-base"
+        />
         {groups.length ? (
           <NativeSelect
             aria-label={t('record.addGroup')}

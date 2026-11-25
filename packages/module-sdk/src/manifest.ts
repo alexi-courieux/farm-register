@@ -65,6 +65,8 @@ export interface SpeciesDefinition {
   name: I18nKey;
   /** Typical gestation length, used for expected due dates. */
   gestationDays: number;
+  /** One newborn in a birth form, with `{{n}}`: "Kid {{n}}", "Calf {{n}}". */
+  newborn?: I18nKey;
   breeds: readonly { id: string; name: I18nKey }[];
 }
 

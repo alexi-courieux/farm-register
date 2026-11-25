@@ -14,6 +14,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useCan, useEventsById, useFarm, useFarmStore } from '@/data/farm-context';
 import { animalTitle } from '@/features/animals/display';
 import { useLabels, type Labels } from '@/lib/labels';
+import { ReasonChips } from '@/shell/forms/ReasonChips';
 
 const SKIP = new Set(['offspring', 'items', 'attributes', 'product_ref', 'prescription_id', 'target_event_id', 'changes', 'address']);
 
@@ -142,6 +143,7 @@ export function Timeline({ eventIds }: { eventIds: readonly string[] }) {
             <DialogDescription>{voiding ? `${labels.eventType(voiding.type)} · ${labels.date(voiding.occurred_at)}` : ''}</DialogDescription>
           </DialogHeader>
           <Field label={t('record.voidReason')} htmlFor="void-reason" required>
+            <ReasonChips onPick={setReason} />
             <Textarea id="void-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={2} className="text-base" />
           </Field>
           <DialogFooter>

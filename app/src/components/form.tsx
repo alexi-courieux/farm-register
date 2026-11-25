@@ -72,3 +72,51 @@ export function PageHeader({ title, actions }: { title: string; actions?: ReactN
     </div>
   );
 }
+
+/**
+ * A short choice as big buttons (sex, direction): one tap, readable in sunlight, easy with
+ * gloves. Native radio buttons underneath, so it works with the keyboard and screen readers.
+ */
+export function ChoiceButtons({
+  legend,
+  name,
+  options,
+  value,
+  onChange,
+  required,
+  error,
+}: {
+  legend: string;
+  name?: string;
+  options: readonly { value: string; label: string }[];
+  value: string;
+  onChange: (value: string) => void;
+  required?: boolean;
+  error?: string;
+}) {
+  const fallback = useId();
+  return (
+    <fieldset className="space-y-1.5">
+      <legend className="mb-1.5 block text-base font-medium">
+        {legend}
+        {required ? <span aria-hidden="true"> *</span> : null}
+      </legend>
+      <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(options.length, 3)}, minmax(0, 1fr))` }}>
+        {options.map((o) => (
+          <label
+            key={o.value}
+            className="relative flex min-h-12 items-center justify-center rounded-md border border-input px-2 text-center text-base font-medium has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50"
+          >
+            <input type="radio" name={name ?? fallback} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} className="absolute inset-0 size-full cursor-pointer appearance-none opacity-0" />
+            {o.label}
+          </label>
+        ))}
+      </div>
+      {error ? (
+        <p role="alert" className="text-sm font-medium text-destructive">
+          {error}
+        </p>
+      ) : null}
+    </fieldset>
+  );
+}

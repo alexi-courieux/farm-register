@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: Farm Register contributors
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import type { AnimalState } from '@farm-register/core';
+import { normalizeIdentifier, type AnimalState } from '@farm-register/core';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { CheckboxRow, NativeSelect, PageHeader } from '@/components/form';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { useCan, useFarm } from '@/data/farm-context';
 import { useLabels } from '@/lib/labels';
 import { useGroups } from '@/shell/forms/pickers';
-import { activeId, ageInMonths, animalTitle, isInHerd, matchesSearch, workNumberOf } from './display';
+import { activeId, ageInMonths, animalTitle, isInHerd, looksLikeNumber, searchAnimals, uniqueMatch, workNumberOf } from './display';
 
 export function AnimalListPage() {
   const { t } = useTranslation();
@@ -21,19 +21,19 @@ export function AnimalListPage() {
   const can = useCan();
   const groups = useGroups();
   const [params, setParams] = useSearchParams();
-  const [query, setQuery] = useState('');
+  const navigate = useNavigate();
+  const [query, setQuery] = useState(params.get('q') ?? '');
   const [showExited, setShowExited] = useState(false);
   const species = params.get('species') ?? '';
   const group = params.get('group') ?? '';
 
   const animals = useMemo(() => {
     const all = [...(projection?.subjects.values() ?? [])].filter((s): s is AnimalState => s.kind === 'animal');
-    return all
+    const filtered = all
       .filter((a) => (showExited ? a.status !== 'stillborn' : isInHerd(a)))
       .filter((a) => !species || a.species === species)
-      .filter((a) => !group || a.group_ids.includes(group))
-      .filter((a) => matchesSearch(a, query, registry))
-      .toSorted((a, b) => animalTitle(a, registry).localeCompare(animalTitle(b, registry), undefined, { numeric: true }));
+      .filter((a) => !group || a.group_ids.includes(group));
+    return searchAnimals(filtered, query, registry);
   }, [projection, registry, query, showExited, species, group]);
 
   const setParam = (key: string, value: string) => {
@@ -56,7 +56,22 @@ export function AnimalListPage() {
         }
       />
       <div className="mb-4 grid gap-2 sm:grid-cols-3">
-        <Input type="search" inputMode="search" aria-label={t('common.search')} placeholder={t('animals.searchPlaceholder')} value={query} onChange={(e) => setQuery(e.target.value)} className="h-12 text-base sm:col-span-3" />
+        <Input
+          type="search"
+          inputMode="search"
+          aria-label={t('common.search')}
+          placeholder={t('animals.searchPlaceholder')}
+          enterKeyHint="go"
+          autoComplete="off"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            // A stick reader in keyboard mode types the number then Enter: open the animal straight away.
+            const one = e.key === 'Enter' ? uniqueMatch(animals, query, registry) : undefined;
+            if (one) navigate(`/animals/${one.id}`);
+          }}
+          className="h-12 text-base sm:col-span-3"
+        />
         {(registry?.species.length ?? 0) > 1 ? (
           <NativeSelect aria-label={t('fields.species')} value={species} onChange={(e) => setParam('species', e.target.value)}>
             <option value="">{t('common.all')}</option>
@@ -80,7 +95,16 @@ export function AnimalListPage() {
         <CheckboxRow label={t('animals.showExited')} checked={showExited} onChange={setShowExited} />
       </div>
 
-      {animals.length === 0 ? <p className="rounded-lg border border-dashed p-8 text-center text-muted-foreground">{t('animals.noMatch')}</p> : null}
+      {animals.length === 0 ? (
+        <div className="space-y-3 rounded-lg border border-dashed p-8 text-center text-muted-foreground">
+          <p>{t('animals.noMatch')}</p>
+          {can('register.write') && looksLikeNumber(query) ? (
+            <Button asChild variant="outline" className="h-11">
+              <Link to={`/animals/new?national=${encodeURIComponent(normalizeIdentifier(query))}`}>{t('picker.registerNumber', { number: normalizeIdentifier(query) })}</Link>
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       <ul className="divide-y rounded-md border">
         {animals.map((a) => {
           const work = workNumberOf(a, registry);

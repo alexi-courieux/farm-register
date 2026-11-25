@@ -99,7 +99,10 @@
     "milkUntil": "Milk until {{date}}",
     "issues": "Entries to review",
     "registerAnimal": "Register an animal",
-    "recordEvent": "Record an event"
+    "recordEvent": "Record an event",
+    "find": "Find an animal",
+    "findPlaceholder": "Work number, ear tag, or read the tag",
+    "findButton": "Find"
   },
   "animals": {
     "title": "Animals",
@@ -205,7 +208,11 @@
     "confirmExit_other": "Mark {{count}} animals as \"{{cause}}\" on {{date}}? They will no longer appear in the herd.",
     "confirmExitButton": "Confirm the exit",
     "lateNewbornReason": "A newborn arrived later",
-    "showOut": "Show animals that are out (away or left the farm)"
+    "showOut": "Show animals that are out (away or left the farm)",
+    "saveAndNext": "Save and next animal",
+    "savedRun_one": "{{what}} saved for {{name}}. Next animal ({{count}} saved so far).",
+    "savedRun_other": "{{what}} saved for {{name}}. Next animal ({{count}} saved so far).",
+    "until": "Until {{date}}"
   },
   "settings": {
     "title": "Settings",
@@ -321,7 +328,9 @@
     "carcass_party_id": "Rendering service",
     "roles": "Role",
     "phone": "Phone",
-    "email": "Email"
+    "email": "Email",
+    "meat_withdrawal_until_days": "Meat withdrawal (days)",
+    "milk_withdrawal_until_days": "Milk withdrawal (days)"
   },
   "enum": {
     "sex": {
@@ -414,5 +423,19 @@
       "supplier": "Supplier",
       "other": "Other"
     }
+  },
+  "picker": {
+    "change": "Change",
+    "changeNamed": "Change animal ({{name}})",
+    "matches": "Matching animals",
+    "more_one": "{{count}} more: type more digits",
+    "more_other": "{{count}} more: type more digits",
+    "registerNumber": "Register animal no. {{number}}"
+  },
+  "reasons": {
+    "typo": "Typing error",
+    "wrongAnimal": "Wrong animal",
+    "wrongDate": "Wrong date",
+    "duplicate": "Recorded twice"
   }
 }

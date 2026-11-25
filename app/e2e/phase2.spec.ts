@@ -7,39 +7,8 @@
  * sale to a registered buyer, reload and find everything. An employee can't record a
  * sale. Disabling a module hides its UI but keeps its events.
  */
-import { expect, test, type Locator, type Page } from '@playwright/test';
-
-/** Client-side navigation, waiting for the new page so fields of the old one can't be filled by mistake. */
-async function go(page: Page, link: string, heading = link) {
-  // Phones show Herd, Animals and Record in the bottom bar; the rest is under More.
-  const direct = page.getByRole('navigation').getByRole('link', { name: link, exact: true }).filter({ visible: true });
-  if (await direct.count()) await direct.first().click();
-  else {
-    await page.getByRole('navigation').getByRole('link', { name: 'More', exact: true }).click();
-    await page.getByRole('main').getByRole('link', { name: link, exact: true }).click();
-  }
-  await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
-}
-
-async function selectByText(select: Locator, text: string) {
-  const value = await select.evaluate((el, t) => [...(el as HTMLSelectElement).options].find((o) => o.text.includes(t))?.value, text);
-  if (!value) throw new Error(`No option containing "${text}"`);
-  await select.selectOption(value);
-}
-
-async function registerGoat(page: Page, name: string, id: string, sex: 'Female' | 'Male', another: boolean) {
-  await page.getByLabel('Official ID (ear tag)').fill(id);
-  await page.getByLabel('Sex').selectOption({ label: sex });
-  await page.getByLabel('Name').fill(name);
-  await page.getByRole('button', { name: another ? 'Save and register another' : 'Save', exact: true }).click();
-  if (another) await expect(page.getByText(`${name} saved.`)).toBeVisible();
-}
-
-async function openAnimal(page: Page, name: string) {
-  await go(page, 'Animals');
-  await page.getByRole('link', { name: new RegExp(name) }).click();
-  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
-}
+import { expect, test } from '@playwright/test';
+import { go, openAnimal, registerGoat } from './helpers';
 
 test('phase 2: a goat herd recorded offline', async ({ page, context }) => {
   test.setTimeout(120_000);
@@ -69,13 +38,13 @@ test('phase 2: a goat herd recorded offline', async ({ page, context }) => {
   await test.step('add the official ID after registration', async () => {
     await go(page, 'Animals');
     await page.getByRole('link', { name: 'Register an animal' }).click();
-    await page.getByLabel('Sex').selectOption({ label: 'Female' });
+    await page.getByRole('radio', { name: 'Female', exact: true }).check();
     await page.getByLabel('Name').fill('Clochette');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Clochette' })).toBeVisible();
     await page.getByRole('link', { name: 'Add the official ID' }).click();
     await page.getByRole('textbox', { name: 'Number', exact: true }).fill('FR 123456 00009');
-    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText('FR12345600009', { exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Add the official ID' })).toHaveCount(0);
 
@@ -83,7 +52,7 @@ test('phase 2: a goat herd recorded offline', async ({ page, context }) => {
     await page.getByRole('link', { name: 'Correct the details' }).click();
     await page.getByLabel('Name').fill('Clochette II');
     await page.getByLabel('What was wrong?').fill('Typo in the name');
-    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Clochette II' })).toBeVisible();
     await expect(page.getByText('corrected', { exact: true })).toBeVisible();
   });
@@ -100,7 +69,7 @@ test('phase 2: a goat herd recorded offline', async ({ page, context }) => {
     await page.getByLabel('Name').fill('Martin');
     await page.getByRole('checkbox', { name: 'Buyer' }).check();
     await page.getByLabel('Holding number').fill('87654321');
-    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText('Martin')).toBeVisible();
 
     await go(page, 'Groups');
@@ -116,14 +85,14 @@ test('phase 2: a goat herd recorded offline', async ({ page, context }) => {
     await page.getByRole('checkbox', { name: /Blanchette/ }).check();
     await page.getByRole('checkbox', { name: /Noisette/ }).check();
     await page.getByRole('combobox', { name: 'Group', exact: true }).selectOption({ label: 'Milking' });
-    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText('Group move saved on this phone for 2 animals.')).toBeVisible();
 
     await page.goto('/record?type=core.group_assigned');
     await page.getByRole('checkbox', { name: /Blanchette/ }).check();
     await page.getByRole('combobox', { name: 'Group', exact: true }).selectOption({ label: 'Dry' });
     await page.getByLabel('From group').selectOption({ label: 'Milking' });
-    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Blanchette' })).toBeVisible();
 
     await go(page, 'Herd', 'La Chèvrerie');
@@ -134,15 +103,17 @@ test('phase 2: a goat herd recorded offline', async ({ page, context }) => {
   await test.step('record triplets, one stillborn', async () => {
     await openAnimal(page, 'Blanchette');
     await page.getByRole('link', { name: 'Birth' }).click();
-    await selectByText(page.getByLabel('Father'), 'Max');
+    // Search-first picker: type, then tap the animal.
+    await page.getByLabel('Father').fill('Max');
+    await page.getByRole('button', { name: /^Max/ }).click();
     await page.getByRole('button', { name: 'Add a newborn' }).click();
     await page.getByRole('button', { name: 'Add a newborn' }).click();
-    await page.locator('#kid-0-sex').selectOption('female');
-    await page.locator('#kid-1-sex').selectOption('male');
-    await page.locator('#kid-2-sex').selectOption('female');
+    await page.getByRole('group', { name: 'Kid 1' }).getByRole('radio', { name: 'Female', exact: true }).check();
+    await page.getByRole('group', { name: 'Kid 2' }).getByRole('radio', { name: 'Male', exact: true }).check();
+    await page.getByRole('group', { name: 'Kid 3' }).getByRole('radio', { name: 'Female', exact: true }).check();
     await page.locator('#kid-0-weight').fill('3,2');
-    await page.getByRole('group', { name: 'Newborn 3' }).getByRole('checkbox', { name: 'Stillborn' }).check();
-    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('group', { name: 'Kid 3' }).getByRole('checkbox', { name: 'Stillborn' }).check();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
 
     await expect(page.getByRole('heading', { name: 'Kidding' })).toBeVisible();
     await expect(page.getByText('Kids born')).toBeVisible();
@@ -154,7 +125,7 @@ test('phase 2: a goat herd recorded offline', async ({ page, context }) => {
     await expect(page.getByLabel('What was wrong?')).toHaveValue('A newborn arrived later');
     const rows = page.getByRole('group', { name: 'Newborns' });
     await rows.getByLabel('Sex').last().selectOption({ label: 'Male' });
-    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.locator('section', { hasText: 'Family' }).getByRole('link')).toHaveCount(4);
     await expect(page.locator('section', { hasText: 'Kidding' })).toContainText('4');
   });
@@ -162,9 +133,11 @@ test('phase 2: a goat herd recorded offline', async ({ page, context }) => {
   await test.step('record a treatment with a photographed prescription', async () => {
     await page.getByRole('link', { name: 'Treatment' }).click();
     await page.getByLabel('Product').fill('Oxytetracycline');
-    await page.getByLabel('Milk withdrawal until').fill('2099-01-01');
+    // Withdrawal in days, as vets prescribe it; the end date is computed and stored.
+    await page.getByLabel('Milk withdrawal (days)').fill('30');
+    await expect(page.getByText(/^Until /)).toBeVisible();
     await page.getByLabel('Photos and documents').setInputFiles({ name: 'prescription.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('fake jpeg') });
-    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText(/Milk until/)).toBeVisible();
     await expect(page.getByRole('link', { name: 'Open prescription.jpg' })).toBeVisible();
   });
@@ -174,7 +147,7 @@ test('phase 2: a goat herd recorded offline', async ({ page, context }) => {
     await page.getByRole('link', { name: 'Exit (sale, death…)' }).click();
     await page.getByLabel('Cause').selectOption({ label: 'Sale' });
     await page.getByLabel('Contact').selectOption({ label: 'Martin · 87654321' });
-    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('dialog')).toContainText('Mark 1 animal as "Sale"');
     await page.getByRole('button', { name: 'Confirm the exit' }).click();
     await expect(page.getByText('Exit (sale, death…) saved on this phone.')).toBeVisible();
@@ -200,7 +173,7 @@ test('phase 2: a goat herd recorded offline', async ({ page, context }) => {
     await page.getByRole('link', { name: 'Register an animal' }).click();
     await page.getByLabel('Official ID (ear tag)').fill('FR12345600002');
     await page.getByRole('link', { name: 'Bring Noisette back' }).click();
-    await expect(page.getByLabel('Direction')).toHaveValue('in');
+    await expect(page.getByRole('radio', { name: 'Arrival' })).toBeChecked();
     await expect(page.getByLabel('Reason')).toHaveValue('purchase');
     // Noisette is out, so the list starts with animals that are out shown; untick to see only those on the farm.
     const showOut = page.getByRole('checkbox', { name: /Show animals that are out/ });
@@ -210,7 +183,7 @@ test('phase 2: a goat herd recorded offline', async ({ page, context }) => {
     await expect(page.getByRole('checkbox', { name: /Noisette/ })).toBeVisible();
     await expect(page.getByRole('checkbox', { name: /Clochette/ })).toBeVisible();
     await page.getByLabel('Contact').selectOption({ label: 'Martin · 87654321' });
-    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Noisette' })).toBeVisible();
     await expect(page.getByText('Left', { exact: true })).toHaveCount(0);
     await expect(page.getByText(/Sale on .*, back on /)).toBeVisible();
@@ -220,10 +193,10 @@ test('phase 2: a goat herd recorded offline', async ({ page, context }) => {
     await page.goto('/record?type=core.movement');
     await expect(page.getByRole('checkbox', { name: /Show animals that are out/ })).not.toBeChecked();
     await expect(page.getByRole('checkbox', { name: /Blanchette/ })).toBeVisible();
-    await page.getByLabel('Direction').selectOption('out');
+    await page.getByRole('radio', { name: 'Departure' }).check();
     await page.getByLabel('Reason').selectOption('quarantine');
     await page.getByRole('checkbox', { name: /Blanchette/ }).check();
-    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Blanchette' })).toBeVisible();
 
     await page.goto('/record?type=core.movement');

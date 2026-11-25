@@ -5,10 +5,11 @@
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
-import { Field, NativeSelect } from '@/components/form';
+import { ChoiceButtons, Field, NativeSelect } from '@/components/form';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useFarm } from '@/data/farm-context';
+import { addDays } from '@/data/time';
 import { useLabels } from '@/lib/labels';
 import { AnimalSelect, GroupSelect, PartySelect, PrescriptionSelect } from './pickers';
 import { resolve, type FormField, type FormValue, type FormValues } from './schema';
@@ -23,9 +24,11 @@ interface Props {
   hiddenValues?: readonly string[];
   /** The whole form, for fields that depend on another (breed on species). */
   values?: FormValues;
+  /** The event's date (YYYY-MM-DD), for `daysAfter` fields. */
+  eventDate?: string;
 }
 
-export function FieldInput({ eventType, field, value, onChange, error, hiddenValues = [], values = {} }: Props) {
+export function FieldInput({ eventType, field, value, onChange, error, hiddenValues = [], values = {}, eventDate }: Props) {
   const { t } = useTranslation();
   const labels = useLabels();
   const { registry } = useFarm();
@@ -59,7 +62,26 @@ export function FieldInput({ eventType, field, value, onChange, error, hiddenVal
       </NativeSelect>
     );
   }
-  else if (schema.enum) {
+  else if (ui.widget === 'toggle' && schema.enum) {
+    return (
+      <ChoiceButtons
+        legend={label}
+        options={schema.enum.filter((v) => !hiddenValues.includes(v) && !(name === 'sex' && v === 'unknown' && str !== 'unknown')).map((v) => ({ value: v, label: labels.enumValue(name, v) }))}
+        value={str}
+        onChange={set}
+        required={field.required}
+        error={error}
+      />
+    );
+  } else if (ui.widget === 'daysAfter') {
+    const days = str.trim() === '' ? undefined : Number(str.replace(',', '.'));
+    const until = eventDate && days !== undefined && Number.isInteger(days) && days >= 0 ? addDays(eventDate, days) : undefined;
+    return (
+      <Field label={t(`fields.${name}_days`, { defaultValue: label })} htmlFor={id} error={error} help={until ? t('record.until', { date: labels.date(until) }) : undefined}>
+        <Input id={id} type="text" inputMode="numeric" value={str} onChange={(e) => set(e.target.value)} className="h-11 text-base" />
+      </Field>
+    );
+  } else if (schema.enum) {
     control = (
       <NativeSelect id={id} value={str} required={field.required} onChange={(e) => set(e.target.value)}>
         <option value="">{t('common.choose')}</option>

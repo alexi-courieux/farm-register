@@ -30,3 +30,15 @@ export function occurredAtFor(date: string, now: Date = new Date()): string {
   const [y, m, d] = date.split('-').map(Number);
   return toLocalIso(new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1, 12, 0, 0));
 }
+
+/** A calendar date `days` after `date` (both YYYY-MM-DD). */
+export function addDays(date: string, days: number): string {
+  const [y, m, d] = date.split('-').map(Number);
+  const t = new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, (d ?? 1) + days));
+  return t.toISOString().slice(0, 10);
+}
+
+/** Whole days from `from` to `to` (YYYY-MM-DD), negative if `to` is earlier. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to.slice(0, 10)}T00:00:00Z`) - Date.parse(`${from.slice(0, 10)}T00:00:00Z`)) / 86_400_000);
+}
