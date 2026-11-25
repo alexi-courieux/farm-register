@@ -7,7 +7,7 @@ Background and decisions: `docs/vision.md` (why/what), `docs/adr/` (architecture
 **Plan of record: `docs/roadmap.md`.** Where it differs from the idea doc, the roadmap wins.
 - Targets: **goats and cattle, France first.**
 - Architecture: a small **core kernel** (event log, subject registry, module registry, projections, sync) plus **modules** for species (`cattle`, `goat`), country (`fr`) and production (`dairy` after the MVP). Built-in modules use the same contract that third-party plugins will use later.
-- Current: **Phase 0 (repo foundation)**, then the local-only MVP (Phases 1–4, tag v0.1.0): register, core events, local profiles and permissions, finding animals by work number / RFID stick reader, herd import, reminders, FR *registre d'élevage* export. No QR labels (dropped). No server, sync or accounts until Phases 5–6.
+- Current: **Phase 2 (local data layer and UI shell)**. Phases 0–1 are done: the kernel (`packages/core`), the module contract (`packages/module-sdk`) and the built-in modules exist. Then the rest of the local-only MVP (Phases 1–4, tag v0.1.0): register, core events, local profiles and permissions, finding animals by work number / RFID stick reader, herd import, reminders, FR *registre d'élevage* export. No QR labels (dropped). No server, sync or accounts until Phases 5–6.
 - Anything outside the current phase → propose it for the roadmap, don't build it.
 
 ## Invariants (never break these)
@@ -39,5 +39,5 @@ Background and decisions: `docs/vision.md` (why/what), `docs/adr/` (architecture
 - Every source file starts with an SPDX header (`SPDX-License-Identifier: AGPL-3.0-only`, or `MIT` in `packages/module-sdk` and `packages/plugin-ui`). A hook adds it to files Claude writes; `node scripts/license-headers.mjs --fix` adds it everywhere, and without `--fix` it checks (for CI). Codegen output must emit it too.
 
 ## Project tooling (`.claude/`)
-- Skills: `/write-adr`, `/farmer-interview` — follow the matching one instead of improvising. Code workflow skills (add an event type, a country export, a migration) are written from real code at the end of the phase that creates it (Phases 1–3), not guessed in advance.
+- Skills: `/add-event-type`, `/write-adr`, `/farmer-interview` — follow the matching one instead of improvising. `/db-migration` and `/add-country-export` get written from real code at the end of Phases 2 and 3.
 - Agents: `offline-app-engineer` (client code in `app/`), `schema-steward` (any schema change), `livestock-regulations-expert` (legal fields/exports), `field-ux-reviewer` (after UI changes), `security-privacy-reviewer` (before merging server/sync code), `oss-steward` (new dependency or feature scope). From roadmap Phase 5 (server): `sync-engineer`, `go-server-engineer`, `selfhost-devops` (CI and packaging from Phase 0).

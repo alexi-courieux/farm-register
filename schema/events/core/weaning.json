@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:farm-register:schema:core:weaning",
+  "title": "WeaningPayload",
+  "description": "Animals weaned.",
+  "x-event-type": "core.weaning",
+  "x-schema-version": 1,
+  "x-subjects": {
+    "kinds": {
+      "animal": {
+        "min": 1
+      }
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "weight_kg": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    }
+  }
+}

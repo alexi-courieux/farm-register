@@ -1,0 +1,170 @@
+// SPDX-FileCopyrightText: Farm Register contributors
+// SPDX-License-Identifier: MIT
+
+/**
+ * Module manifest, contract v0 (docs/adr/0002-module-architecture.md).
+ *
+ * Everything here is declarative data: the app, the Go server and the sync layer
+ * can read it without running module code. Code entry points (sandboxed UI and
+ * workers) arrive in Phase 7.
+ */
+
+/** Version of the module contract. Frozen at 1 after Phases 7/7b (see ADR 0003). */
+export const MODULE_API_VERSION = 0;
+
+export type JsonPrimitive = string | number | boolean | null;
+export type JsonValue = JsonPrimitive | JsonValue[] | { [key: string]: JsonValue };
+
+/** A JSON Schema (draft 2020-12) object. */
+export type JsonSchema = Readonly<Record<string, unknown>>;
+
+/** A key into the module's own `i18n` strings, e.g. `species.goat`. */
+export type I18nKey = string;
+
+/** A user permission scope: core ones such as `register.write`, or `<module>.<name>` declared by a module. */
+export type Scope = string;
+
+/** Scope of an event type, optionally depending on a payload field (e.g. core.exit with cause "sale"). */
+export interface ScopeRule {
+  scope: Scope;
+  when?: readonly { field: string; in: readonly JsonPrimitive[]; scope: Scope }[];
+}
+
+/** Which subjects an event accepts. Kinds not listed are rejected. */
+export interface SubjectRules {
+  kinds: Readonly<Record<string, { min?: number; max?: number }>>;
+  /** Total number of subjects across kinds. */
+  min?: number;
+  max?: number;
+}
+
+export interface EventTypeDefinition {
+  /** JSON Schema of the payload (the envelope is the same for every event). */
+  schema: JsonSchema;
+  schemaVersion: number;
+  scope: Scope | ScopeRule;
+  subjects: SubjectRules;
+}
+
+/** Plugin capabilities, each unlocking one family of RPC methods (see rpc.ts). */
+export type Capability =
+  | 'subjects.read'
+  | 'events.read'
+  | 'events.append'
+  | 'records.query'
+  | 'ui.navigate'
+  | 'ui.toast'
+  | 'scan.request'
+  | 'files.export'
+  | 'net.fetch'
+  | 'jobs.schedule';
+
+export interface SpeciesDefinition {
+  /** Species id stored on animals, e.g. `goat`. */
+  id: string;
+  name: I18nKey;
+  /** Typical gestation length, used for expected due dates. */
+  gestationDays: number;
+  breeds: readonly { id: string; name: I18nKey }[];
+}
+
+/** An official identifier format, declared by a country module. */
+export interface IdentifierFormat {
+  /** ISO 3166-1 alpha-2 country code. */
+  country: string;
+  species: readonly string[];
+  scheme: 'national_id';
+  /** Values starting with this prefix must match `pattern`; others (foreign animals) are not checked. */
+  prefix: string;
+  /** Regular expression for the whole value, without spaces. */
+  pattern: string;
+  description: I18nKey;
+  /** The number farmers use day to day: the last N digits. */
+  workNumberDigits?: number;
+  /** Electronic ID: `countryNumeric` + the national digits left-padded with zeros to `digits`. */
+  eid?: { countryNumeric: string; digits: number };
+  /** Older formats still found on living animals. */
+  legacy?: boolean;
+  /** Official source for the rule. */
+  source: string;
+}
+
+/** A payload field that must or should be present, contributed by a module (usually a country). */
+export interface FieldRequirement {
+  eventType: string;
+  when?: { field: string; in: readonly JsonPrimitive[] };
+  require: readonly string[];
+  severity: 'error' | 'warning';
+  message: I18nKey;
+  source?: string;
+}
+
+/** Where a projection reads a value: a dot path into the event (`payload.volume_l`, `occurred_at`), or a literal. */
+export type ValueRef = { path: string } | { literal: JsonValue };
+
+export type ProjectionOp =
+  | { op: 'set'; field: string; value: ValueRef }
+  | { op: 'append'; field: string; value: ValueRef }
+  | { op: 'count'; field: string }
+  | { op: 'sum'; field: string; value: ValueRef }
+  | { op: 'min'; field: string; value: ValueRef }
+  | { op: 'max'; field: string; value: ValueRef };
+
+/**
+ * A declarative reducer writing to `module_records`. Events arrive in (occurred_at, id)
+ * order, so `set` keeps the latest value.
+ */
+export interface DeclarativeProjection {
+  id: string;
+  /** Event types it reacts to: the module's own, or ones listed in `reads`. */
+  on: readonly string[];
+  record: {
+    kind: string;
+    /** One record per subject of the event, per event, or per value of a path (e.g. `payload.dam_id`). */
+    key: 'subject' | 'event' | { path: string };
+    /** With key `subject`: only subjects of this kind. */
+    subjectKind?: string;
+  };
+  /** Only when the record's subject is an animal of one of these species. */
+  species?: readonly string[];
+  ops: readonly ProjectionOp[];
+}
+
+export interface ModuleManifest {
+  /** `^[a-z][a-z0-9_]*$`, and not `core`. Also the namespace of its events. */
+  id: string;
+  version: string;
+  apiVersion: number;
+  name: I18nKey;
+  dependsOn?: readonly string[];
+  /** Plugin capabilities (what the module's code may do). */
+  permissions?: readonly Capability[];
+  /** Hosts `net.fetch` may reach. */
+  network?: { hosts: readonly string[] };
+  /** Event types from other namespaces the module reads (core, or its dependencies). */
+  reads?: readonly string[];
+  /** New user scopes, named `<id>.<name>`. */
+  scopes?: Readonly<Record<Scope, I18nKey>>;
+  subjectKinds?: readonly { kind: string; name: I18nKey }[];
+  /** Event types, keyed `<id>.<event>`. */
+  events?: Readonly<Record<string, EventTypeDefinition>>;
+  species?: readonly SpeciesDefinition[];
+  identifiers?: readonly IdentifierFormat[];
+  requirements?: readonly FieldRequirement[];
+  projections?: readonly DeclarativeProjection[];
+  /** UI strings per language, e.g. `{ en: { 'species.goat': 'Goat' } }`. */
+  i18n?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+}
+
+function deepFreeze<T>(value: T): T {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const v of Object.values(value)) deepFreeze(v);
+  }
+  return value;
+}
+
+/** Declares a module. Returns the manifest, frozen; the core registry validates it when loaded. */
+export function defineModule<const M extends ModuleManifest>(manifest: M): M {
+  return deepFreeze(manifest);
+}

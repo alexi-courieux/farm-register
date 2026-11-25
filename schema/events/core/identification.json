@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:farm-register:schema:core:identification",
+  "title": "IdentificationPayload",
+  "description": "An identifier assigned to an animal, or replacing a lost one.",
+  "x-event-type": "core.identification",
+  "x-schema-version": 1,
+  "x-subjects": {
+    "kinds": {
+      "animal": {
+        "min": 1,
+        "max": 1
+      }
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scheme",
+    "value"
+  ],
+  "properties": {
+    "scheme": {
+      "type": "string",
+      "enum": [
+        "national_id",
+        "eid",
+        "herdbook",
+        "other"
+      ],
+      "description": "national_id: official visual number; eid: 15-digit ISO 11784 electronic number."
+    },
+    "value": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 50
+    },
+    "carrier": {
+      "type": "string",
+      "enum": [
+        "ear_tag",
+        "bolus",
+        "pastern_tag",
+        "tattoo",
+        "collar",
+        "other"
+      ]
+    },
+    "replaces": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 50,
+      "description": "The identifier this one replaces, if any."
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "initial",
+        "replacement",
+        "correction",
+        "other"
+      ]
+    }
+  }
+}

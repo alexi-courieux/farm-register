@@ -13,9 +13,14 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@farm-register/module-sdk": "workspace:*"
+    "@farm-register/module-sdk": "workspace:*",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1"
   },
   "devDependencies": {
+    "@farm-register/module-cattle": "workspace:^",
+    "@farm-register/module-fr": "workspace:^",
+    "@farm-register/module-goat": "workspace:^",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

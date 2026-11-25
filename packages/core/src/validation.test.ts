@@ -1,0 +1,106 @@
+// SPDX-FileCopyrightText: Farm Register contributors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { describe, expect, it } from 'vitest';
+import { animal, builtInRegistry, ev, group, party, uid } from './test/helpers.ts';
+import { createValidator } from './validation.ts';
+
+const registry = builtInRegistry();
+const validator = createValidator(registry);
+const A = uid(1);
+const B = uid(2);
+const codes = (r: { errors: { code: string }[] }) => r.errors.map((e) => e.code);
+
+describe('envelope and payload', () => {
+  const ok = ev('core.weighing', { at: '2025-05-01', subjects: [animal(A)], payload: { weight_kg: 50 } });
+
+  it('accepts a valid event', () => {
+    expect(validator.validate(ok)).toEqual({ ok: true, errors: [], warnings: [] });
+  });
+
+  it('rejects a broken envelope', () => {
+    const { author: _a, ...noAuthor } = ok;
+    expect(codes(validator.validate(noAuthor))).toEqual(['invalid_envelope']);
+    expect(codes(validator.validate({ ...ok, id: 'not-a-uuid' }))).toEqual(['invalid_envelope']);
+    expect(codes(validator.validate({ ...ok, occurred_at: '2025-05-01' }))).toEqual(['invalid_envelope']);
+    expect(codes(validator.validate({ ...ok, type: 'Weighing' }))).toEqual(['invalid_envelope']);
+  });
+
+  it('rejects unknown types, newer schema versions and bad payloads', () => {
+    expect(codes(validator.validate({ ...ok, type: 'dairy.milk_recorded' }))).toEqual(['unknown_event_type']);
+    expect(codes(validator.validate({ ...ok, schema_version: 2 }))).toEqual(['newer_schema_version']);
+    expect(codes(validator.validate({ ...ok, payload: { weight_kg: -1 } }))).toEqual(['invalid_payload']);
+    expect(codes(validator.validate({ ...ok, payload: { weight_kg: 50, colour: 'brown' } }))).toEqual(['invalid_payload']);
+  });
+});
+
+describe('subjects', () => {
+  it('checks kinds and counts', () => {
+    const weighTwo = ev('core.weighing', { at: '2025-05-01', subjects: [animal(A), animal(B)], payload: { weight_kg: 50 } });
+    expect(codes(validator.validate(weighTwo))).toEqual(['too_many_subjects']);
+    const noGroup = ev('core.group_assigned', { at: '2025-05-01', subjects: [animal(A)] });
+    expect(codes(validator.validate(noGroup))).toEqual(['too_few_subjects']);
+    const wrongKind = ev('core.treatment', { at: '2025-05-01', subjects: [party(A)], payload: { product_name: 'X' } });
+    expect(codes(validator.validate(wrongKind))).toEqual(['subject_kind_not_allowed', 'too_few_subjects']);
+    const twice = ev('core.vaccination', { at: '2025-05-01', subjects: [animal(A), animal(A)], payload: { product_name: 'X' } });
+    expect(codes(validator.validate(twice))).toEqual(['duplicate_subject']);
+  });
+
+  it('requires species and sex for animals, and a name for groups', () => {
+    expect(codes(validator.validate(ev('core.subject_registered', { at: '2025-01-01', subjects: [animal(A)], payload: { sex: 'female' } })))).toEqual(['missing_field']);
+    expect(codes(validator.validate(ev('core.subject_registered', { at: '2025-01-01', subjects: [group(A)], payload: {} })))).toEqual(['missing_field']);
+    expect(codes(validator.validate(ev('core.subject_registered', { at: '2025-01-01', subjects: [animal(A)], payload: { species: 'llama', sex: 'female' } })))).toEqual(['unknown_species']);
+  });
+
+  it('requires a birth to list the dam and every offspring', () => {
+    const missingKid = ev('core.birth', { at: '2025-03-01', subjects: [animal(A), animal(B)], payload: { dam_id: A, offspring: [{ id: B, sex: 'male' }, { id: uid(3), sex: 'male' }] } });
+    expect(codes(validator.validate(missingKid))).toEqual(['birth_subjects_mismatch']);
+  });
+});
+
+const tag = (value: string) => ev('core.identification', { at: '2025-01-01', subjects: [animal(A)], payload: { scheme: 'national_id', value } });
+const goat = () => 'goat';
+const cattle = () => 'cattle';
+
+describe('fr module rules', () => {
+  it('checks French national IDs against the official format', () => {
+    expect(validator.validate(tag('FR12345612345'), { getAnimalSpecies: goat }).ok).toBe(true);
+    expect(validator.validate(tag('FR1234567890123'.slice(0, 15)), { getAnimalSpecies: goat }).ok).toBe(true);
+    expect(codes(validator.validate(tag('FR1234'), { getAnimalSpecies: goat }))).toEqual(['invalid_identifier']);
+    expect(validator.validate(tag('FR1234567890'), { getAnimalSpecies: cattle }).ok).toBe(true);
+    expect(codes(validator.validate(tag('FR12345612345'), { getAnimalSpecies: cattle }))).toEqual(['invalid_identifier']);
+    // Animals bought from abroad keep their own country's ID.
+    expect(validator.validate(tag('ES123456789012'), { getAnimalSpecies: goat }).ok).toBe(true);
+  });
+
+  it('warns when a sale or movement has no party', () => {
+    const sale = ev('core.exit', { at: '2025-01-01', subjects: [animal(A)], payload: { cause: 'sale' } });
+    expect(validator.validate(sale)).toMatchObject({ ok: true, warnings: [{ code: 'requirement.exit_party', path: '/payload/party_id' }] });
+    const death = ev('core.exit', { at: '2025-01-01', subjects: [animal(A)], payload: { cause: 'death' } });
+    expect(validator.validate(death).warnings).toEqual([]);
+  });
+});
+
+describe('corrections', () => {
+  const weighing = ev('core.weighing', { id: uid(100), at: '2025-05-01', subjects: [animal(A)], payload: { weight_kg: 40 } });
+  const getEvent = (id: string) => (id === weighing.id ? weighing : undefined);
+  const fix = (changes: Record<string, unknown>, target = weighing.id) =>
+    ev('core.correction', { at: '2025-05-02', subjects: [animal(A)], payload: { target_event_id: target, reason: 'Typo', changes } });
+
+  it('validates the corrected payload against the target type', () => {
+    expect(validator.validate(fix({ payload: { weight_kg: 42 } }), { getEvent }).ok).toBe(true);
+    expect(codes(validator.validate(fix({ payload: { weight_kg: 'heavy' } }), { getEvent }))).toEqual(['invalid_payload']);
+    expect(validator.validate(fix({ payload: { weight_kg: 'heavy' } }), { getEvent }).errors[0]?.path).toBe('/payload/changes/payload/weight_kg');
+  });
+
+  it('needs the target in the log, and refuses correcting a correction', () => {
+    expect(codes(validator.validate(fix({ payload: { weight_kg: 42 } }, uid(999)), { getEvent }))).toEqual(['target_not_found']);
+    const first = fix({ payload: { weight_kg: 42 } });
+    const again = fix({ payload: {} }, first.id);
+    expect(codes(validator.validate(again, { getEvent: (id) => (id === first.id ? first : getEvent(id)) }))).toEqual(['cannot_correct_correction']);
+  });
+
+  it('needs at least one change', () => {
+    expect(codes(validator.validate(fix({}), { getEvent }))).toEqual(['invalid_payload']);
+  });
+});

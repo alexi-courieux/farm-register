@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:farm-register:schema:core:correction",
+  "title": "CorrectionPayload",
+  "description": "Corrects an earlier event. The target keeps its place in the log; projections use the corrected values. The latest correction of an event wins.",
+  "x-event-type": "core.correction",
+  "x-schema-version": 1,
+  "x-subjects": {
+    "kinds": {
+      "animal": {},
+      "group": {},
+      "party": {}
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "target_event_id",
+    "reason",
+    "changes"
+  ],
+  "properties": {
+    "target_event_id": {
+      "$ref": "urn:farm-register:schema:defs#/$defs/uuid"
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "changes": {
+      "title": "CorrectionChanges",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "description": "Replacement values. payload replaces the whole payload of the target.",
+      "properties": {
+        "payload": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "occurred_at": {
+          "$ref": "urn:farm-register:schema:defs#/$defs/date_time"
+        },
+        "subjects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "id"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "id": {
+                "$ref": "urn:farm-register:schema:defs#/$defs/uuid"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

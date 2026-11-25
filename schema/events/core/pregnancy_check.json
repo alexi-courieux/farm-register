@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:farm-register:schema:core:pregnancy_check",
+  "title": "PregnancyCheckPayload",
+  "description": "Result of a pregnancy diagnosis.",
+  "x-event-type": "core.pregnancy_check",
+  "x-schema-version": 1,
+  "x-subjects": {
+    "kinds": {
+      "animal": {
+        "min": 1
+      }
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "result"
+  ],
+  "properties": {
+    "result": {
+      "type": "string",
+      "enum": [
+        "pregnant",
+        "not_pregnant",
+        "uncertain"
+      ]
+    },
+    "foetus_count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10
+    },
+    "method": {
+      "type": "string",
+      "enum": [
+        "ultrasound",
+        "blood_test",
+        "observation",
+        "other"
+      ]
+    },
+    "expected_due_date": {
+      "$ref": "urn:farm-register:schema:defs#/$defs/date"
+    }
+  }
+}

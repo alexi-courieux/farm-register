@@ -1,0 +1,73 @@
+// SPDX-FileCopyrightText: Farm Register contributors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+/** Runs modules' declarative projections, writing to module_records. */
+import type { DeclarativeProjection, ProjectionOp, ValueRef } from '@farm-register/module-sdk';
+import type { FarmEvent } from '../events.ts';
+import { getPath } from '../paths.ts';
+import { recordKey, type ProjectionState } from './state.ts';
+
+function resolve(ref: ValueRef, event: FarmEvent): unknown {
+  return 'literal' in ref ? ref.literal : getPath(event, ref.path);
+}
+
+function recordIds(p: DeclarativeProjection, event: FarmEvent): { id: string; subject?: string }[] {
+  const key = p.record.key;
+  if (key === 'event') return [{ id: event.id }];
+  if (key === 'subject') {
+    return event.subjects.filter((s) => !p.record.subjectKind || s.kind === p.record.subjectKind).map((s) => ({ id: s.id, subject: s.id }));
+  }
+  const value = getPath(event, key.path);
+  return typeof value === 'string' ? [{ id: value, subject: value }] : [];
+}
+
+function applyOp(data: Record<string, unknown>, op: ProjectionOp, event: FarmEvent): void {
+  switch (op.op) {
+    case 'set':
+      data[op.field] = resolve(op.value, event);
+      return;
+    case 'append': {
+      const list = Array.isArray(data[op.field]) ? (data[op.field] as unknown[]) : [];
+      list.push(resolve(op.value, event));
+      data[op.field] = list;
+      return;
+    }
+    case 'count':
+      data[op.field] = (typeof data[op.field] === 'number' ? (data[op.field] as number) : 0) + 1;
+      return;
+    case 'sum':
+    case 'min':
+    case 'max': {
+      const v = resolve(op.value, event);
+      if (typeof v !== 'number' || Number.isNaN(v)) return;
+      const current = data[op.field];
+      if (typeof current !== 'number') data[op.field] = v;
+      else if (op.op === 'sum') data[op.field] = current + v;
+      else data[op.field] = op.op === 'min' ? Math.min(current, v) : Math.max(current, v);
+      return;
+    }
+  }
+}
+
+export function applyModuleProjections(
+  state: ProjectionState,
+  event: FarmEvent,
+  projections: readonly (DeclarativeProjection & { moduleId: string })[],
+): void {
+  for (const p of projections) {
+    if (!p.on.includes(event.type)) continue;
+    for (const { id, subject } of recordIds(p, event)) {
+      if (p.species) {
+        const s = subject ? state.subjects.get(subject) : undefined;
+        if (s?.kind !== 'animal' || !p.species.includes(s.species)) continue;
+      }
+      const key = recordKey(p.moduleId, p.record.kind, id);
+      let record = state.records.get(key);
+      if (!record) {
+        record = { module_id: p.moduleId, kind: p.record.kind, id, ...(subject ? { subject } : {}), data: {} };
+        state.records.set(key, record);
+      }
+      for (const op of p.ops) applyOp(record.data, op, event);
+    }
+  }
+}

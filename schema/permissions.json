@@ -1,0 +1,45 @@
+{
+  "$comment": "Permission scopes, default roles and the scope of each core event type. Applied identically by packages/core (can, requiredScope) and the Go server. See docs/adr/0005-permission-model.md.",
+  "scopes": {
+    "register.read": "See the register: animals, groups, contacts and all events.",
+    "register.write": "Register animals and groups, identification, births and breeding, weighings, notes and contacts.",
+    "health.write": "Treatments, vaccinations and prescriptions.",
+    "movement.write": "Movements in and out, and exits other than sales (death, slaughter...).",
+    "sales.write": "Sales.",
+    "production.write": "Production records (dairy and other production modules).",
+    "exports.run": "Print and export the register.",
+    "members.manage": "Invite members, change roles, revoke access.",
+    "farm.settings": "Farm settings, enabled modules and plugins."
+  },
+  "roles": {
+    "owner": ["register.read", "register.write", "health.write", "movement.write", "sales.write", "production.write", "exports.run", "members.manage", "farm.settings"],
+    "employee": ["register.read", "register.write", "health.write", "movement.write", "production.write", "exports.run"],
+    "vet": ["register.read", "health.write"],
+    "viewer": ["register.read", "exports.run"]
+  },
+  "event_types": {
+    "core.subject_registered": "register.write",
+    "core.identification": "register.write",
+    "core.group_assigned": "register.write",
+    "core.group_left": "register.write",
+    "core.note": "register.write",
+    "core.birth": "register.write",
+    "core.breeding": "register.write",
+    "core.pregnancy_check": "register.write",
+    "core.weaning": "register.write",
+    "core.drying_off": "register.write",
+    "core.weighing": "register.write",
+    "core.party_registered": "register.write",
+    "core.party_updated": "register.write",
+    "core.treatment": "health.write",
+    "core.prescription": "health.write",
+    "core.vaccination": "health.write",
+    "core.movement": "movement.write",
+    "core.exit": {
+      "scope": "movement.write",
+      "when": [{ "field": "cause", "in": ["sale"], "scope": "sales.write" }]
+    },
+    "core.correction": { "scope": "$target" },
+    "core.void": { "scope": "$target" }
+  }
+}

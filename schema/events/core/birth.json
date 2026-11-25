@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:farm-register:schema:core:birth",
+  "title": "BirthPayload",
+  "description": "One kidding or calving. Creates one animal per offspring, including stillborn ones. Subjects: the dam and every offspring.",
+  "x-event-type": "core.birth",
+  "x-schema-version": 1,
+  "x-subjects": {
+    "kinds": {
+      "animal": {
+        "min": 2
+      }
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "dam_id",
+    "offspring"
+  ],
+  "properties": {
+    "dam_id": {
+      "$ref": "urn:farm-register:schema:defs#/$defs/uuid"
+    },
+    "sire_id": {
+      "$ref": "urn:farm-register:schema:defs#/$defs/uuid"
+    },
+    "ease": {
+      "type": "string",
+      "enum": [
+        "unassisted",
+        "assisted",
+        "difficult",
+        "caesarean"
+      ]
+    },
+    "offspring": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10,
+      "items": {
+        "title": "Offspring",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "sex"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "urn:farm-register:schema:defs#/$defs/uuid"
+          },
+          "sex": {
+            "$ref": "urn:farm-register:schema:defs#/$defs/sex"
+          },
+          "weight_kg": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 200
+          },
+          "stillborn": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "breed": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        }
+      }
+    }
+  }
+}

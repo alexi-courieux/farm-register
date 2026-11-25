@@ -19,7 +19,8 @@ Decisions made so far:
 1. **Each event type maps to a permission scope**, for example:
    - `register.write`: registration, identification, groups
    - `health.write`: treatments, vaccinations, prescriptions
-   - `movement.write`: movements, exits, sales
+   - `movement.write`: movements and exits (death, slaughter...)
+   - `sales.write`: sales (`core.exit` with cause `sale`), so employees can record deaths but not sales
    - `production.write`: dairy and other production modules
    - `register.read`, `exports.run`, `members.manage`, `farm.settings`
 
@@ -27,7 +28,7 @@ Decisions made so far:
 2. **Every event carries `author` (the user) and `device_id`.** That gives a full audit trail of who recorded what.
 3. **Default roles, which the farm owner can adjust:**
    - **Owner:** everything.
-   - **Employee:** daily recording, but no sales, members or settings.
+   - **Employee:** daily recording (including deaths), but no sales, members or settings.
    - **Vet:** health events and prescriptions, read-only access to the rest.
    - **Viewer** (inspector, accountant, organic certifier): read-only access and exports.
 4. **Memberships can expire** (a vet for a visit or a season), and **one account can belong to several farms** (vets, co-op advisors).
@@ -83,6 +84,11 @@ Notes from building it:
 **Done when:** `task dev` serves an empty shadcn shell, and CI is green.
 
 ## Phase 1: Core kernel, permission model and module contract v0 (2–3 weekends)
+
+**Status:** built (branch `mvp`). 86 tests in `packages/core` cover the Done-when list below. Notes from building it:
+- Decisions are in [ADR 0006](adr/0006-event-schemas-and-corrections.md) (schema layout, codegen, correction and void semantics) and the updated [ADR 0005](adr/0005-permission-model.md) (new `sales.write` scope, field-dependent scopes).
+- French ID formats are in `modules/fr` with sources in `docs/regulations/fr/`, **still to verify** with a farmer or vet. The register rules are only warnings until then.
+- Gaps for ADR 0003 (contract v1): upcasters for breaking schema changes; `uiSchemas` and `contributions` (Phase 2); `reminders` and `exports` (Phase 3). Projections rebuild the whole log each time; incremental rebuilds come with SQLite if needed.
 
 - **Envelope** (`schema/events/envelope.json`): `id` (UUIDv7), `farm_id`, `type` (namespaced), `schema_version`, `occurred_at`, `recorded_at`, `device_id`, `author`, `subjects[]`, `payload`, plus optional `attachments[]` (references to files).
 - **Core events** (`core.*`), grouped by scope:

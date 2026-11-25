@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:farm-register:schema:core:breeding",
+  "title": "BreedingPayload",
+  "description": "Mating, artificial insemination or embryo transfer.",
+  "x-event-type": "core.breeding",
+  "x-schema-version": 1,
+  "x-subjects": {
+    "kinds": {
+      "animal": {
+        "min": 1
+      }
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "method"
+  ],
+  "properties": {
+    "method": {
+      "type": "string",
+      "enum": [
+        "natural",
+        "ai",
+        "embryo_transfer"
+      ]
+    },
+    "sire_id": {
+      "$ref": "urn:farm-register:schema:defs#/$defs/uuid"
+    },
+    "sire_ref": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "description": "Sire name or AI code when the sire is not on the farm."
+    },
+    "expected_due_date": {
+      "$ref": "urn:farm-register:schema:defs#/$defs/date"
+    }
+  }
+}

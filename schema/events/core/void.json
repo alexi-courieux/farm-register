@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:farm-register:schema:core:void",
+  "title": "VoidPayload",
+  "description": "Cancels an earlier event (recorded by mistake). Voiding a correction restores the previous values.",
+  "x-event-type": "core.void",
+  "x-schema-version": 1,
+  "x-subjects": {
+    "kinds": {
+      "animal": {},
+      "group": {},
+      "party": {}
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "target_event_id",
+    "reason"
+  ],
+  "properties": {
+    "target_event_id": {
+      "$ref": "urn:farm-register:schema:defs#/$defs/uuid"
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    }
+  }
+}

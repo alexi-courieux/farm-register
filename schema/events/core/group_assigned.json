@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:farm-register:schema:core:group_assigned",
+  "title": "GroupAssignedPayload",
+  "description": "Animals join a group. With from_group_id, it is a move between groups.",
+  "x-event-type": "core.group_assigned",
+  "x-schema-version": 1,
+  "x-subjects": {
+    "kinds": {
+      "animal": {
+        "min": 1
+      },
+      "group": {
+        "min": 1,
+        "max": 1
+      }
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "from_group_id": {
+      "$ref": "urn:farm-register:schema:defs#/$defs/uuid"
+    }
+  }
+}
