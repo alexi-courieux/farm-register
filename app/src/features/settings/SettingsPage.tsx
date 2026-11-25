@@ -11,6 +11,7 @@ import { useCan, useFarm, useFarmStore } from '@/data/farm-context';
 import { BUILT_IN_MODULES, COUNTRY_MODULES, SPECIES_MODULES } from '@/data/modules';
 import { moduleNamespace } from '@/i18n/modules';
 import { LanguageSwitch } from '@/shell/LanguageSwitch';
+import { BackupSection } from './Backup';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -130,6 +131,12 @@ export function SettingsPage() {
           </form>
         ) : null}
       </Section>
+
+      {manage || can('exports.run') ? (
+        <Section title={t('backup.title')}>
+          <BackupSection />
+        </Section>
+      ) : null}
 
       {manage ? (
       <Section title={t('settings.troubleshooting')}>

@@ -33,6 +33,8 @@ export interface EventValidator {
   validate(event: unknown, ctx?: ValidationContext): ValidationResult;
   /** Validates a payload against an event type's schema only. */
   validatePayload(type: string, payload: unknown): ValidationIssue[];
+  /** Validates the envelope only (events imported from a backup, whose module may be disabled here). */
+  validateEnvelope(event: unknown): ValidationIssue[];
 }
 
 const X_KEYWORDS = ['x-event-type', 'x-schema-version', 'x-subjects', 'x-required-for-kind'];
@@ -115,7 +117,7 @@ export function createValidator(registry: Registry): EventValidator {
     return done();
   };
 
-  return { validate, validatePayload };
+  return { validate, validatePayload, validateEnvelope: (input) => (validateEnvelope(input) ? [] : ajvIssues(validateEnvelope.errors, '', 'invalid_envelope')) };
 }
 
 function checkSubjects(event: FarmEvent, info: EventTypeInfo): ValidationIssue[] {

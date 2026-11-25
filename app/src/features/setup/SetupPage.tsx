@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import { useFarmStore } from '@/data/farm-context';
 import { BUILT_IN_MODULES, COUNTRY_MODULES, SPECIES_MODULES } from '@/data/modules';
 import { moduleNamespace } from '@/i18n/modules';
+import { ImportBackupInput } from '@/features/settings/Backup';
 import { LanguageSwitch } from '@/shell/LanguageSwitch';
 
 export function SetupPage() {
@@ -81,6 +82,11 @@ export function SetupPage() {
           {t('setup.submit')}
         </Button>
       </form>
+      <section className="space-y-2 border-t pt-6">
+        <h2 className="text-lg font-semibold">{t('backup.restoreTitle')}</h2>
+        <p className="text-sm text-muted-foreground">{t('backup.restoreHelp')}</p>
+        <ImportBackupInput />
+      </section>
     </main>
   );
 }

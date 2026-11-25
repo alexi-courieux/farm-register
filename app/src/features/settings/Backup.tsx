@@ -1,0 +1,87 @@
+// SPDX-FileCopyrightText: Farm Register contributors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+/** Full backup of the register (event log + attachments) and restoring or merging one. */
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Notice } from '@/components/form';
+import { Button } from '@/components/ui/button';
+import { useCan, useFarm, useFarmStore } from '@/data/farm-context';
+import { ArchiveError } from '@/data/archive';
+import { today } from '@/data/time';
+import { downloadFile, fileName } from '@/lib/download';
+
+export function ImportBackupInput({ onDone }: { onDone?: (text: string) => void }) {
+  const { t } = useTranslation();
+  const store = useFarmStore();
+  const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string }>();
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="space-y-2">
+      <label className="flex min-h-11 w-fit cursor-pointer items-center rounded-md border px-4 font-medium hover:bg-secondary has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50">
+        {busy ? t('backup.importing') : t('backup.import')}
+        <input
+          type="file"
+          accept=".zip,application/zip"
+          className="sr-only"
+          disabled={busy}
+          onChange={async (e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (!file) return;
+            setBusy(true);
+            try {
+              const r = await store.importBackup(new Uint8Array(await file.arrayBuffer()));
+              const text = t('backup.imported', { added: r.added, skipped: r.skipped, attachments: r.attachments });
+              setMessage({ tone: 'success', text });
+              onDone?.(text);
+            } catch (err) {
+              const code = err instanceof ArchiveError ? err.code : 'not_a_backup';
+              setMessage({ tone: 'error', text: t(`backup.errors.${code}`) });
+            } finally {
+              setBusy(false);
+            }
+          }}
+        />
+      </label>
+      {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
+    </div>
+  );
+}
+
+export function BackupSection() {
+  const { t } = useTranslation();
+  const store = useFarmStore();
+  const { farm } = useFarm();
+  const can = useCan();
+  const [busy, setBusy] = useState(false);
+  if (!can('exports.run') && !can('farm.settings')) return null;
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-muted-foreground">{t('backup.help')}</p>
+      {can('exports.run') ? (
+        <Button
+          variant="outline"
+          className="h-11"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              downloadFile(fileName(farm?.name, 'backup', today(), 'zip'), await store.exportBackup(), 'application/zip');
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          {t('backup.export')}
+        </Button>
+      ) : null}
+      {can('farm.settings') ? (
+        <>
+          <p className="text-sm text-muted-foreground">{t('backup.importHelp')}</p>
+          <ImportBackupInput />
+        </>
+      ) : null}
+    </div>
+  );
+}

@@ -454,5 +454,22 @@
       "booster": "Rappel de vaccin pour {{animal}} ({{what}})",
       "expected_birth": "Mise bas prévue pour {{animal}}"
     }
+  },
+  "backup": {
+    "title": "Sauvegarde",
+    "help": "Tout ce qui a été saisi, avec les photos et documents, dans un seul fichier à garder ou à transférer sur un autre téléphone. Il contient des données personnelles : rangez-le en lieu sûr.",
+    "export": "Télécharger une sauvegarde complète",
+    "import": "Choisir un fichier de sauvegarde (.zip)",
+    "importing": "Import en cours…",
+    "importHelp": "Importer une sauvegarde de cette ferme ajoute les saisies que ce téléphone n'a pas encore. Rien n'est modifié ni supprimé.",
+    "imported": "Sauvegarde importée : {{added}} nouvelles saisies, {{skipped}} déjà présentes, {{attachments}} fichiers.",
+    "restoreTitle": "Vous avez déjà un registre ?",
+    "restoreHelp": "Restaurez une sauvegarde faite sur un autre téléphone. Les codes PIN ne sont pas sauvegardés : redéfinissez-les dans les réglages.",
+    "errors": {
+      "not_a_backup": "Ce fichier n'est pas une sauvegarde Farm Register.",
+      "newer_version": "Cette sauvegarde vient d'une version plus récente de l'application. Mettez d'abord l'application à jour.",
+      "other_farm": "Cette sauvegarde appartient à une autre ferme.",
+      "invalid_event": "Cette sauvegarde est endommagée. Rien n'a été importé."
+    }
   }
 }

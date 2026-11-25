@@ -454,5 +454,22 @@
       "booster": "Booster for {{animal}} ({{what}})",
       "expected_birth": "{{animal}} is due to give birth"
     }
+  },
+  "backup": {
+    "title": "Backup",
+    "help": "Everything recorded, with photos and documents, in one file you can keep or move to another phone. Contains personal data: keep it safe.",
+    "export": "Download a full backup",
+    "import": "Choose a backup file (.zip)",
+    "importing": "Importing…",
+    "importHelp": "Importing a backup of this farm adds the entries this phone doesn't have yet. Nothing is changed or deleted.",
+    "imported": "Backup imported: {{added}} new entries, {{skipped}} already here, {{attachments}} files.",
+    "restoreTitle": "Already have a register?",
+    "restoreHelp": "Restore a backup made on another phone. PINs are not in backups: set them again in Settings.",
+    "errors": {
+      "not_a_backup": "This file is not a Farm Register backup.",
+      "newer_version": "This backup comes from a newer version of the app. Update the app first.",
+      "other_farm": "This backup belongs to another farm.",
+      "invalid_event": "This backup is damaged. Nothing was imported."
+    }
   }
 }

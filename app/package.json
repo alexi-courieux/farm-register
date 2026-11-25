@@ -21,6 +21,7 @@
     "@farm-register/module-sdk": "workspace:^",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
+    "fflate": "^0.8.2",
     "i18next": "^27.2.9",
     "lucide-react": "^1.80.0",
     "radix-ui": "^1.8.1",

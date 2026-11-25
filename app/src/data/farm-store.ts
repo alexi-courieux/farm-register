@@ -22,6 +22,7 @@ import {
   type ValidationIssue,
 } from '@farm-register/core';
 import type { ModuleManifest } from '@farm-register/module-sdk';
+import { ARCHIVE_FORMAT, ARCHIVE_VERSION, ArchiveError, readArchive, writeArchive, type ArchiveAttachment } from './archive.ts';
 import type { FileStore } from './files.ts';
 import { migrate } from './migrations.ts';
 import type { SqlDriver } from './sql.ts';
@@ -385,6 +386,81 @@ export class FarmStore {
 
   correctEvent(target: FarmEvent, changes: { payload?: Record<string, unknown>; occurred_at?: string; subjects?: SubjectRef[] }, reason: string): Promise<AppendResult> {
     return this.appendEvents([{ type: 'core.correction', occurred_at: this.nowIso(), subjects: changes.subjects ?? target.subjects, payload: { target_event_id: target.id, reason, changes } }]);
+  }
+
+  // --- Backup (full event log, for portability) -------------------------------------------
+
+  /** The whole farm as a zip: event log (NDJSON), attachments, farm and people (without PINs). */
+  async exportBackup(): Promise<Uint8Array> {
+    const farm = this.requireFarm();
+    const users = this.sql
+      .all<{ id: string; name: string; role: string; disabled_at: string | null }>('SELECT id, name, role, disabled_at FROM local_users WHERE farm_id = ? ORDER BY created_at', [farm.id])
+      .map((u) => ({ id: u.id, name: u.name, role: u.role, ...(u.disabled_at ? { disabled_at: u.disabled_at } : {}) }));
+    const rows = this.sql.all<{ id: string; media_type: string; name: string | null; size_bytes: number | null; created_at: string }>('SELECT * FROM attachments WHERE farm_id = ? ORDER BY created_at', [farm.id]);
+    const attachments: { meta: ArchiveAttachment; data: Uint8Array }[] = [];
+    for (const r of rows) {
+      const blob = await this.getAttachment(r.id);
+      if (!blob) continue;
+      const meta: ArchiveAttachment = { id: r.id, media_type: r.media_type, created_at: r.created_at, ...(r.name ? { name: r.name } : {}), ...(r.size_bytes !== null ? { size_bytes: r.size_bytes } : {}) };
+      attachments.push({ meta, data: new Uint8Array(await blob.arrayBuffer()) });
+    }
+    return writeArchive(
+      { format: ARCHIVE_FORMAT, version: ARCHIVE_VERSION, exported_at: this.nowIso(), farm, enabled_modules: [...this.snapshot.enabledModules], users },
+      this.snapshot.events,
+      attachments,
+    );
+  }
+
+  /**
+   * Restores a backup on a new device, or merges one into the same farm (events already here
+   * are skipped, so importing twice changes nothing). All or nothing: one invalid event and
+   * nothing is imported. Events are never changed on the way.
+   */
+  async importBackup(zip: Uint8Array): Promise<{ added: number; skipped: number; attachments: number }> {
+    const archive = readArchive(zip);
+    const { manifest } = archive;
+    const current = this.snapshot.farm;
+    if (current && current.id !== manifest.farm.id) throw new ArchiveError('other_farm');
+
+    const envelope = createValidator(createRegistry([]));
+    for (const e of archive.events) {
+      const issues = envelope.validateEnvelope(e);
+      if (issues.length || (e as FarmEvent).farm_id !== manifest.farm.id) throw new ArchiveError('invalid_event', (e as { id?: string }).id);
+    }
+    const events = archive.events as FarmEvent[];
+    const known = new Set(this.sql.all<{ id: string }>('SELECT id FROM events').map((r) => r.id));
+    const knownFiles = new Set(this.sql.all<{ id: string }>('SELECT id FROM attachments').map((r) => r.id));
+    const fresh = events.filter((e) => !known.has(e.id));
+    const newFiles = archive.attachments.filter((a) => !knownFiles.has(a.meta.id));
+
+    for (const a of newFiles) await this.options.files.put(attachmentKey(a.meta.id), new Blob([a.data as BlobPart], { type: a.meta.media_type }));
+    const at = this.nowIso();
+    this.sql.transaction(() => {
+      if (!current) {
+        const { id, name, country, holding_number } = manifest.farm;
+        this.setSetting('farm', JSON.stringify({ id, name, country, ...(holding_number ? { holding_number } : {}) }));
+        const available = new Set(this.options.modules.map((m) => m.id));
+        for (const m of manifest.enabled_modules) if (available.has(m)) this.sql.run('INSERT OR IGNORE INTO modules_enabled (farm_id, module_id, enabled_at) VALUES (?, ?, ?)', [id, m, at]);
+        const owner = manifest.users.find((u) => u.role === 'owner' && !u.disabled_at);
+        if (owner) this.setSetting('last_user_id', owner.id);
+      }
+      // People, so authors keep their names. PINs are not in backups: set them again in settings.
+      for (const u of manifest.users) {
+        this.sql.run('INSERT OR IGNORE INTO local_users (id, farm_id, name, role, pin_hash, created_at, disabled_at) VALUES (?, ?, ?, ?, NULL, ?, ?)', [u.id, manifest.farm.id, u.name, u.role, at, u.disabled_at ?? null]);
+      }
+      for (const e of fresh) {
+        this.sql.run(
+          'INSERT INTO events (id, farm_id, type, schema_version, occurred_at, recorded_at, device_id, author, subjects, payload, attachments) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [e.id, e.farm_id, e.type, e.schema_version, e.occurred_at, e.recorded_at, e.device_id, e.author, JSON.stringify(e.subjects), JSON.stringify(e.payload), e.attachments ? JSON.stringify(e.attachments) : null],
+        );
+      }
+      for (const a of newFiles) {
+        this.sql.run('INSERT INTO attachments (id, farm_id, media_type, name, size_bytes, created_at) VALUES (?, ?, ?, ?, ?, ?)', [a.meta.id, manifest.farm.id, a.meta.media_type, a.meta.name ?? null, a.meta.size_bytes ?? a.data.byteLength, a.meta.created_at]);
+      }
+    });
+    await this.persist();
+    this.reload(!!current);
+    return { added: fresh.length, skipped: events.length - fresh.length, attachments: newFiles.length };
   }
 
   // --- Attachments ------------------------------------------------------------------------

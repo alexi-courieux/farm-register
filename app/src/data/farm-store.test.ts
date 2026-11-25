@@ -27,6 +27,14 @@ async function setUp() {
 const registerGoat = (id: string, sex = 'female') => ({ type: 'core.subject_registered', occurred_at: AT, subjects: [animal(id)], payload: { species: 'goat', sex } });
 const DOE = '00000000-0000-7000-8000-000000000001';
 
+async function farmWithHistory() {
+  const ctx = await setUp();
+  const ref = await ctx.store.saveAttachment(new Blob(['photo'], { type: 'image/jpeg' }), 'prescription.jpg');
+  await ctx.store.appendEvents([registerGoat(DOE)]);
+  await ctx.store.appendEvents([{ type: 'core.treatment', occurred_at: AT, subjects: [animal(DOE)], payload: { product_name: 'X' }, attachments: [ref] }]);
+  return { ...ctx, ref };
+}
+
 describe('FarmStore', () => {
   it('starts with setup, then has an owner profile and enabled modules', async () => {
     const { store } = await newStore();
@@ -108,5 +116,44 @@ describe('FarmStore', () => {
     const ref = await store.saveAttachment(new Blob(['photo'], { type: 'image/jpeg' }), 'prescription.jpg');
     expect(ref).toMatchObject({ media_type: 'image/jpeg', name: 'prescription.jpg', size_bytes: 5 });
     expect(await (await store.getAttachment(ref.id))?.text()).toBe('photo');
+  });
+
+  describe('backups', () => {
+    it('restores the whole farm on a new device: log, people, attachments', async () => {
+      const { store, ref } = await farmWithHistory();
+      const zip = await store.exportBackup();
+      const { store: other } = await newStore();
+      expect(await other.importBackup(zip)).toEqual({ added: 2, skipped: 0, attachments: 1 });
+      const s = other.getSnapshot();
+      expect(s.status).toBe('ready');
+      expect(s.farm).toEqual(store.getSnapshot().farm);
+      expect(s.events).toEqual(store.getSnapshot().events);
+      expect(s.enabledModules.toSorted()).toEqual(['fr', 'goat']);
+      expect(s.currentUser).toMatchObject({ name: 'Alex', role: 'owner', hasPin: false });
+      expect(await (await other.getAttachment(ref.id))?.text()).toBe('photo');
+      expect(s.projection?.subjects.get(DOE)).toMatchObject({ treatment_count: 1 });
+    });
+
+    it('merges into the same farm without duplicates, and refuses another farm', async () => {
+      const { store } = await farmWithHistory();
+      const zip = await store.exportBackup();
+      expect(await store.importBackup(zip)).toEqual({ added: 0, skipped: 2, attachments: 0 });
+      expect(store.getSnapshot().events).toHaveLength(2);
+
+      const { store: elsewhere } = await setUp();
+      await expect(elsewhere.importBackup(zip)).rejects.toThrow('other_farm');
+      await expect(elsewhere.importBackup(new Uint8Array([1, 2, 3]))).rejects.toThrow('not_a_backup');
+    });
+
+    it('imports nothing if one event is broken', async () => {
+      const { store } = await farmWithHistory();
+      const { readArchive, writeArchive } = await import('./archive.ts');
+      const archive = readArchive(await store.exportBackup());
+      const [first, ...rest] = archive.events as Record<string, unknown>[];
+      const broken = writeArchive(archive.manifest, [{ ...first, author: undefined }, ...rest] as never, archive.attachments);
+      const { store: other } = await newStore();
+      await expect(other.importBackup(broken)).rejects.toThrow('invalid_event');
+      expect(other.getSnapshot().status).toBe('needs_setup');
+    });
   });
 });
