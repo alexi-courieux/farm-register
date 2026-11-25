@@ -116,7 +116,7 @@ export function Timeline({ eventIds }: { eventIds: readonly string[] }) {
                 ))}
               </div>
             ) : null}
-            {mayChange(e) && e.type !== 'core.subject_registered' ? (
+            {mayChange(e) ? (
               <div className="mt-3 flex gap-3">
                 <Button asChild variant="outline" className="h-11">
                   <Link to={`/record?correct=${e.id}`}>{t('record.correct')}</Link>

@@ -23,7 +23,7 @@ export type SchemaNode = {
 };
 
 /** App-only widgets on top of the SDK ones. */
-export type AppFieldUi = Omit<FieldUi, 'widget'> & { widget?: FieldUi['widget'] | 'prescription' };
+export type AppFieldUi = Omit<FieldUi, 'widget'> & { widget?: FieldUi['widget'] | 'prescription' | 'species' | 'breed' };
 export type AppUiSchema = { order?: readonly string[]; fields?: Readonly<Record<string, AppFieldUi>> };
 
 export interface FormField {

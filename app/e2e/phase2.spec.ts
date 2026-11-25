@@ -78,6 +78,14 @@ test('phase 2: a goat herd recorded offline', async ({ page, context }) => {
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('FR12345600009', { exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Add the official ID' })).toHaveCount(0);
+
+    // A typo in the name is corrected with a new entry; the original stays in the history.
+    await page.getByRole('link', { name: 'Correct the details' }).click();
+    await page.getByLabel('Name').fill('Clochette II');
+    await page.getByLabel('What was wrong?').fill('Typo in the name');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Clochette II' })).toBeVisible();
+    await expect(page.getByText('corrected', { exact: true })).toBeVisible();
   });
 
   await test.step('a wrong ear tag number is refused', async () => {

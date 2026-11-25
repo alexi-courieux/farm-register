@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Field, NativeSelect } from '@/components/form';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { useFarm } from '@/data/farm-context';
 import { useLabels } from '@/lib/labels';
 import { AnimalSelect, GroupSelect, PartySelect, PrescriptionSelect } from './pickers';
 import { resolve, type FormField, type FormValue, type FormValues } from './schema';
@@ -20,11 +21,14 @@ interface Props {
   error?: string;
   /** Enum values the current person may not use (e.g. "sale" for an employee). */
   hiddenValues?: readonly string[];
+  /** The whole form, for fields that depend on another (breed on species). */
+  values?: FormValues;
 }
 
-export function FieldInput({ eventType, field, value, onChange, error, hiddenValues = [] }: Props) {
+export function FieldInput({ eventType, field, value, onChange, error, hiddenValues = [], values = {} }: Props) {
   const { t } = useTranslation();
   const labels = useLabels();
+  const { registry } = useFarm();
   const id = useId();
   const { schema, ui, name } = field;
   const label = ui.label ? labels.module(eventType.split('.')[0] ?? '', ui.label) : labels.field(eventType, name);
@@ -36,6 +40,25 @@ export function FieldInput({ eventType, field, value, onChange, error, hiddenVal
   else if (ui.widget === 'party') control = <PartySelect id={id} value={str} onChange={set} roles={ui.partyRoles} />;
   else if (ui.widget === 'group') control = <GroupSelect id={id} value={str} onChange={set} />;
   else if (ui.widget === 'prescription') control = <PrescriptionSelect id={id} value={str} onChange={set} />;
+  else if (ui.widget === 'species' || ui.widget === 'breed') {
+    const species = typeof values['species'] === 'string' ? values['species'] : '';
+    const options =
+      ui.widget === 'species'
+        ? (registry?.species ?? []).map((s) => ({ id: s.id, label: labels.species(s.id) }))
+        : (registry?.species.find((s) => s.id === species)?.breeds ?? []).map((b) => ({ id: b.id, label: labels.breed(species, b.id) }));
+    // Keep a value that isn't in the list (a breed recorded before, a disabled species) selectable.
+    if (str && !options.some((o) => o.id === str)) options.push({ id: str, label: str });
+    control = (
+      <NativeSelect id={id} value={str} required={field.required} onChange={(e) => set(e.target.value)}>
+        <option value="">{t('common.choose')}</option>
+        {options.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.label}
+          </option>
+        ))}
+      </NativeSelect>
+    );
+  }
   else if (schema.enum) {
     control = (
       <NativeSelect id={id} value={str} required={field.required} onChange={(e) => set(e.target.value)}>
@@ -94,7 +117,7 @@ export function FieldInput({ eventType, field, value, onChange, error, hiddenVal
 function ObjectRows({ eventType, label, field, value, onChange, error }: { eventType: string; label: string; field: FormField; value: FormValues[]; onChange: (v: FormValue) => void; error?: string }) {
   const { t } = useTranslation();
   const items = resolve(field.schema.items);
-  const props = Object.entries(items.properties ?? {});
+  const props = Object.entries(items.properties ?? {}).filter(([name]) => name !== 'id');
   const rows = value.length ? value : [{}];
   const update = (i: number, name: string, v: FormValue) => onChange(rows.map((r, j) => (j === i ? { ...r, [name]: v } : r)));
   return (

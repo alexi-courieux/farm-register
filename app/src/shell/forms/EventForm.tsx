@@ -57,7 +57,9 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, corre
   }, [info, can]);
 
   const kinds = info?.subjects.kinds ?? {};
-  const animalRule = kinds['animal'];
+  // Which animals a registration or a birth is about can't change: they are the animals it created.
+  const fixedSubjects = !!correcting && ['core.subject_registered', 'core.birth', 'core.party_registered'].includes(type);
+  const animalRule = fixedSubjects ? undefined : kinds['animal'];
   const singleAnimal = animalRule?.max === 1;
   const initialSubjects = correcting?.subjects ?? initialAnimals.map((id) => ({ kind: 'animal', id }));
 
@@ -93,6 +95,8 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, corre
       }
       let result: AppendResult;
       if (correcting) {
+        // A correction replaces the whole payload: keep nested data the form doesn't show (module attributes, address...).
+        for (const [k, v] of Object.entries(correcting.payload)) if (v && typeof v === 'object' && !Array.isArray(v) && !(k in payload)) payload[k] = v;
         const dateChanged = date !== correcting.occurred_at.slice(0, 10);
         const subjectsChanged = JSON.stringify(subjects) !== JSON.stringify(correcting.subjects);
         result = await store.correctEvent(correcting, { payload, ...(dateChanged ? { occurred_at: occurredAtFor(date) } : {}), ...(subjectsChanged ? { subjects } : {}) }, reason.trim() || '-');
@@ -140,14 +144,14 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, corre
         )
       ) : null}
 
-      {kinds['group'] ? (
+      {kinds['group'] && !fixedSubjects ? (
         <Field label={t('record.group')} htmlFor="event-group" required>
           <GroupSelect id="event-group" value={groupId} onChange={setGroupId} required />
         </Field>
       ) : null}
 
       {fields.map((f) => (
-        <FieldInput key={f.name} eventType={type} field={f} value={values[f.name]} onChange={(v: FormValue) => setValues((prev) => ({ ...prev, [f.name]: v }))} error={fieldError(f.name)} hiddenValues={hidden[f.name]} />
+        <FieldInput key={f.name} eventType={type} field={f} value={values[f.name]} onChange={(v: FormValue) => setValues((prev) => ({ ...prev, [f.name]: v }))} error={fieldError(f.name)} hiddenValues={hidden[f.name]} values={values} />
       ))}
 
       {correcting ? (

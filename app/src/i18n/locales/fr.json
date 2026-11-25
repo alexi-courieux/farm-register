@@ -140,7 +140,8 @@
     "weightAt": "{{weight}} · {{date}}",
     "causeAt": "{{cause}} · {{date}}",
     "addNationalId": "Ajouter le numéro officiel",
-    "addEid": "Ajouter le numéro électronique"
+    "addEid": "Ajouter le numéro électronique",
+    "correctDetails": "Corriger les informations"
   },
   "groups": {
     "title": "Lots",

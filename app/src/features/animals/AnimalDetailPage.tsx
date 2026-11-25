@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Farm Register contributors
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { recordKey, type AnimalState, type ModuleRecord } from '@farm-register/core';
+import { effectiveEvents, recordKey, requiredScope, type AnimalState, type ModuleRecord } from '@farm-register/core';
 import type { AnimalPanel, RecordField } from '@farm-register/module-sdk';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,7 +9,7 @@ import { Link, useParams } from 'react-router';
 import { Notice, PageHeader } from '@/components/form';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { useFarm } from '@/data/farm-context';
+import { useCan, useFarm } from '@/data/farm-context';
 import { today } from '@/data/time';
 import { useRecordableTypes } from '@/features/events/RecordEventPage';
 import { Timeline } from '@/features/events/Timeline';
@@ -46,7 +46,8 @@ export function formatRecordValue(value: unknown, format: RecordField['format'],
 export function AnimalDetailPage() {
   const { id = '' } = useParams();
   const { t } = useTranslation();
-  const { projection, registry, modules } = useFarm();
+  const { projection, registry, modules, events } = useFarm();
+  const can = useCan();
   const labels = useLabels();
   const recordable = useRecordableTypes();
   const subject = projection?.subjects.get(id);
@@ -69,6 +70,12 @@ export function AnimalDetailPage() {
         return record ? [{ moduleId: m.id, panel, record }] : [];
       }),
   );
+  // The entry that created this animal: its registration, or the birth it came from.
+  const origin = effectiveEvents(events).events.find(
+    (e) => (e.type === 'core.subject_registered' && e.subjects[0]?.id === a.id) || (e.type === 'core.birth' && (e.payload['offspring'] as { id: string }[]).some((o) => o.id === a.id)),
+  );
+  const originScope = origin && registry ? requiredScope(origin, registry) : undefined;
+  const canCorrectOrigin = !!origin && !!originScope?.ok && can(originScope.scope);
   const quick = QUICK.filter((type) => recordable.includes(type) && (type !== 'core.birth' || a.sex === 'female'));
 
   return (
@@ -93,6 +100,11 @@ export function AnimalDetailPage() {
 
       <div className="grid gap-4 md:grid-cols-2">
         <Section title={t('animals.details')}>
+          {canCorrectOrigin && origin ? (
+            <Button asChild variant="outline" className="h-11">
+              <Link to={`/record?correct=${origin.id}`}>{t('animals.correctDetails')}</Link>
+            </Button>
+          ) : null}
           <dl>
             <Row label={labels.field('core.subject_registered', 'species')}>{labels.species(a.species)}</Row>
             <Row label={labels.field('core.subject_registered', 'sex')}>{labels.enumValue('sex', a.sex)}</Row>

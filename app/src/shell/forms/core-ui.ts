@@ -5,6 +5,12 @@
 import type { AppUiSchema } from './schema.ts';
 
 export const CORE_UI: Readonly<Record<string, AppUiSchema>> = {
+  // Used to correct a registration; new animals are registered on their own page.
+  'core.subject_registered': {
+    order: ['name', 'sex', 'birth_date', 'species', 'breed', 'origin', 'dam_id', 'sire_id'],
+    fields: { species: { widget: 'species' }, breed: { widget: 'breed' }, dam_id: { widget: 'animal' }, sire_id: { widget: 'animal' }, attributes: { widget: 'hidden' } },
+  },
+  'core.birth': { order: ['dam_id', 'sire_id', 'ease', 'offspring'], fields: { dam_id: { widget: 'animal' }, sire_id: { widget: 'animal' } } },
   'core.identification': { order: ['scheme', 'value', 'carrier', 'reason', 'replaces'] },
   'core.group_assigned': { fields: { from_group_id: { widget: 'group' } } },
   'core.note': { fields: { text: { widget: 'textarea' } } },

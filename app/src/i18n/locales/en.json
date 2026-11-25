@@ -140,7 +140,8 @@
     "weightAt": "{{weight}} · {{date}}",
     "causeAt": "{{cause}} · {{date}}",
     "addNationalId": "Add the official ID",
-    "addEid": "Add the electronic ID"
+    "addEid": "Add the electronic ID",
+    "correctDetails": "Correct the details"
   },
   "groups": {
     "title": "Groups",
