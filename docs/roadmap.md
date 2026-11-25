@@ -165,6 +165,16 @@ Notes from building it:
 
 ## Phase 3: Finding animals, reminders, exports, herd import (2–3 weekends)
 
+**Status:** in progress (branch `mvp`). Built so far, with unit tests and Playwright tests (`app/e2e/phase3-*.spec.ts`):
+- All the field UX items below; finding animals by work number, ear tag or a stick reader in keyboard mode (the 15-digit electronic ID resolves to the national ID); "Find an animal" on the home page.
+- Reminders engine: core reminders (withdrawal ends, boosters, expected births) plus declarative module `reminders` in the contract; goat weaning prompt at 8 weeks (common practice, not a rule). "Done" is a per-device setting for now (not a register fact, so not an event); it should sync with farm settings in Phase 6.
+- NDJSON backup of the full log with attachments (zip, `fflate`, MIT): restore on a new device, or merge into the same farm without duplicates.
+- Phone testing: `pnpm phone:certs` + `pnpm phone` (local HTTPS, so offline mode and PINs work on a phone on the same Wi-Fi).
+
+**Still to do:** herd import (CSV parser done in `app/src/features/import/csv.ts`; the mapping wizard, dry run and error report are next), the exports engine and the `fr` register PDF (`pdf-lib`), the `fr` notification-deadline reminders (waiting on `docs/regulations/fr/register.md` research), and the `/add-country-export` skill.
+
+**Change from the plan:** imported events can't have the author "import". The envelope's `author` must be an accountable person (the Phase 5 server checks the author's membership), so imports are recorded by the person who runs them, kept as a batch, and undone by voiding the whole batch.
+
 - **From the Phase 2 field UX review (do first):**
   - A search-first animal picker on every form (work number, typed or from a stick reader in keyboard mode; Enter with one match selects it). It replaces the long `<select>` lists.
   - "Save and next" for single-animal records (weighing a run of kids), keeping date and product.
