@@ -38,4 +38,9 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Photos of prescriptions and delivery notes taken from a form (asked when first used). -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- Reminder notifications (Android 13+ asks the farmer). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 </manifest>
