@@ -39,5 +39,5 @@ Background and decisions: `docs/vision.md` (why/what), `docs/adr/` (architecture
 - Every source file starts with an SPDX header (`SPDX-License-Identifier: AGPL-3.0-only`, or `MIT` in `packages/module-sdk` and `packages/plugin-ui`). A hook adds it to files Claude writes; `node scripts/license-headers.mjs --fix` adds it everywhere, and without `--fix` it checks (for CI). Codegen output must emit it too.
 
 ## Project tooling (`.claude/`)
-- Skills: `/add-event-type`, `/db-migration`, `/write-adr`, `/farmer-interview` — follow the matching one instead of improvising. `/add-country-export` gets written from real code at the end of Phase 3.
+- Skills: `/add-event-type`, `/db-migration`, `/write-adr`, `/farmer-interview`, `/add-country-export` — follow the matching one instead of improvising.
 - Agents: `offline-app-engineer` (client code in `app/`), `schema-steward` (any schema change), `livestock-regulations-expert` (legal fields/exports), `field-ux-reviewer` (after UI changes), `security-privacy-reviewer` (before merging server/sync code), `oss-steward` (new dependency or feature scope). From roadmap Phase 5 (server): `sync-engineer`, `go-server-engineer`, `selfhost-devops` (CI and packaging from Phase 0).
