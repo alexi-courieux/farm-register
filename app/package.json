@@ -14,7 +14,8 @@
     "phone": "vite build && vite preview --mode phone --port 4443 --strictPort",
     "android:sync": "vite build && cap sync android",
     "android:apk": "vite build && cap sync android && cd android && gradlew assembleDebug",
-    "android:smoke": "node e2e-android/smoke.mjs"
+    "android:smoke": "node e2e-android/smoke.mjs",
+    "icons": "node scripts/icons.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",
