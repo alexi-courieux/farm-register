@@ -3,7 +3,7 @@
 
 /** "To do" on the home page: reminders from the core and the modules, for what this person may act on. */
 import { evaluateReminders, type Reminder } from '@farm-register/core';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
@@ -55,11 +55,28 @@ export function RemindersList() {
   const labels = useLabels();
   const reminders = useReminders();
   const text = useReminderText();
-  if (!reminders.length) return null;
+  /** The last one marked done, so a mistaken tap can be undone. */
+  const [justDone, setJustDone] = useState<{ key: string; text: string }>();
+  if (!reminders.length && !justDone) return null;
 
   return (
     <div className="space-y-2">
       <h2 className="text-lg font-semibold">{t('reminders.title')}</h2>
+      {justDone ? (
+        <output className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-secondary px-4 py-2 text-sm">
+          <span>{t('reminders.markedDone', { what: justDone.text })}</span>
+          <Button
+            variant="outline"
+            className="h-12"
+            onClick={() => {
+              void store.setReminderDone(justDone.key, false);
+              setJustDone(undefined);
+            }}
+          >
+            {t('reminders.undo')}
+          </Button>
+        </output>
+      ) : null}
       <ul className="divide-y rounded-md border">
         {reminders.map((r) => (
           <li key={r.key} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
@@ -87,7 +104,13 @@ export function RemindersList() {
                 ) : null}
               </span>
             </span>
-            <Button variant="outline" className="h-11" onClick={() => void store.setReminderDone(r.key)} aria-label={t('reminders.doneNamed', { what: text(r) })}>
+            <Button
+              variant="outline"
+              className="h-12"
+              onClick={() => {
+                setJustDone({ key: r.key, text: text(r) });
+                void store.setReminderDone(r.key);
+              }} aria-label={t('reminders.doneNamed', { what: text(r) })}>
               {t('reminders.done')}
             </Button>
           </li>

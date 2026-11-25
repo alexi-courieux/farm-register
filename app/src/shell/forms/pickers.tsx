@@ -10,7 +10,7 @@ import { NativeSelect } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useCan, useFarm } from '@/data/farm-context';
-import { animalTitle, activeId, isInHerd, looksLikeNumber, searchAnimals, uniqueMatch } from '@/features/animals/display';
+import { animalTitle, activeId, isInHerd, registerParamFor, searchAnimals, uniqueMatch } from '@/features/animals/display';
 import { useLabels } from '@/lib/labels';
 
 const MAX_SHOWN = 8;
@@ -73,6 +73,10 @@ export function AnimalSelect({ id, value, onChange, filter, required, focusOnMou
   const selected = animals.find((a) => a.id === value);
   const matches = useMemo(() => searchAnimals(animals.filter((a) => a.status !== 'stillborn'), query, registry), [animals, query, registry]);
   const shown = matches.slice(0, MAX_SHOWN);
+  const everyone = useAnimals({ ...filter, includeExited: true });
+  // Nothing in the list, but the number belongs to an animal that left: say so, don't offer a duplicate.
+  const outside = !matches.length && query.trim() ? uniqueMatch(everyone, query, registry) : undefined;
+  const registerParam = registerParamFor(query, registry);
 
   const pick = (a: AnimalState) => {
     onChange(a.id);
@@ -88,7 +92,7 @@ export function AnimalSelect({ id, value, onChange, filter, required, focusOnMou
         <Button
           type="button"
           variant="outline"
-          className="h-10"
+          className="h-12"
           aria-label={t('picker.changeNamed', { name: animalTitle(selected, registry) })}
           onClick={() => {
             onChange('');
@@ -136,9 +140,16 @@ export function AnimalSelect({ id, value, onChange, filter, required, focusOnMou
       ) : query.trim() ? (
         <div className="space-y-2 rounded-md border border-dashed p-3 text-sm">
           <p>{t('animals.noMatch')}</p>
-          {can('register.write') && looksLikeNumber(query) ? (
+          {outside ? (
+            <p>
+              {t('picker.leftFarm', { name: animalTitle(outside, registry) })}{' '}
+              <Link to={`/animals/${outside.id}`} className="underline">
+                {t('animals.openNamed', { name: animalTitle(outside, registry) })}
+              </Link>
+            </p>
+          ) : can('register.write') && registerParam ? (
             <Button asChild variant="outline" className="h-11">
-              <Link to={`/animals/new?national=${encodeURIComponent(normalizeIdentifier(query))}`}>{t('picker.registerNumber', { number: normalizeIdentifier(query) })}</Link>
+              <Link to={`/animals/new?${registerParam}`}>{t('picker.registerNumber', { number: normalizeIdentifier(query) })}</Link>
             </Button>
           ) : null}
         </div>

@@ -200,8 +200,8 @@
     "void": "Retirer",
     "noTypes": "Votre rôle ne permet de rien enregistrer.",
     "addGroup": "Ajouter tout un lot",
-    "savedOne": "{{what}} enregistré sur ce téléphone.",
-    "savedMany": "{{what}} enregistré sur ce téléphone pour {{count}} animaux.",
+    "savedOne": "Enregistré sur ce téléphone : {{what}}.",
+    "savedMany": "Enregistré sur ce téléphone pour {{count}} animaux : {{what}}.",
     "keep": "Garder",
     "correctTitleOf": "Corriger une saisie : {{type}}",
     "confirmExitTitle": "Confirmer la sortie",
@@ -211,9 +211,10 @@
     "lateNewbornReason": "Un petit est né plus tard",
     "showOut": "Afficher les animaux sortis (à l'extérieur ou partis)",
     "saveAndNext": "Enregistrer et animal suivant",
-    "savedRun_one": "{{what}} enregistré pour {{name}}. Animal suivant ({{count}} enregistré).",
-    "savedRun_other": "{{what}} enregistré pour {{name}}. Animal suivant ({{count}} enregistrés).",
-    "until": "Jusqu'au {{date}}"
+    "savedRun_one": "Enregistré pour {{name}} : {{what}}. Animal suivant ({{count}} fait).",
+    "savedRun_other": "Enregistré pour {{name}} : {{what}}. Animal suivant ({{count}} faits).",
+    "until": "Jusqu'au {{date}}",
+    "prefilled": "Comme le {{date}} : {{product}}. Modifiez si besoin."
   },
   "settings": {
     "title": "Réglages",
@@ -453,7 +454,8 @@
     "matches": "Animaux trouvés",
     "more_one": "{{count}} de plus : tapez plus de chiffres",
     "more_other": "{{count}} de plus : tapez plus de chiffres",
-    "registerNumber": "Enregistrer l'animal n° {{number}}"
+    "registerNumber": "Enregistrer l'animal n° {{number}}",
+    "leftFarm": "{{name}} porte ce numéro mais a quitté l'exploitation."
   },
   "reasons": {
     "typo": "Erreur de saisie",
@@ -477,7 +479,9 @@
       "booster": "Rappel de vaccin pour {{animal}} ({{what}})",
       "expected_birth": "Mise bas prévue pour {{animal}}",
       "reprint": "Imprimer et classer : {{what}}"
-    }
+    },
+    "markedDone": "Marqué fait : {{what}}",
+    "undo": "Annuler"
   },
   "backup": {
     "title": "Sauvegarde",
@@ -597,6 +601,7 @@
       "quality": "Vétérinaire / contrôleur",
       "observations": "Observations, prescriptions, délais d'attente",
       "signature": "Signature"
-    }
+    },
+    "printed": "Imprimé et classé"
   }
 }

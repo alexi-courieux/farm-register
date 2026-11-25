@@ -94,15 +94,25 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
   const [date, setDate] = useState(correcting ? correcting.occurred_at.slice(0, 10) : today());
   const [animalIds, setAnimalIds] = useState<string[]>(initialSubjects.filter((s) => s.kind === 'animal').map((s) => s.id));
   const [groupId, setGroupId] = useState(initialSubjects.find((s) => s.kind === 'group')?.id ?? '');
+  const speciesOf = (id: string | undefined) => {
+    const s = id ? projection?.subjects.get(id) : undefined;
+    return s?.kind === 'animal' ? s.species : undefined;
+  };
+  /**
+   * Same product as last time, for the same species (withdrawal periods differ between
+   * species): prefilled and said so; the farmer changes it if needed.
+   */
+  const [prefilled] = useState(() => {
+    const keep = ui?.prefillFromLast ?? [];
+    const species = speciesOf(initialSubjects.find((s) => s.kind === 'animal')?.id) ?? (registry?.species.length === 1 ? registry.species[0]?.id : undefined);
+    if (correcting || !keep.length || !species) return undefined;
+    const last = effectiveEvents(events).events.findLast((e) => e.type === type && e.subjects.some((s) => speciesOf(s.id) === species));
+    if (!last) return undefined;
+    const prev = datesToDays(fromPayload(last.payload), dayFields, last.occurred_at);
+    return { species, at: last.occurred_at, product: String(last.payload['product_name'] ?? ''), values: Object.fromEntries(Object.entries(prev).filter(([k]) => keep.includes(k))) };
+  });
   const [values, setValues] = useState<FormValues>(() => {
-    if (!correcting) {
-      // Same product as last time: prefill it, the farmer changes it if needed.
-      const keep = ui?.prefillFromLast ?? [];
-      const last = keep.length ? effectiveEvents(events).events.findLast((e) => e.type === type) : undefined;
-      if (!last) return initialValues;
-      const prev = datesToDays(fromPayload(last.payload), dayFields, last.occurred_at);
-      return { ...Object.fromEntries(Object.entries(prev).filter(([k]) => keep.includes(k))), ...initialValues };
-    }
+    if (!correcting) return { ...prefilled?.values, ...initialValues };
     const v = datesToDays(fromPayload(correcting.payload), dayFields, correcting.occurred_at);
     if (addRowTo) v[addRowTo] = [...(Array.isArray(v[addRowTo]) ? (v[addRowTo] as FormValues[]) : []), {}];
     return v;
@@ -112,6 +122,13 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
   const [errors, setErrors] = useState<ValidationIssue[]>([]);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  // Another species picked: take the prefilled product and withdrawal back out.
+  const pickedSpecies = speciesOf(animalIds[0]);
+  const [prefillDropped, setPrefillDropped] = useState(false);
+  if (prefilled && !prefillDropped && pickedSpecies && pickedSpecies !== prefilled.species) {
+    setPrefillDropped(true);
+    setValues((v) => Object.fromEntries(Object.entries(v).filter(([k]) => !(k in prefilled.values) || v[k] !== prefilled.values[k])));
+  }
   /** "Save and next": how many were saved in a row, and the last animal's name. */
   const [run, setRun] = useState<{ count: number; last: string }>();
   const [round, setRound] = useState(0);
@@ -181,6 +198,7 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
 
   return (
     <form onSubmit={submit} className="space-y-5" noValidate>
+      {prefilled && !prefillDropped ? <Notice>{t('record.prefilled', { date: labels.date(prefilled.at), product: prefilled.product })}</Notice> : null}
       {run ? <Notice tone="success">{t('record.savedRun', { what: labels.eventType(type), name: run.last, count: run.count })}</Notice> : null}
       {errors.length ? <Notice tone="error">{otherErrors.length ? otherErrors.map(issueText).join(' ') : t('common.fixErrors')}</Notice> : null}
 
@@ -191,7 +209,7 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
       {animalRule ? (
         singleAnimal ? (
           <Field label={t('record.animal')} htmlFor="event-animal" required error={subjectError ? issueText(subjectError) : undefined}>
-            <AnimalSelect key={round} focusOnMount={round > 0} id="event-animal" value={animalIds[0] ?? ''} onChange={(v) => setAnimalIds(v ? [v] : [])} required filter={{ includeExited: !!correcting || type === 'core.movement' }} />
+            <AnimalSelect key={round} focusOnMount={round > 0 || !initialAnimals.length} id="event-animal" value={animalIds[0] ?? ''} onChange={(v) => setAnimalIds(v ? [v] : [])} required filter={{ includeExited: !!correcting || type === 'core.movement' }} />
           </Field>
         ) : (
           <fieldset className="space-y-2">

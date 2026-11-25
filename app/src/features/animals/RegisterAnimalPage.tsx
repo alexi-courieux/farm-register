@@ -27,7 +27,7 @@ export function RegisterAnimalPage() {
   // "Register animal no. …" from a search that found nothing brings the number along.
   const [params] = useSearchParams();
 
-  const [form, setForm] = useState({ species: species.length === 1 ? (species[0]?.id ?? '') : '', sex: '', birth_date: '', breed: '', name: '', national: params.get('national') ?? '', eid: '', origin: 'initial_inventory', dam: '', sire: '' });
+  const [form, setForm] = useState({ species: species.length === 1 ? (species[0]?.id ?? '') : '', sex: '', birth_date: '', breed: '', name: '', national: params.get('national') ?? '', eid: params.get('eid') ?? '', origin: 'initial_inventory', dam: '', sire: '' });
   const [errors, setErrors] = useState<ValidationIssue[]>([]);
   const [saved, setSaved] = useState<string>();
   const [busy, setBusy] = useState(false);

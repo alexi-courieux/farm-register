@@ -71,15 +71,14 @@ export function searchAnimals(animals: readonly AnimalState[], query: string, re
 }
 
 /**
- * The animal to open or pick when Enter is pressed: the only match, or the only exact
- * match (an ear tag or electronic ID read in full is never ambiguous).
+ * The animal to open or pick when Enter is pressed: only an exact match (work number, ear tag,
+ * electronic ID or name), and only if it is the only one. A partial number never picks an
+ * animal by itself: "123" must not quietly become 04123 when 00123 was meant.
  */
 export function uniqueMatch(animals: readonly AnimalState[], query: string, registry: Registry | undefined): AnimalState | undefined {
   if (!normalizeIdentifier(query)) return undefined;
   const eids = eidCandidatesFor(query, registry);
-  const ranked = animals.map((a) => ({ a, rank: searchRank(a, query, registry, eids) })).filter((x) => x.rank !== undefined);
-  if (ranked.length === 1) return ranked[0]?.a;
-  const exact = ranked.filter((x) => x.rank === 0);
+  const exact = animals.filter((a) => searchRank(a, query, registry, eids) === 0).map((a) => ({ a }));
   return exact.length === 1 ? exact[0]?.a : undefined;
 }
 
@@ -88,9 +87,21 @@ export function matchesSearch(animal: AnimalState, query: string, registry: Regi
   return searchRank(animal, query, registry, eidCandidatesFor(query, registry)) !== undefined;
 }
 
-/** Whether a search looks like an ear tag or work number (to offer "Register animal no. …"). */
+/** Whether a search looks like an ear tag or work number. */
 export function looksLikeNumber(query: string): boolean {
   return /^[A-Z]{0,2}\d{3,}$/.test(normalizeIdentifier(query));
+}
+
+/**
+ * What to prefill when registering a number nobody has: a full official ID (`national`), or a
+ * 15-digit electronic ID read by a stick reader (`eid`). A work number or part of a number is
+ * not enough to register an animal.
+ */
+export function registerParamFor(query: string, registry: Registry | undefined): string | undefined {
+  const q = normalizeIdentifier(query);
+  if (/^\d{15}$/.test(q)) return `eid=${q}`;
+  if (registry && matchFormat(q, registry.identifierFormats)) return `national=${q}`;
+  return undefined;
 }
 
 export function isInHerd(animal: AnimalState): boolean {

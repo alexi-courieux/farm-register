@@ -26,6 +26,8 @@ export function ExportsPage() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState(today());
   const [busy, setBusy] = useState(false);
+  /** A PDF was downloaded: the farmer confirms once it is printed and filed. */
+  const [downloaded, setDownloaded] = useState<string>();
   const exports = (registry?.exports ?? []).filter((x) => can(x.scope ?? 'exports.run'));
 
   if (!exports.length) return <Notice>{t('exports.none')}</Notice>;
@@ -58,7 +60,7 @@ export function ExportsPage() {
           emptyTable: t('exports.emptyTable'),
         });
         downloadFile(fileName(farm?.name, def.id, to, 'pdf'), pdf, 'application/pdf');
-        await store.markExported(`${def.moduleId}/${def.id}`);
+        setDownloaded(`${def.moduleId}/${def.id}`);
       } else {
         const table = built.find((x) => x.id === kind.section);
         if (!table) return;
@@ -98,6 +100,18 @@ export function ExportsPage() {
                 </Button>
               ))}
             </div>
+            {downloaded === `${def.moduleId}/${def.id}` ? (
+              <Button
+                variant="secondary"
+                className="h-12"
+                onClick={async () => {
+                  await store.markExported(`${def.moduleId}/${def.id}`);
+                  setDownloaded(undefined);
+                }}
+              >
+                {t('exports.printed')}
+              </Button>
+            ) : null}
             {def.source ? (
               <a href={def.source} target="_blank" rel="noreferrer" className="block text-sm underline">
                 {t('reminders.source')}

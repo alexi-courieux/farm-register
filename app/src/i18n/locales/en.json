@@ -213,7 +213,8 @@
     "saveAndNext": "Save and next animal",
     "savedRun_one": "{{what}} saved for {{name}}. Next animal ({{count}} saved so far).",
     "savedRun_other": "{{what}} saved for {{name}}. Next animal ({{count}} saved so far).",
-    "until": "Until {{date}}"
+    "until": "Until {{date}}",
+    "prefilled": "Same as on {{date}}: {{product}}. Change it if needed."
   },
   "settings": {
     "title": "Settings",
@@ -453,7 +454,8 @@
     "matches": "Matching animals",
     "more_one": "{{count}} more: type more digits",
     "more_other": "{{count}} more: type more digits",
-    "registerNumber": "Register animal no. {{number}}"
+    "registerNumber": "Register animal no. {{number}}",
+    "leftFarm": "{{name}} has this number but left the farm."
   },
   "reasons": {
     "typo": "Typing error",
@@ -477,7 +479,9 @@
       "booster": "Booster for {{animal}} ({{what}})",
       "expected_birth": "{{animal}} is due to give birth",
       "reprint": "Print and file: {{what}}"
-    }
+    },
+    "markedDone": "Marked done: {{what}}",
+    "undo": "Undo"
   },
   "backup": {
     "title": "Backup",
@@ -597,6 +601,7 @@
       "quality": "Vet / inspector",
       "observations": "Observations, prescriptions, withdrawal periods",
       "signature": "Signature"
-    }
+    },
+    "printed": "Printed and filed"
   }
 }

@@ -17,7 +17,7 @@ import { toLocalIso, today } from '@/data/time';
 import { downloadFile } from '@/lib/download';
 import { useLabels } from '@/lib/labels';
 import { useIssueText } from '@/shell/forms/EventForm';
-import { parseCsv, toCsv } from './csv';
+import { decodeText, parseCsv, toCsv } from './csv';
 import { draftsFor, guessMapping, hasErrors, IMPORT_FIELDS, planImport, type ImportField, type ImportPlan, type ImportProblem, type Mapping } from './plan';
 
 type Origin = 'initial_inventory' | 'purchased' | 'other';
@@ -36,7 +36,7 @@ export function ImportPage() {
   const can = useCan();
   const labels = useLabels();
   const issueText = useIssueText();
-  const [file, setFile] = useState<{ name: string; rows: string[][] }>();
+  const [file, setFile] = useState<{ name: string; rows: string[][]; encoding: string }>();
   const [mapping, setMapping] = useState<Mapping>({});
   const [species, setSpecies] = useState(registry?.species.length === 1 ? (registry.species[0]?.id ?? '') : '');
   const [origin, setOrigin] = useState<Origin>('initial_inventory');
@@ -133,11 +133,12 @@ export function ImportPage() {
               const f = e.target.files?.[0];
               e.target.value = '';
               if (!f) return;
-              const rows = parseCsv(await f.text());
+              const { text, encoding } = decodeText(new Uint8Array(await f.arrayBuffer()));
+              const rows = parseCsv(text);
               setChecked(undefined);
               setMessage(rows.length < 2 ? { tone: 'error', text: t('import.empty') } : undefined);
               if (rows.length < 2) return;
-              setFile({ name: f.name, rows });
+              setFile({ name: f.name, rows, encoding });
               setMapping(guessMapping(rows[0] ?? []));
             }}
           />
@@ -175,7 +176,10 @@ export function ImportPage() {
             ))}
             {mapping.species === undefined ? (
               <Field label={t('import.speciesForAll')} htmlFor="import-species" required>
-                <NativeSelect id="import-species" value={species} onChange={(e) => setSpecies(e.target.value)}>
+                <NativeSelect id="import-species" value={species} onChange={(e) => {
+                    setChecked(undefined);
+                    setSpecies(e.target.value);
+                  }}>
                   <option value="">{t('common.choose')}</option>
                   {registry?.species.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -186,7 +190,10 @@ export function ImportPage() {
               </Field>
             ) : null}
             <Field label={labels.field('core.subject_registered', 'origin')} htmlFor="import-origin">
-              <NativeSelect id="import-origin" value={origin} onChange={(e) => setOrigin(e.target.value as Origin)}>
+              <NativeSelect id="import-origin" value={origin} onChange={(e) => {
+                  setChecked(undefined);
+                  setOrigin(e.target.value as Origin);
+                }}>
                 {(['initial_inventory', 'purchased', 'other'] as const).map((v) => (
                   <option key={v} value={v}>
                     {labels.enumValue('origin', v)}

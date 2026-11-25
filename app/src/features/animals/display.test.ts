@@ -5,7 +5,7 @@
 import { createRegistry, type AnimalState } from '@farm-register/core';
 import { describe, expect, it } from 'vitest';
 import { BUILT_IN_MODULES } from '@/data/modules';
-import { looksLikeNumber, searchAnimals, uniqueMatch } from './display';
+import { looksLikeNumber, registerParamFor, searchAnimals, uniqueMatch } from './display';
 
 const registry = createRegistry(BUILT_IN_MODULES.filter((m) => ['goat', 'fr'].includes(m.id)));
 
@@ -64,8 +64,17 @@ describe('animal search', () => {
   it('Enter picks the only match, or the only exact one', () => {
     expect(uniqueMatch(herd, '00123', registry)?.name).toBe('Blanchette');
     expect(uniqueMatch(herd, '123', registry)).toBeUndefined();
+    // Only partial matches: never picked by Enter.
+    expect(uniqueMatch(herd, '0456', registry)).toBeUndefined();
+    expect(uniqueMatch(herd, 'bel', registry)).toBeUndefined();
     expect(uniqueMatch(herd, 'bella', registry)?.name).toBe('Bella');
     expect(uniqueMatch(herd, '', registry)).toBeUndefined();
+  });
+
+  it('offers to register only a full official ID or an electronic ID', () => {
+    expect(registerParamFor('FR 123456 00999', registry)).toBe('national=FR12345600999');
+    expect(registerParamFor('250 012345600999', registry)).toBe('eid=250012345600999');
+    expect(registerParamFor('00999', registry)).toBeUndefined();
   });
 
   it('knows a number from a name', () => {

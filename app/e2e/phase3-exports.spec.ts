@@ -54,6 +54,9 @@ test('phase 3: print the register and download its tables', async ({ page }) => 
   expect((await readFile(await file.path())).subarray(0, 5).toString()).toBe('%PDF-');
   // To look at the printout: PDF_OUT=/some/dir pnpm e2e
   if (process.env['PDF_OUT']) await file.saveAs(`${process.env['PDF_OUT']}/register-${test.info().project.name}.pdf`);
+  // Downloading is not printing: the farmer says when it is printed and filed.
+  await expect(page.getByText('Never printed on this device.')).toBeVisible();
+  await page.getByRole('button', { name: 'Printed and filed' }).click();
   await expect(page.getByText(/Last printed on this device/)).toBeVisible();
 
   await go(page, 'Herd', 'La Chèvrerie');

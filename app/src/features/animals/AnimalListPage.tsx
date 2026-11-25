@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { useCan, useFarm } from '@/data/farm-context';
 import { useLabels } from '@/lib/labels';
 import { useGroups } from '@/shell/forms/pickers';
-import { activeId, ageInMonths, animalTitle, isInHerd, looksLikeNumber, searchAnimals, uniqueMatch, workNumberOf } from './display';
+import { activeId, ageInMonths, animalTitle, isInHerd, registerParamFor, searchAnimals, uniqueMatch, workNumberOf } from './display';
 
 export function AnimalListPage() {
   const { t } = useTranslation();
@@ -103,9 +103,9 @@ export function AnimalListPage() {
       {animals.length === 0 ? (
         <div className="space-y-3 rounded-lg border border-dashed p-8 text-center text-muted-foreground">
           <p>{t('animals.noMatch')}</p>
-          {can('register.write') && looksLikeNumber(query) ? (
+          {can('register.write') && registerParamFor(query, registry) && !showExited ? (
             <Button asChild variant="outline" className="h-11">
-              <Link to={`/animals/new?national=${encodeURIComponent(normalizeIdentifier(query))}`}>{t('picker.registerNumber', { number: normalizeIdentifier(query) })}</Link>
+              <Link to={`/animals/new?${registerParamFor(query, registry) ?? ''}`}>{t('picker.registerNumber', { number: normalizeIdentifier(query) })}</Link>
             </Button>
           ) : null}
         </div>

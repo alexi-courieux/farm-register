@@ -56,3 +56,15 @@ function csvCell(v: string | number | undefined): string {
 export function toCsv(rows: readonly (readonly (string | number | undefined)[])[], delimiter = ';'): string {
   return '﻿' + rows.map((r) => r.map(csvCell).join(delimiter)).join('\r\n') + '\r\n';
 }
+
+/**
+ * Text from a file: UTF-8 when it is valid UTF-8, otherwise Windows-1252, which is what Excel
+ * in French uses for "CSV (séparateur : point-virgule)". Without this, "Chèvre" becomes "Ch�vre".
+ */
+export function decodeText(bytes: Uint8Array): { text: string; encoding: 'utf-8' | 'windows-1252' } {
+  try {
+    return { text: new TextDecoder('utf-8', { fatal: true }).decode(bytes), encoding: 'utf-8' };
+  } catch {
+    return { text: new TextDecoder('windows-1252').decode(bytes), encoding: 'windows-1252' };
+  }
+}
