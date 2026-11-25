@@ -20,6 +20,11 @@ function remindersOn(log: FarmEvent[], today: string, extra: readonly ModuleMani
   return evaluateReminders(project(log, registry), log, registry, today);
 }
 
+const fr = (log: FarmEvent[], today: string) =>
+  remindersOn(log, today)
+    .filter((r) => r.moduleId === 'fr')
+    .map((r) => [r.rule, r.due, r.animal_id]);
+
 describe('reminders', () => {
   it('reminds of a withdrawal ending in the last 3 days before it ends', () => {
     const log = [reg(DOE), ev('core.treatment', { at: '2025-03-01', subjects: [animal(DOE)], payload: { product_name: 'X', milk_withdrawal_until: '2025-03-10' } })];
@@ -101,7 +106,6 @@ describe('reminders', () => {
 
   describe('fr notification deadlines', () => {
     const COW = uid(20);
-    const fr = (log: FarmEvent[], today: string) => remindersOn(log, today).filter((r) => r.moduleId === 'fr').map((r) => [r.rule, r.due, r.animal_id]);
 
     it('asks to notify goat movements and sales within 7 days, not deaths (the rendering company does)', () => {
       const out = ev('core.movement', { at: '2025-05-01', subjects: [animal(DOE)], payload: { direction: 'out', reason: 'pasture' } });
