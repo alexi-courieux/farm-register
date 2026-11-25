@@ -1,0 +1,13 @@
+// SPDX-FileCopyrightText: Farm Register contributors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+/** Built-in modules shipped with the app. Runtime-installed plugins arrive in Phase 8. */
+import { cattleModule } from '@farm-register/module-cattle';
+import { frModule } from '@farm-register/module-fr';
+import { goatModule } from '@farm-register/module-goat';
+import type { ModuleManifest } from '@farm-register/module-sdk';
+
+export const BUILT_IN_MODULES: readonly ModuleManifest[] = [goatModule, cattleModule, frModule];
+
+export const SPECIES_MODULES = ['goat', 'cattle'] as const;
+export const COUNTRY_MODULES = ['fr'] as const;

@@ -2,15 +2,33 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import type { RouteObject } from 'react-router';
+import { AnimalDetailPage } from '@/features/animals/AnimalDetailPage';
+import { AnimalListPage } from '@/features/animals/AnimalListPage';
+import { RegisterAnimalPage } from '@/features/animals/RegisterAnimalPage';
+import { RecordEventPage } from '@/features/events/RecordEventPage';
+import { GroupsPage } from '@/features/groups/GroupsPage';
 import { HerdPage } from '@/features/herd/HerdPage';
-import { AppLayout } from '@/shell/AppLayout';
+import { PartiesPage } from '@/features/parties/PartiesPage';
+import { SettingsPage } from '@/features/settings/SettingsPage';
+import { AppGate } from '@/shell/AppGate';
+import { MorePage } from '@/shell/AppLayout';
+import { ModuleTabPage } from '@/shell/ModuleTabPage';
 import { NotFoundPage } from '@/shell/NotFoundPage';
 
 export const routes: RouteObject[] = [
   {
-    element: <AppLayout />,
+    element: <AppGate />,
     children: [
       { index: true, element: <HerdPage /> },
+      { path: 'animals', element: <AnimalListPage /> },
+      { path: 'animals/new', element: <RegisterAnimalPage /> },
+      { path: 'animals/:id', element: <AnimalDetailPage /> },
+      { path: 'groups', element: <GroupsPage /> },
+      { path: 'contacts', element: <PartiesPage /> },
+      { path: 'record', element: <RecordEventPage /> },
+      { path: 'settings', element: <SettingsPage /> },
+      { path: 'more', element: <MorePage /> },
+      { path: 'm/:moduleId/:tabId', element: <ModuleTabPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

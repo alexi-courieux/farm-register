@@ -1,0 +1,53 @@
+// SPDX-FileCopyrightText: Farm Register contributors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+/** Form hints for core event types. Modules provide theirs in their manifest (`uiSchemas`). */
+import type { AppUiSchema } from './schema.ts';
+
+export const CORE_UI: Readonly<Record<string, AppUiSchema>> = {
+  'core.identification': { order: ['scheme', 'value', 'carrier', 'reason', 'replaces'] },
+  'core.group_assigned': { fields: { from_group_id: { widget: 'group' } } },
+  'core.note': { fields: { text: { widget: 'textarea' } } },
+  'core.breeding': { order: ['method', 'sire_id', 'sire_ref', 'expected_due_date'], fields: { sire_id: { widget: 'animal' } } },
+  'core.pregnancy_check': { order: ['result', 'foetus_count', 'method', 'expected_due_date'] },
+  'core.treatment': {
+    order: ['product_name', 'dose', 'dose_unit', 'route', 'reason', 'administered_by', 'prescription_id', 'duration_days', 'meat_withdrawal_until', 'milk_withdrawal_until'],
+    fields: { product_ref: { widget: 'hidden' }, prescription_id: { widget: 'prescription' }, reason: { widget: 'textarea' } },
+  },
+  'core.prescription': {
+    order: ['prescriber_name', 'prescriber_party_id', 'prescription_number', 'issued_on', 'valid_until', 'items', 'notes'],
+    fields: { prescriber_party_id: { widget: 'party', partyRoles: ['vet'] }, notes: { widget: 'textarea' } },
+  },
+  'core.vaccination': { order: ['product_name', 'disease', 'dose', 'dose_unit', 'administered_by', 'next_due_on'], fields: { product_ref: { widget: 'hidden' } } },
+  'core.movement': {
+    order: ['direction', 'reason', 'party_id', 'holding_number', 'transporter_party_id', 'document_number'],
+    fields: { party_id: { widget: 'party' }, transporter_party_id: { widget: 'party', partyRoles: ['transporter'] } },
+  },
+  'core.exit': {
+    order: ['cause', 'party_id', 'holding_number', 'reason', 'carcass_party_id', 'transporter_party_id'],
+    fields: {
+      party_id: { widget: 'party', partyRoles: ['buyer', 'slaughterhouse'] },
+      carcass_party_id: { widget: 'party', partyRoles: ['rendering'] },
+      transporter_party_id: { widget: 'party', partyRoles: ['transporter'] },
+      reason: { widget: 'textarea' },
+    },
+  },
+};
+
+/** Core types recorded from the generic form. Registration, birth, contacts and corrections have their own screens. */
+export const GENERIC_CORE_TYPES = [
+  'core.weighing',
+  'core.treatment',
+  'core.vaccination',
+  'core.prescription',
+  'core.group_assigned',
+  'core.group_left',
+  'core.movement',
+  'core.exit',
+  'core.breeding',
+  'core.pregnancy_check',
+  'core.weaning',
+  'core.drying_off',
+  'core.identification',
+  'core.note',
+] as const;

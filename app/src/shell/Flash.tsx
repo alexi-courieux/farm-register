@@ -1,0 +1,34 @@
+// SPDX-FileCopyrightText: Farm Register contributors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+/** A message carried across a navigation (after saving), so the farmer always sees that it worked. */
+import type { ValidationIssue } from '@farm-register/core';
+import { useTranslation } from 'react-i18next';
+import { useLocation } from 'react-router';
+import { Notice } from '@/components/form';
+import { useFarm } from '@/data/farm-context';
+import { useLabels } from '@/lib/labels';
+
+export interface FlashState {
+  flash?: { message?: string; warnings?: ValidationIssue[] };
+}
+
+export function Flash() {
+  const { t } = useTranslation();
+  const location = useLocation();
+  const { modules } = useFarm();
+  const labels = useLabels();
+  const flash = (location.state as FlashState | null)?.flash;
+  if (!flash) return null;
+  // Warnings come from module requirements; their code is the module's message key.
+  const warningText = (w: ValidationIssue) => {
+    const m = modules.find((x) => Object.values(x.i18n ?? {}).some((strings) => w.code in strings));
+    return m ? labels.module(m.id, w.code) : w.message;
+  };
+  return (
+    <div className="mb-4 space-y-2">
+      {flash.message ? <Notice tone="success">{flash.message}</Notice> : null}
+      {flash.warnings?.length ? <Notice tone="warning">{t('record.warnings', { list: flash.warnings.map(warningText).join(' ') })}</Notice> : null}
+    </div>
+  );
+}

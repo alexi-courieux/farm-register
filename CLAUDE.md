@@ -7,7 +7,7 @@ Background and decisions: `docs/vision.md` (why/what), `docs/adr/` (architecture
 **Plan of record: `docs/roadmap.md`.** Where it differs from the idea doc, the roadmap wins.
 - Targets: **goats and cattle, France first.**
 - Architecture: a small **core kernel** (event log, subject registry, module registry, projections, sync) plus **modules** for species (`cattle`, `goat`), country (`fr`) and production (`dairy` after the MVP). Built-in modules use the same contract that third-party plugins will use later.
-- Current: **Phase 2 (local data layer and UI shell)**. Phases 0–1 are done: the kernel (`packages/core`), the module contract (`packages/module-sdk`) and the built-in modules exist. Then the rest of the local-only MVP (Phases 1–4, tag v0.1.0): register, core events, local profiles and permissions, finding animals by work number / RFID stick reader, herd import, reminders, FR *registre d'élevage* export. No QR labels (dropped). No server, sync or accounts until Phases 5–6.
+- Current: **Phase 3 (finding animals, reminders, exports, herd import)**. Phases 0–2 are done: the kernel (`packages/core`), the module contract (`packages/module-sdk`), the built-in modules and the offline app (data layer, module-driven UI, local profiles). Then the rest of the local-only MVP (Phases 1–4, tag v0.1.0): register, core events, local profiles and permissions, finding animals by work number / RFID stick reader, herd import, reminders, FR *registre d'élevage* export. No QR labels (dropped). No server, sync or accounts until Phases 5–6.
 - Anything outside the current phase → propose it for the roadmap, don't build it.
 
 ## Invariants (never break these)
@@ -20,7 +20,7 @@ Background and decisions: `docs/vision.md` (why/what), `docs/adr/` (architecture
 
 ## Stack
 - pnpm monorepo: `app/`, `packages/{core,module-sdk}`, `modules/{cattle,goat,fr}`, `schema/`.
-- `app/`: React + TypeScript, Tailwind + shadcn/ui, Capacitor (Android/iOS), SQLite via `@capacitor-community/sqlite` (jeep-sqlite on web). RFID stick readers in Bluetooth keyboard mode first, BLE later; optional ML Kit OCR of printed tag numbers.
+- `app/`: React + TypeScript, Tailwind + shadcn/ui, Capacitor (Android/iOS), SQLite behind `app/src/data/sql.ts`: sql.js on the web (database file saved to IndexedDB), `@capacitor-community/sqlite` on Android/iOS from Phase 4. The event log is stored; current state is projected in memory by `FarmStore` (`app/src/data/farm-store.ts`), the only way to record anything (`appendEvents`). RFID stick readers in Bluetooth keyboard mode first, BLE later; optional ML Kit OCR of printed tag numbers.
 - `server/` (roadmap Phase 5): Go single binary + PostgreSQL, stdlib-first, must run on arm64 / small VPS.
 - IDs: UUIDv7 generated on the device.
 
@@ -39,5 +39,5 @@ Background and decisions: `docs/vision.md` (why/what), `docs/adr/` (architecture
 - Every source file starts with an SPDX header (`SPDX-License-Identifier: AGPL-3.0-only`, or `MIT` in `packages/module-sdk` and `packages/plugin-ui`). A hook adds it to files Claude writes; `node scripts/license-headers.mjs --fix` adds it everywhere, and without `--fix` it checks (for CI). Codegen output must emit it too.
 
 ## Project tooling (`.claude/`)
-- Skills: `/add-event-type`, `/write-adr`, `/farmer-interview` — follow the matching one instead of improvising. `/db-migration` and `/add-country-export` get written from real code at the end of Phases 2 and 3.
+- Skills: `/add-event-type`, `/db-migration`, `/write-adr`, `/farmer-interview` — follow the matching one instead of improvising. `/add-country-export` gets written from real code at the end of Phase 3.
 - Agents: `offline-app-engineer` (client code in `app/`), `schema-steward` (any schema change), `livestock-regulations-expert` (legal fields/exports), `field-ux-reviewer` (after UI changes), `security-privacy-reviewer` (before merging server/sync code), `oss-steward` (new dependency or feature scope). From roadmap Phase 5 (server): `sync-engineer`, `go-server-engineer`, `selfhost-devops` (CI and packaging from Phase 0).

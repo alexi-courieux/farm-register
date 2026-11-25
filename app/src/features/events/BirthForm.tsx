@@ -1,0 +1,130 @@
+// SPDX-FileCopyrightText: Farm Register contributors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+/** One kidding or calving: the mother, then one row per newborn (twins and triplets are common in goats). */
+import { uuidv7, type ValidationIssue } from '@farm-register/core';
+import { useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Field, NativeSelect, Notice } from '@/components/form';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { useFarm, useFarmStore } from '@/data/farm-context';
+import type { AppendResult } from '@/data/farm-store';
+import { occurredAtFor, today } from '@/data/time';
+import { useLabels } from '@/lib/labels';
+import { useIssueText } from '@/shell/forms/EventForm';
+import { AnimalSelect } from '@/shell/forms/pickers';
+
+interface Row {
+  sex: string;
+  weight: string;
+  name: string;
+  stillborn: boolean;
+}
+const emptyRow = (): Row => ({ sex: '', weight: '', name: '', stillborn: false });
+
+export function BirthForm({ damId = '', onDone }: { damId?: string; onDone: (r: Extract<AppendResult, { ok: true }>) => void }) {
+  const { t } = useTranslation();
+  const store = useFarmStore();
+  const { projection } = useFarm();
+  const labels = useLabels();
+  const issueText = useIssueText();
+  const [date, setDate] = useState(today());
+  const [dam, setDam] = useState(damId);
+  const [sire, setSire] = useState('');
+  const [ease, setEase] = useState('');
+  const [rows, setRows] = useState<Row[]>([emptyRow()]);
+  const [errors, setErrors] = useState<ValidationIssue[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  const damState = projection?.subjects.get(dam);
+  const species = damState?.kind === 'animal' ? damState.species : undefined;
+  const update = (i: number, patch: Partial<Row>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    const offspring = rows.map((r) => ({
+      id: uuidv7(),
+      sex: r.sex || 'unknown',
+      ...(r.weight ? { weight_kg: Number(r.weight.replace(',', '.')) } : {}),
+      ...(r.name.trim() ? { name: r.name.trim() } : {}),
+      ...(r.stillborn ? { stillborn: true } : {}),
+    }));
+    const result = await store.appendEvents([
+      {
+        type: 'core.birth',
+        occurred_at: occurredAtFor(date),
+        subjects: [{ kind: 'animal', id: dam }, ...offspring.map((o) => ({ kind: 'animal', id: o.id }))],
+        payload: { dam_id: dam, ...(sire ? { sire_id: sire } : {}), ...(ease ? { ease } : {}), offspring },
+      },
+    ]);
+    setBusy(false);
+    if (result.ok) onDone(result);
+    else setErrors(result.reason === 'forbidden' ? [{ code: 'forbidden', message: '' }] : result.errors);
+  };
+
+  return (
+    <form onSubmit={submit} className="space-y-5" noValidate>
+      {errors.length ? <Notice tone="error">{errors.map(issueText).join(' ')}</Notice> : null}
+      <Field label={t('common.date')} htmlFor="birth-date" required>
+        <Input id="birth-date" type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} className="h-11 text-base" />
+      </Field>
+      <Field label={t('record.dam')} htmlFor="birth-dam" required>
+        <AnimalSelect id="birth-dam" value={dam} onChange={setDam} filter={{ sex: 'female' }} required />
+      </Field>
+      <Field label={labels.field('core.birth', 'sire_id')} htmlFor="birth-sire">
+        <AnimalSelect id="birth-sire" value={sire} onChange={setSire} filter={{ sex: 'male', species, includeExited: true }} />
+      </Field>
+      <Field label={labels.field('core.birth', 'ease')} htmlFor="birth-ease">
+        <NativeSelect id="birth-ease" value={ease} onChange={(e) => setEase(e.target.value)}>
+          <option value="">{t('common.choose')}</option>
+          {['unassisted', 'assisted', 'difficult', 'caesarean'].map((v) => (
+            <option key={v} value={v}>
+              {labels.enumValue('ease', v)}
+            </option>
+          ))}
+        </NativeSelect>
+      </Field>
+
+      {rows.map((r, i) => (
+        <fieldset key={i} className="space-y-3 rounded-md border p-3">
+          <legend className="px-1 text-sm font-semibold">{t('record.newborn', { n: i + 1 })}</legend>
+          <Field label={labels.field('core.birth', 'sex')} htmlFor={`kid-${i}-sex`} required>
+            <NativeSelect id={`kid-${i}-sex`} value={r.sex} onChange={(e) => update(i, { sex: e.target.value })}>
+              <option value="">{t('common.choose')}</option>
+              {['female', 'male', 'unknown'].map((v) => (
+                <option key={v} value={v}>
+                  {labels.enumValue('sex', v)}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+          <Field label={labels.field('core.birth', 'weight_kg')} htmlFor={`kid-${i}-weight`}>
+            <Input id={`kid-${i}-weight`} inputMode="decimal" value={r.weight} onChange={(e) => update(i, { weight: e.target.value })} className="h-11 text-base" />
+          </Field>
+          <Field label={labels.field('core.birth', 'name')} htmlFor={`kid-${i}-name`}>
+            <Input id={`kid-${i}-name`} value={r.name} onChange={(e) => update(i, { name: e.target.value })} className="h-11 text-base" />
+          </Field>
+          <label className="flex min-h-11 items-center gap-3">
+            <input type="checkbox" className="size-5 accent-primary" checked={r.stillborn} onChange={(e) => update(i, { stillborn: e.target.checked })} />
+            {labels.field('core.birth', 'stillborn')}
+          </label>
+          {rows.length > 1 ? (
+            <Button type="button" variant="ghost" onClick={() => setRows(rows.filter((_, j) => j !== i))}>
+              {t('common.remove')}
+            </Button>
+          ) : null}
+        </fieldset>
+      ))}
+      <Button type="button" variant="outline" className="h-11" onClick={() => setRows([...rows, emptyRow()])}>
+        {t('record.addOffspring')}
+      </Button>
+      <div>
+        <Button type="submit" size="lg" className="h-12 w-full text-base sm:w-auto" disabled={busy || !dam}>
+          {t('common.save')}
+        </Button>
+      </div>
+    </form>
+  );
+}

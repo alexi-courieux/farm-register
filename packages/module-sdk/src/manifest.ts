@@ -130,6 +130,53 @@ export interface DeclarativeProjection {
   ops: readonly ProjectionOp[];
 }
 
+/** How the app renders one payload field in an event form. */
+export interface FieldUi {
+  widget?: 'text' | 'textarea' | 'number' | 'date' | 'select' | 'checkbox' | 'animal' | 'party' | 'group' | 'hidden';
+  /** i18n key; defaults to `field.<name>` in the module's strings. */
+  label?: I18nKey;
+  help?: I18nKey;
+  /** For `party`: only contacts with one of these roles. */
+  partyRoles?: readonly string[];
+}
+
+/** Form hints for an event type. The JSON Schema stays the source of truth for validation. */
+export interface EventUiSchema {
+  /** Field order; fields not listed come after, in schema order. */
+  order?: readonly string[];
+  fields?: Readonly<Record<string, FieldUi>>;
+}
+
+/** A value shown from a module record. */
+export interface RecordField {
+  field: string;
+  label: I18nKey;
+  format?: 'text' | 'number' | 'date' | 'datetime';
+}
+
+/** A panel on the animal detail page, showing one of the module's records for that animal. */
+export interface AnimalPanel {
+  id: string;
+  title: I18nKey;
+  record: { kind: string };
+  fields: readonly RecordField[];
+  /** Only for animals of these species. */
+  species?: readonly string[];
+}
+
+/** A navigation tab listing the module's records of one kind. Pages with code arrive in Phase 7. */
+export interface RecordTableTab {
+  id: string;
+  title: I18nKey;
+  record: { kind: string };
+  columns: readonly RecordField[];
+}
+
+export interface Contributions {
+  animalPanels?: readonly AnimalPanel[];
+  navTabs?: readonly RecordTableTab[];
+}
+
 export interface ModuleManifest {
   /** `^[a-z][a-z0-9_]*$`, and not `core`. Also the namespace of its events. */
   id: string;
@@ -152,6 +199,9 @@ export interface ModuleManifest {
   identifiers?: readonly IdentifierFormat[];
   requirements?: readonly FieldRequirement[];
   projections?: readonly DeclarativeProjection[];
+  /** Form hints for the module's own event types, keyed by event type. */
+  uiSchemas?: Readonly<Record<string, EventUiSchema>>;
+  contributions?: Contributions;
   /** UI strings per language, e.g. `{ en: { 'species.goat': 'Goat' } }`. */
   i18n?: Readonly<Record<string, Readonly<Record<string, string>>>>;
 }

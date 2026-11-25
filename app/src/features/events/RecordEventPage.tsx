@@ -1,0 +1,93 @@
+// SPDX-FileCopyrightText: Farm Register contributors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+/** "Record": pick what happened, then fill the form. Only offers what the current person may record. */
+import { effectiveEvents, type ValidationIssue } from '@farm-register/core';
+import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Notice, PageHeader } from '@/components/form';
+import { Button } from '@/components/ui/button';
+import { useCan, useFarm } from '@/data/farm-context';
+import { useLabels } from '@/lib/labels';
+import type { FlashState } from '@/shell/Flash';
+import { GENERIC_CORE_TYPES } from '@/shell/forms/core-ui';
+import { EventForm } from '@/shell/forms/EventForm';
+import { BirthForm } from './BirthForm';
+
+/** Event types the current person can record (fully or with some options). */
+export function useRecordableTypes(): string[] {
+  const { registry } = useFarm();
+  const can = useCan();
+  return useMemo(() => {
+    if (!registry) return [];
+    const moduleTypes = registry.eventTypes().filter((e) => e.moduleId !== 'core').map((e) => e.type);
+    return ['core.birth', ...GENERIC_CORE_TYPES, ...moduleTypes].filter((type) => {
+      const scope = registry.eventType(type)?.scope;
+      return !!scope && (can(scope.scope) || (scope.when ?? []).some((w) => can(w.scope)));
+    });
+  }, [registry, can]);
+}
+
+export function RecordEventPage() {
+  const { t } = useTranslation();
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const labels = useLabels();
+  const { events } = useFarm();
+  const types = useRecordableTypes();
+  const type = params.get('type');
+  const animal = params.get('animal') ?? undefined;
+  const correctId = params.get('correct');
+
+  const correcting = useMemo(() => (correctId ? effectiveEvents(events).events.find((e) => e.id === correctId) : undefined), [correctId, events]);
+
+  /**
+   * After saving, always confirm it. One animal (or a form opened from an animal): back to it.
+   * Several animals: back to the herd, saying how many, instead of landing on one of them.
+   */
+  const done = (result: { events: { type: string; subjects: { kind: string; id: string }[]; payload: Record<string, unknown> }[]; warnings: ValidationIssue[] }) => {
+    const first = result.events[0];
+    const what = labels.eventType(correctId ? 'core.correction' : (first?.type ?? ''));
+    const animals = new Set(result.events.flatMap((e) => e.subjects.filter((s) => s.kind === 'animal').map((s) => s.id)));
+    if (first?.type === 'core.birth') animals.clear();
+    const target = animal ?? (animals.size <= 1 ? (first?.subjects.find((s) => s.kind === 'animal')?.id ?? (first?.payload['dam_id'] as string | undefined)) : undefined);
+    const message = animals.size > 1 && !animal ? t('record.savedMany', { what, count: animals.size }) : t('record.savedOne', { what });
+    navigate(target ? `/animals/${target}` : '/', { state: { flash: { message, warnings: result.warnings } } satisfies FlashState });
+  };
+
+  if (correctId) {
+    if (!correcting) return <Notice tone="error">{t('notFound.title')}</Notice>;
+    return (
+      <section className="max-w-xl">
+        <PageHeader title={t('record.correctTitleOf', { type: labels.eventType(correcting.type) })} />
+        <EventForm key={correcting.id} type={correcting.type} correcting={correcting} onDone={done} />
+      </section>
+    );
+  }
+
+  if (!type || !types.includes(type)) {
+    return (
+      <section>
+        <PageHeader title={t('record.chooseType')} />
+        {types.length === 0 ? <Notice>{t('record.noTypes')}</Notice> : null}
+        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {types.map((ty) => (
+            <li key={ty}>
+              <Button asChild variant="outline" size="lg" className="h-14 w-full justify-start text-base">
+                <Link to={`/record?type=${encodeURIComponent(ty)}${animal ? `&animal=${animal}` : ''}`}>{labels.eventType(ty)}</Link>
+              </Button>
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  }
+
+  return (
+    <section className="max-w-xl">
+      <PageHeader title={labels.eventType(type)} />
+      {type === 'core.birth' ? <BirthForm damId={animal} onDone={done} /> : <EventForm key={type} type={type} initialAnimals={animal ? [animal] : []} onDone={done} />}
+    </section>
+  );
+}

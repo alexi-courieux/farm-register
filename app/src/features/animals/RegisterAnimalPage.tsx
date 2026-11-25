@@ -1,0 +1,152 @@
+// SPDX-FileCopyrightText: Farm Register contributors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+/** Register an animal already on the farm or bought in: registration + its official IDs, in one atomic save. */
+import { normalizeIdentifier, uuidv7, type ValidationIssue } from '@farm-register/core';
+import { useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
+import { Field, NativeSelect, Notice, PageHeader } from '@/components/form';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { useFarm, useFarmStore } from '@/data/farm-context';
+import type { EventDraft } from '@/data/farm-store';
+import { toLocalIso } from '@/data/time';
+import { useLabels } from '@/lib/labels';
+import { useIssueText } from '@/shell/forms/EventForm';
+import { AnimalSelect } from '@/shell/forms/pickers';
+
+export function RegisterAnimalPage() {
+  const { t } = useTranslation();
+  const store = useFarmStore();
+  const navigate = useNavigate();
+  const { registry } = useFarm();
+  const labels = useLabels();
+  const issueText = useIssueText();
+  const species = registry?.species ?? [];
+
+  const [form, setForm] = useState({ species: species.length === 1 ? (species[0]?.id ?? '') : '', sex: '', birth_date: '', breed: '', name: '', national: '', eid: '', origin: 'initial_inventory', dam: '', sire: '' });
+  const [errors, setErrors] = useState<ValidationIssue[]>([]);
+  const [saved, setSaved] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
+  const breeds = species.find((s) => s.id === form.species)?.breeds ?? [];
+
+  const save = async (another: boolean) => {
+    setBusy(true);
+    const id = uuidv7();
+    const at = toLocalIso(new Date());
+    const subjects = [{ kind: 'animal', id }];
+    const drafts: EventDraft[] = [
+      {
+        type: 'core.subject_registered',
+        occurred_at: at,
+        subjects,
+        payload: Object.fromEntries(
+          Object.entries({ species: form.species, sex: form.sex, birth_date: form.birth_date, breed: form.breed, name: form.name.trim(), origin: form.origin, dam_id: form.dam, sire_id: form.sire }).filter(([, v]) => v),
+        ),
+      },
+    ];
+    if (form.national.trim()) drafts.push({ type: 'core.identification', occurred_at: at, subjects, payload: { scheme: 'national_id', value: normalizeIdentifier(form.national), carrier: 'ear_tag', reason: 'initial' } });
+    if (form.eid.trim()) drafts.push({ type: 'core.identification', occurred_at: at, subjects, payload: { scheme: 'eid', value: normalizeIdentifier(form.eid), reason: 'initial' } });
+
+    const result = await store.appendEvents(drafts);
+    setBusy(false);
+    if (!result.ok) {
+      setErrors(result.reason === 'forbidden' ? [{ code: 'forbidden', message: '' }] : result.errors);
+      return;
+    }
+    setErrors([]);
+    if (another) {
+      setSaved(form.name.trim() || normalizeIdentifier(form.national) || t('common.saved'));
+      set({ sex: '', birth_date: '', name: '', national: '', eid: '', dam: '', sire: '' });
+    } else navigate(`/animals/${id}`);
+  };
+
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    void save(false);
+  };
+  const fieldError = (field: string) => {
+    const issue = errors.find((e) => e.path === `/payload/${field}`);
+    return issue ? issueText(issue) : undefined;
+  };
+  const idError = errors.find((e) => e.code === 'invalid_identifier');
+
+  return (
+    <section>
+      <PageHeader title={t('animals.registerTitle')} />
+      <form onSubmit={onSubmit} className="max-w-xl space-y-5" noValidate>
+        {saved ? <Notice tone="success">{t('animals.savedNamed', { name: saved })}</Notice> : null}
+        {errors.length ? <Notice tone="error">{t('common.fixErrors')}</Notice> : null}
+
+        <Field label={labels.field('core.subject_registered', 'species')} htmlFor="reg-species" required error={fieldError('species')}>
+          <NativeSelect id="reg-species" value={form.species} onChange={(e) => set({ species: e.target.value, breed: '' })}>
+            <option value="">{t('common.choose')}</option>
+            {species.map((s) => (
+              <option key={s.id} value={s.id}>
+                {labels.species(s.id)}
+              </option>
+            ))}
+          </NativeSelect>
+        </Field>
+        <Field label={t('animals.nationalId')} htmlFor="reg-national" help={t('animals.nationalIdHelp')} error={idError ? issueText(idError) : undefined}>
+          <Input id="reg-national" value={form.national} autoCapitalize="characters" onChange={(e) => set({ national: e.target.value })} className="h-11 text-base" />
+        </Field>
+        <Field label={labels.field('core.subject_registered', 'sex')} htmlFor="reg-sex" required error={fieldError('sex')}>
+          <NativeSelect id="reg-sex" value={form.sex} onChange={(e) => set({ sex: e.target.value })}>
+            <option value="">{t('common.choose')}</option>
+            {['female', 'male'].map((v) => (
+              <option key={v} value={v}>
+                {labels.enumValue('sex', v)}
+              </option>
+            ))}
+          </NativeSelect>
+        </Field>
+        <Field label={labels.field('core.subject_registered', 'birth_date')} htmlFor="reg-birth">
+          <Input id="reg-birth" type="date" value={form.birth_date} onChange={(e) => set({ birth_date: e.target.value })} className="h-11 text-base" />
+        </Field>
+        <Field label={labels.field('core.subject_registered', 'breed')} htmlFor="reg-breed">
+          <NativeSelect id="reg-breed" value={form.breed} onChange={(e) => set({ breed: e.target.value })} disabled={!breeds.length}>
+            <option value="">{t('common.choose')}</option>
+            {breeds.map((b) => (
+              <option key={b.id} value={b.id}>
+                {labels.breed(form.species, b.id)}
+              </option>
+            ))}
+          </NativeSelect>
+        </Field>
+        <Field label={labels.field('core.subject_registered', 'name')} htmlFor="reg-name">
+          <Input id="reg-name" value={form.name} onChange={(e) => set({ name: e.target.value })} className="h-11 text-base" />
+        </Field>
+        <Field label={labels.field('core.subject_registered', 'origin')} htmlFor="reg-origin">
+          <NativeSelect id="reg-origin" value={form.origin} onChange={(e) => set({ origin: e.target.value })}>
+            {['initial_inventory', 'purchased', 'born_on_farm', 'other'].map((v) => (
+              <option key={v} value={v}>
+                {labels.enumValue('origin', v)}
+              </option>
+            ))}
+          </NativeSelect>
+        </Field>
+        <Field label={t('animals.eid')} htmlFor="reg-eid">
+          <Input id="reg-eid" inputMode="numeric" value={form.eid} onChange={(e) => set({ eid: e.target.value })} className="h-11 text-base" />
+        </Field>
+        <Field label={t('animals.dam')} htmlFor="reg-dam">
+          <AnimalSelect id="reg-dam" value={form.dam} onChange={(v) => set({ dam: v })} filter={{ sex: 'female', species: form.species || undefined, includeExited: true }} />
+        </Field>
+        <Field label={t('animals.sire')} htmlFor="reg-sire">
+          <AnimalSelect id="reg-sire" value={form.sire} onChange={(v) => set({ sire: v })} filter={{ sex: 'male', species: form.species || undefined, includeExited: true }} />
+        </Field>
+
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <Button type="submit" size="lg" className="h-12 text-base" disabled={busy}>
+            {t('common.save')}
+          </Button>
+          <Button type="button" size="lg" variant="outline" className="h-12 text-base" disabled={busy} onClick={() => void save(true)}>
+            {t('animals.saveAndAnother')}
+          </Button>
+        </div>
+      </form>
+    </section>
+  );
+}

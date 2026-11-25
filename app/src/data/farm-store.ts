@@ -1,0 +1,390 @@
+// SPDX-FileCopyrightText: Farm Register contributors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+/**
+ * The farm's local data: event log, settings, local profiles and attachments, in
+ * SQLite; current state projected from the log in memory. Everything recorded goes
+ * through appendEvents(): permission check, validation, insert and re-projection,
+ * with no network involved.
+ */
+import {
+  authorizeEvent,
+  createRegistry,
+  createValidator,
+  project,
+  uuidv7,
+  type AttachmentRef,
+  type EventValidator,
+  type FarmEvent,
+  type ProjectionState,
+  type Registry,
+  type SubjectRef,
+  type ValidationIssue,
+} from '@farm-register/core';
+import type { ModuleManifest } from '@farm-register/module-sdk';
+import type { FileStore } from './files.ts';
+import { migrate } from './migrations.ts';
+import type { SqlDriver } from './sql.ts';
+import { toLocalIso } from './time.ts';
+
+export interface Farm {
+  id: string;
+  name: string;
+  country: string;
+  holding_number?: string;
+}
+
+export interface LocalUser {
+  id: string;
+  name: string;
+  role: string;
+  hasPin: boolean;
+  disabled_at?: string;
+}
+
+export interface FarmSnapshot {
+  status: 'loading' | 'needs_setup' | 'ready' | 'error';
+  error?: string;
+  farm?: Farm;
+  enabledModules: readonly string[];
+  /** Enabled modules' manifests, dependencies first. */
+  modules: readonly ModuleManifest[];
+  registry?: Registry;
+  projection?: ProjectionState;
+  /** The whole log, in recording order. */
+  events: readonly FarmEvent[];
+  users: readonly LocalUser[];
+  currentUser?: LocalUser;
+}
+
+export interface EventDraft {
+  type: string;
+  occurred_at: string;
+  subjects: SubjectRef[];
+  payload: Record<string, unknown>;
+  attachments?: AttachmentRef[];
+}
+
+export type AppendResult =
+  | { ok: true; events: FarmEvent[]; warnings: ValidationIssue[] }
+  | { ok: false; reason: 'no_user' | 'forbidden' | 'invalid'; errors: ValidationIssue[] };
+
+export interface SetupInput {
+  name: string;
+  holding_number?: string;
+  country: string;
+  species: readonly string[];
+  owner: { name: string; pin?: string };
+}
+
+interface EventRow extends Record<string, string | number | null> {
+  id: string;
+  farm_id: string;
+  type: string;
+  schema_version: number;
+  occurred_at: string;
+  recorded_at: string;
+  device_id: string;
+  author: string;
+  subjects: string;
+  payload: string;
+  attachments: string | null;
+}
+
+const DB_KEY = 'db';
+const attachmentKey = (id: string) => `attachment:${id}`;
+
+async function hashPin(pin: string, salt: string): Promise<string> {
+  const data = new TextEncoder().encode(`${salt}:${pin}`);
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function rowToEvent(r: EventRow): FarmEvent {
+  return {
+    id: r.id,
+    farm_id: r.farm_id,
+    type: r.type,
+    schema_version: r.schema_version,
+    occurred_at: r.occurred_at,
+    recorded_at: r.recorded_at,
+    device_id: r.device_id,
+    author: r.author,
+    subjects: JSON.parse(r.subjects) as SubjectRef[],
+    payload: JSON.parse(r.payload) as Record<string, unknown>,
+    ...(r.attachments ? { attachments: JSON.parse(r.attachments) as AttachmentRef[] } : {}),
+  };
+}
+
+export interface FarmStoreOptions {
+  openDb: (data?: Uint8Array) => Promise<SqlDriver>;
+  files: FileStore;
+  modules: readonly ModuleManifest[];
+  now?: () => Date;
+}
+
+export class FarmStore {
+  private db?: SqlDriver;
+  private validator?: EventValidator;
+  private snapshot: FarmSnapshot = { status: 'loading', enabledModules: [], modules: [], events: [], users: [] };
+  private listeners = new Set<() => void>();
+  private deviceId = '';
+  private readonly now: () => Date;
+
+  constructor(private readonly options: FarmStoreOptions) {
+    this.now = options.now ?? (() => new Date());
+  }
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  getSnapshot = (): FarmSnapshot => this.snapshot;
+
+  private set(patch: Partial<FarmSnapshot>): void {
+    this.snapshot = { ...this.snapshot, ...patch };
+    for (const l of this.listeners) l();
+  }
+
+  private get sql(): SqlDriver {
+    if (!this.db) throw new Error('FarmStore is not initialised');
+    return this.db;
+  }
+
+  private nowIso(): string {
+    return toLocalIso(this.now());
+  }
+
+  // --- Lifecycle ----------------------------------------------------------------
+
+  async init(): Promise<void> {
+    try {
+      const saved = await this.options.files.get(DB_KEY);
+      this.db = await this.options.openDb(saved instanceof Uint8Array ? saved : undefined);
+      const applied = migrate(this.sql, () => this.nowIso());
+      this.deviceId = this.setting('device_id') ?? uuidv7(this.now().getTime());
+      if (!this.setting('device_id')) this.setSetting('device_id', this.deviceId);
+      if (applied.length) await this.persist();
+      this.reload();
+    } catch (e) {
+      this.set({ status: 'error', error: e instanceof Error ? e.message : String(e) });
+    }
+  }
+
+  private setting(key: string): string | undefined {
+    return this.sql.all<{ value: string }>('SELECT value FROM settings WHERE key = ?', [key])[0]?.value;
+  }
+
+  private setSetting(key: string, value: string): void {
+    this.sql.run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', [key, value]);
+  }
+
+  private async persist(): Promise<void> {
+    await this.options.files.put(DB_KEY, this.sql.export());
+  }
+
+  /** Reloads everything from SQLite and rebuilds the projection. */
+  private reload(keepUser = true): void {
+    const farmJson = this.setting('farm');
+    if (!farmJson) {
+      this.set({ status: 'needs_setup' });
+      return;
+    }
+    const farm = JSON.parse(farmJson) as Farm;
+    const enabledModules = this.sql.all<{ module_id: string }>('SELECT module_id FROM modules_enabled WHERE farm_id = ? ORDER BY enabled_at, module_id', [farm.id]).map((r) => r.module_id);
+    const manifests = this.options.modules.filter((m) => enabledModules.includes(m.id));
+    const registry = createRegistry(manifests);
+    this.validator = createValidator(registry);
+    const events = this.sql.all<EventRow>('SELECT * FROM events WHERE farm_id = ? ORDER BY seq', [farm.id]).map(rowToEvent);
+    const users = this.sql
+      .all<{ id: string; name: string; role: string; pin_hash: string | null; disabled_at: string | null }>('SELECT * FROM local_users WHERE farm_id = ? ORDER BY created_at', [farm.id])
+      .map((u) => ({ id: u.id, name: u.name, role: u.role, hasPin: !!u.pin_hash, ...(u.disabled_at ? { disabled_at: u.disabled_at } : {}) }));
+
+    let currentUser = keepUser ? users.find((u) => u.id === this.snapshot.currentUser?.id && !u.disabled_at) : undefined;
+    if (!currentUser) {
+      const last = users.find((u) => u.id === this.setting('last_user_id') && !u.disabled_at);
+      const active = users.filter((u) => !u.disabled_at);
+      currentUser = last && !last.hasPin ? last : active.length === 1 && !active[0]?.hasPin ? active[0] : undefined;
+    }
+    this.set({ status: 'ready', farm, enabledModules, modules: registry.modules, registry, events, users, currentUser, projection: project(events, registry) });
+  }
+
+  /** Rebuilds the projection from the log (the "rebuild" action in settings). */
+  rebuildProjections(): void {
+    this.reload();
+  }
+
+  // --- Setup, modules, users -------------------------------------------------------
+
+  async setupFarm(input: SetupInput): Promise<void> {
+    const farm: Farm = { id: uuidv7(this.now().getTime()), name: input.name.trim(), country: input.country, ...(input.holding_number?.trim() ? { holding_number: input.holding_number.trim() } : {}) };
+    const at = this.nowIso();
+    const ownerId = uuidv7(this.now().getTime());
+    const pinHash = input.owner.pin ? await hashPin(input.owner.pin, ownerId) : null;
+    this.sql.transaction(() => {
+      this.setSetting('farm', JSON.stringify(farm));
+      for (const id of [...input.species, input.country]) {
+        this.sql.run('INSERT INTO modules_enabled (farm_id, module_id, enabled_at) VALUES (?, ?, ?)', [farm.id, id, at]);
+      }
+      this.sql.run('INSERT INTO local_users (id, farm_id, name, role, pin_hash, created_at) VALUES (?, ?, ?, ?, ?, ?)', [ownerId, farm.id, input.owner.name.trim(), 'owner', pinHash, at]);
+      this.setSetting('last_user_id', ownerId);
+    });
+    await this.persist();
+    this.reload(false);
+    const owner = this.snapshot.users.find((u) => u.id === ownerId);
+    if (owner) this.set({ currentUser: owner });
+  }
+
+  async updateFarm(patch: Partial<Pick<Farm, 'name' | 'holding_number'>>): Promise<void> {
+    const farm = this.requireFarm();
+    this.setSetting('farm', JSON.stringify({ ...farm, ...patch }));
+    await this.persist();
+    this.reload();
+  }
+
+  async setModuleEnabled(moduleId: string, enabled: boolean): Promise<{ ok: boolean; error?: string }> {
+    const farm = this.requireFarm();
+    const next = enabled ? [...new Set([...this.snapshot.enabledModules, moduleId])] : this.snapshot.enabledModules.filter((id) => id !== moduleId);
+    try {
+      createRegistry(this.options.modules.filter((m) => next.includes(m.id)));
+    } catch (e) {
+      return { ok: false, error: e instanceof Error ? e.message : String(e) };
+    }
+    if (enabled) this.sql.run('INSERT OR IGNORE INTO modules_enabled (farm_id, module_id, enabled_at) VALUES (?, ?, ?)', [farm.id, moduleId, this.nowIso()]);
+    else this.sql.run('DELETE FROM modules_enabled WHERE farm_id = ? AND module_id = ?', [farm.id, moduleId]);
+    await this.persist();
+    this.reload();
+    return { ok: true };
+  }
+
+  async addUser(input: { name: string; role: string; pin?: string }): Promise<LocalUser> {
+    const farm = this.requireFarm();
+    const id = uuidv7(this.now().getTime());
+    const pinHash = input.pin ? await hashPin(input.pin, id) : null;
+    this.sql.run('INSERT INTO local_users (id, farm_id, name, role, pin_hash, created_at) VALUES (?, ?, ?, ?, ?, ?)', [id, farm.id, input.name.trim(), input.role, pinHash, this.nowIso()]);
+    await this.persist();
+    this.reload();
+    return this.snapshot.users.find((u) => u.id === id) as LocalUser;
+  }
+
+  async updateUser(id: string, patch: { name?: string; role?: string; pin?: string | null; disabled?: boolean }): Promise<void> {
+    if (patch.name !== undefined) this.sql.run('UPDATE local_users SET name = ? WHERE id = ?', [patch.name.trim(), id]);
+    if (patch.role !== undefined) this.sql.run('UPDATE local_users SET role = ? WHERE id = ?', [patch.role, id]);
+    if (patch.pin !== undefined) this.sql.run('UPDATE local_users SET pin_hash = ? WHERE id = ?', [patch.pin ? await hashPin(patch.pin, id) : null, id]);
+    if (patch.disabled !== undefined) this.sql.run('UPDATE local_users SET disabled_at = ? WHERE id = ?', [patch.disabled ? this.nowIso() : null, id]);
+    await this.persist();
+    this.reload();
+  }
+
+  /** "Who's recording?": switches the current profile, checking its PIN if it has one. */
+  async switchUser(id: string, pin?: string): Promise<boolean> {
+    const row = this.sql.all<{ pin_hash: string | null; disabled_at: string | null }>('SELECT pin_hash, disabled_at FROM local_users WHERE id = ?', [id])[0];
+    if (!row || row.disabled_at) return false;
+    if (row.pin_hash && (!pin || (await hashPin(pin, id)) !== row.pin_hash)) return false;
+    this.setSetting('last_user_id', id);
+    await this.persist();
+    this.set({ currentUser: this.snapshot.users.find((u) => u.id === id) });
+    return true;
+  }
+
+  signOut(): void {
+    this.set({ currentUser: undefined });
+  }
+
+  private requireFarm(): Farm {
+    if (!this.snapshot.farm) throw new Error('No farm set up');
+    return this.snapshot.farm;
+  }
+
+  // --- Recording ------------------------------------------------------------------------
+
+  /** Records events atomically: all are written, or none. */
+  async appendEvents(drafts: readonly EventDraft[]): Promise<AppendResult> {
+    const farm = this.requireFarm();
+    const { registry, currentUser, events: log, projection } = this.snapshot;
+    if (!registry || !this.validator) throw new Error('FarmStore is not ready');
+    if (!currentUser) return { ok: false, reason: 'no_user', errors: [] };
+
+    const recordedAt = this.nowIso();
+    const baseTime = this.now().getTime();
+    const events: FarmEvent[] = drafts.map((d, i) => ({
+      id: uuidv7(baseTime + i),
+      farm_id: farm.id,
+      type: d.type,
+      schema_version: registry.eventType(d.type)?.schemaVersion ?? 1,
+      occurred_at: d.occurred_at,
+      recorded_at: recordedAt,
+      device_id: this.deviceId,
+      author: currentUser.id,
+      subjects: d.subjects,
+      payload: d.payload,
+      ...(d.attachments?.length ? { attachments: d.attachments } : {}),
+    }));
+
+    const byId = new Map([...log, ...events].map((e) => [e.id, e]));
+    const getEvent = (id: string) => byId.get(id);
+    const batchSpecies = new Map<string, string>();
+    const getAnimalSpecies = (id: string): string | undefined => {
+      const s = projection?.subjects.get(id);
+      return s?.kind === 'animal' ? s.species : batchSpecies.get(id);
+    };
+
+    const errors: ValidationIssue[] = [];
+    const warnings: ValidationIssue[] = [];
+    for (const [i, e] of events.entries()) {
+      const auth = authorizeEvent(e, { role: currentUser.role }, registry, { getEvent });
+      if (!auth.ok) return { ok: false, reason: 'forbidden', errors: [{ code: auth.reason, message: `Not allowed (${auth.scope ?? auth.reason})` }] };
+      const result = this.validator.validate(e, { getEvent, getAnimalSpecies });
+      errors.push(...result.errors.map((x) => ({ ...x, message: `#${i} ${x.message}` })));
+      warnings.push(...result.warnings);
+      if (e.type === 'core.subject_registered' && typeof e.payload['species'] === 'string') {
+        batchSpecies.set(e.subjects[0]?.id ?? '', e.payload['species']);
+      }
+      if (e.type === 'core.birth') {
+        const dam = getAnimalSpecies(e.payload['dam_id'] as string);
+        for (const o of e.payload['offspring'] as { id: string }[]) if (dam) batchSpecies.set(o.id, dam);
+      }
+    }
+    if (errors.length) return { ok: false, reason: 'invalid', errors };
+
+    this.sql.transaction(() => {
+      for (const e of events) {
+        this.sql.run(
+          'INSERT INTO events (id, farm_id, type, schema_version, occurred_at, recorded_at, device_id, author, subjects, payload, attachments) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [e.id, e.farm_id, e.type, e.schema_version, e.occurred_at, e.recorded_at, e.device_id, e.author, JSON.stringify(e.subjects), JSON.stringify(e.payload), e.attachments ? JSON.stringify(e.attachments) : null],
+        );
+      }
+    });
+    await this.persist();
+    const all = [...log, ...events];
+    this.set({ events: all, projection: project(all, registry) });
+    return { ok: true, events, warnings };
+  }
+
+  voidEvent(target: FarmEvent, reason: string): Promise<AppendResult> {
+    return this.appendEvents([{ type: 'core.void', occurred_at: this.nowIso(), subjects: target.subjects, payload: { target_event_id: target.id, reason } }]);
+  }
+
+  correctEvent(target: FarmEvent, changes: { payload?: Record<string, unknown>; occurred_at?: string; subjects?: SubjectRef[] }, reason: string): Promise<AppendResult> {
+    return this.appendEvents([{ type: 'core.correction', occurred_at: this.nowIso(), subjects: changes.subjects ?? target.subjects, payload: { target_event_id: target.id, reason, changes } }]);
+  }
+
+  // --- Attachments ------------------------------------------------------------------------
+
+  /** Stores a photo or file on the device and returns the reference to put on an event. */
+  async saveAttachment(file: Blob, name?: string): Promise<AttachmentRef> {
+    const farm = this.requireFarm();
+    const id = uuidv7(this.now().getTime());
+    const mediaType = /^[a-z]+\/[a-z0-9.+-]+$/.test(file.type) ? file.type : 'application/octet-stream';
+    await this.options.files.put(attachmentKey(id), file);
+    this.sql.run('INSERT INTO attachments (id, farm_id, media_type, name, size_bytes, created_at) VALUES (?, ?, ?, ?, ?, ?)', [id, farm.id, mediaType, name ?? null, file.size, this.nowIso()]);
+    await this.persist();
+    return { id, media_type: mediaType, ...(name ? { name: name.slice(0, 200) } : {}), size_bytes: file.size };
+  }
+
+  async getAttachment(id: string): Promise<Blob | undefined> {
+    const blob = await this.options.files.get(attachmentKey(id));
+    return blob instanceof Blob ? blob : undefined;
+  }
+}

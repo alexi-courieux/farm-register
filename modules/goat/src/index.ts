@@ -39,9 +39,30 @@ export const goatModule = defineModule({
       ],
     },
   ],
+  contributions: {
+    animalPanels: [
+      {
+        id: 'kidding',
+        title: 'panel.kidding',
+        record: { kind: 'kidding_summary' },
+        species: ['goat'],
+        fields: [
+          { field: 'kiddings', label: 'field.kiddings', format: 'number' },
+          { field: 'kids_born', label: 'field.kids_born', format: 'number' },
+          { field: 'largest_litter', label: 'field.largest_litter', format: 'number' },
+          { field: 'last_kidding_at', label: 'field.last_kidding_at', format: 'date' },
+        ],
+      },
+    ],
+  },
   i18n: {
     en: {
       'module.name': 'Goats',
+      'panel.kidding': 'Kidding',
+      'field.kiddings': 'Kiddings',
+      'field.kids_born': 'Kids born',
+      'field.largest_litter': 'Largest litter',
+      'field.last_kidding_at': 'Last kidding',
       'species.goat': 'Goat',
       'breed.alpine': 'Alpine',
       'breed.saanen': 'Saanen',
@@ -61,6 +82,11 @@ export const goatModule = defineModule({
     },
     fr: {
       'module.name': 'Caprins',
+      'panel.kidding': 'Mises bas',
+      'field.kiddings': 'Mises bas',
+      'field.kids_born': 'Chevreaux nés',
+      'field.largest_litter': 'Plus grande portée',
+      'field.last_kidding_at': 'Dernière mise bas',
       'species.goat': 'Chèvre',
       'breed.alpine': 'Alpine',
       'breed.saanen': 'Saanen',

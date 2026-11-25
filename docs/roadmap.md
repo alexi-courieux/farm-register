@@ -127,6 +127,16 @@ Notes from building it:
 
 ## Phase 2: Local data layer and module-driven UI shell (2–3 weekends)
 
+**Status:** built (branch `mvp`). The Done-when scenario below is the Playwright test `app/e2e/phase2.spec.ts`, run offline at desktop and phone sizes. Notes from building it:
+- **Storage:** sql.js (SQLite in WebAssembly) on the web, with the database file saved to IndexedDB, behind a small driver interface (`app/src/data/sql.ts`). That's what jeep-sqlite does internally, without the web component, and the tests run the same SQL in Node. `@capacitor-community/sqlite` plugs in behind the same interface in Phase 4.
+- **Projections live in memory**, rebuilt from the log at startup; they are not mirrored into `subjects`/`module_records` tables yet. Revisit if startup gets slow on a large herd (measure in the Phase 4 field test).
+- The module contract gained `uiSchemas` (form hints) and `contributions` (declarative animal panels and record-table tabs). The goat and cattle modules show a kidding/calving panel.
+- Event forms are generated from JSON Schema + UI hints with native controls. Birth, registration, contacts and groups have their own screens. Corrections reuse the generated form; cancellations record a `core.void`.
+- Enum options a person may not use are hidden using the scope rules (an employee's exit form has no "Sale").
+- IndexedDB writes resolve only once their transaction commits; resolving on the request's success could lose a save on an immediate reload (found by the e2e test).
+- A field UX review led to: a success message after every save, back to the herd after a batch, a confirmation before an exit, a bottom tab bar on phones with "Record" in thumb reach, clearer "strike out" wording, bigger labels, and localised weights. Its remaining items are scheduled at the top of Phase 3.
+- Not yet: a PWA icon set (Phase 4), and the rejected-events inbox (Phase 6).
+
 - SQLite via `@capacitor-community/sqlite` (jeep-sqlite on web).
   - Core tables: `events`, `subjects`, `module_records`, `modules_enabled`, `attachments` (local files plus metadata), `local_users`, `sync_state`, `settings`.
   - Core migrations only.
@@ -148,6 +158,14 @@ Notes from building it:
 
 ## Phase 3: Finding animals, reminders, exports, herd import (2–3 weekends)
 
+- **From the Phase 2 field UX review (do first):**
+  - A search-first animal picker on every form (work number, typed or from a stick reader in keyboard mode; Enter with one match selects it). It replaces the long `<select>` lists.
+  - "Save and next" for single-animal records (weighing a run of kids), keeping date and product.
+  - When a search finds nothing: "Register animal no. …" with the number filled in.
+  - Search ranking: exact work number, then work numbers ending with the query, then full IDs. Substring matching only for 6+ characters. Enter with one match opens the animal.
+  - Treatments prefilled from the last product used; withdrawal entered in days, with the end date computed and stored.
+  - One-tap reasons for corrections and strike-outs ("Typing error", "Wrong animal", "Wrong date"…).
+  - Sex as big toggle buttons; species-specific newborn labels ("Kid 1", "Calf 1").
 - **Find an animal with the tags the farmer already has.** No new tags or labels are required. Every method below resolves to an animal or offers "register new":
   - **Quick search by work number** (*numéro de travail*, the last 4–5 digits of the national ID that farmers actually use), full ID, RFID number or name. This is the default and works everywhere.
   - **Electronic ID readers** (ISO 11784/11785 FDX-B, 134.2 kHz: the official French goat tags and boluses, and electronic cattle tags):

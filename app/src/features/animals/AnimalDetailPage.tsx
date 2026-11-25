@@ -1,0 +1,183 @@
+// SPDX-FileCopyrightText: Farm Register contributors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { recordKey, type AnimalState, type ModuleRecord } from '@farm-register/core';
+import type { AnimalPanel, RecordField } from '@farm-register/module-sdk';
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useParams } from 'react-router';
+import { Notice, PageHeader } from '@/components/form';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { useFarm } from '@/data/farm-context';
+import { today } from '@/data/time';
+import { useRecordableTypes } from '@/features/events/RecordEventPage';
+import { Timeline } from '@/features/events/Timeline';
+import { useLabels, type Labels } from '@/lib/labels';
+import { Flash } from '@/shell/Flash';
+import { activeId, ageInMonths, animalTitle, workNumberOf } from './display';
+
+const QUICK = ['core.weighing', 'core.treatment', 'core.vaccination', 'core.birth', 'core.group_assigned', 'core.movement', 'core.exit', 'core.note'];
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="space-y-2 rounded-lg border p-4">
+      <h2 className="text-lg font-semibold">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex justify-between gap-4 py-1 text-sm">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="text-right font-medium">{children}</dd>
+    </div>
+  );
+}
+
+export function formatRecordValue(value: unknown, format: RecordField['format'], labels: Labels): string {
+  if (value === undefined || value === null) return '–';
+  if (format === 'date' || format === 'datetime') return labels.date(String(value));
+  return String(value);
+}
+
+export function AnimalDetailPage() {
+  const { id = '' } = useParams();
+  const { t } = useTranslation();
+  const { projection, registry, modules } = useFarm();
+  const labels = useLabels();
+  const recordable = useRecordableTypes();
+  const subject = projection?.subjects.get(id);
+
+  if (subject?.kind !== 'animal') return <Notice tone="error">{t('animals.notFound')}</Notice>;
+  const a: AnimalState = subject;
+  const animalLink = (animalId: string | undefined) => {
+    const other = animalId ? projection?.subjects.get(animalId) : undefined;
+    return other?.kind === 'animal' ? <Link className="underline" to={`/animals/${other.id}`}>{animalTitle(other, registry)}</Link> : '–';
+  };
+  const age = ageInMonths(a);
+  const now = today();
+  const meat = a.withdrawal.meat_until && a.withdrawal.meat_until >= now ? a.withdrawal.meat_until : undefined;
+  const milk = a.withdrawal.milk_until && a.withdrawal.milk_until >= now ? a.withdrawal.milk_until : undefined;
+  const panels: { moduleId: string; panel: AnimalPanel; record: ModuleRecord }[] = modules.flatMap((m) =>
+    (m.contributions?.animalPanels ?? [])
+      .filter((p) => !p.species || p.species.includes(a.species))
+      .flatMap((panel) => {
+        const record = projection?.records.get(recordKey(m.id, panel.record.kind, a.id));
+        return record ? [{ moduleId: m.id, panel, record }] : [];
+      }),
+  );
+  const quick = QUICK.filter((type) => recordable.includes(type) && (type !== 'core.birth' || a.sex === 'female'));
+
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        title={animalTitle(a, registry)}
+        actions={
+          a.status !== 'present' ? <Badge variant="secondary">{t(`animals.status.${a.status}`)}</Badge> : undefined
+        }
+      />
+      <Flash />
+
+      {quick.length && a.status !== 'exited' && a.status !== 'stillborn' ? (
+        <div className="flex flex-wrap gap-2">
+          {quick.map((type) => (
+            <Button key={type} asChild variant="outline" className="h-11">
+              <Link to={`/record?type=${type}&animal=${a.id}`}>{labels.eventType(type)}</Link>
+            </Button>
+          ))}
+        </div>
+      ) : null}
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <Section title={t('animals.details')}>
+          <dl>
+            <Row label={labels.field('core.subject_registered', 'species')}>{labels.species(a.species)}</Row>
+            <Row label={labels.field('core.subject_registered', 'sex')}>{labels.enumValue('sex', a.sex)}</Row>
+            {a.breed ? <Row label={labels.field('core.subject_registered', 'breed')}>{labels.breed(a.species, a.breed)}</Row> : null}
+            {a.birth_date ? (
+              <Row label={labels.field('core.subject_registered', 'birth_date')}>
+                {labels.date(a.birth_date)}
+                {age !== undefined ? ` (${t('animals.age', { count: age })})` : ''}
+              </Row>
+            ) : null}
+            {a.origin ? <Row label={labels.field('core.subject_registered', 'origin')}>{labels.enumValue('origin', a.origin)}</Row> : null}
+            {a.weight ? <Row label={labels.field('core.weighing', 'weight_kg')}>{t('animals.weightAt', { weight: labels.weight(a.weight.kg), date: labels.date(a.weight.at) })}</Row> : null}
+            {a.exit ? <Row label={labels.field('core.exit', 'cause')}>{t('animals.causeAt', { cause: labels.enumValue('cause', a.exit.cause), date: labels.date(a.exit.at) })}</Row> : null}
+          </dl>
+        </Section>
+
+        <Section title={t('animals.identifiers')}>
+          <dl>
+            {workNumberOf(a, registry) ? <Row label={t('animals.workNumber')}>{workNumberOf(a, registry)}</Row> : null}
+            {a.identifiers.map((i, n) => (
+              <Row key={n} label={labels.enumValue('scheme', i.scheme)}>
+                <span className={i.replaced_at ? 'text-muted-foreground line-through' : ''}>{i.value}</span>
+                {i.replaced_at ? ` (${t('animals.replaced', { date: labels.date(i.replaced_at) })})` : ''}
+              </Row>
+            ))}
+            {!activeId(a, 'national_id') ? <Row label={t('animals.nationalId')}>–</Row> : null}
+          </dl>
+        </Section>
+
+        <Section title={t('animals.lineage')}>
+          <dl>
+            <Row label={t('animals.dam')}>{animalLink(a.dam_id)}</Row>
+            <Row label={t('animals.sire')}>{animalLink(a.sire_id)}</Row>
+            {a.offspring_ids.length ? (
+              <Row label={t('animals.offspring')}>
+                <span className="flex flex-wrap justify-end gap-x-2">
+                  {a.offspring_ids.map((o) => (
+                    <span key={o}>{animalLink(o)}</span>
+                  ))}
+                </span>
+              </Row>
+            ) : null}
+            {a.group_ids.length ? (
+              <Row label={t('animals.groups')}>
+                {a.group_ids
+                  .map((g) => projection?.subjects.get(g))
+                  .map((g) => (g?.kind === 'group' ? g.name : ''))
+                  .join(', ')}
+              </Row>
+            ) : null}
+          </dl>
+        </Section>
+
+        <Section title={t('animals.health')}>
+          {meat || milk ? (
+            <Notice tone="warning">
+              {[meat ? t('herd.meatUntil', { date: labels.date(meat) }) : '', milk ? t('herd.milkUntil', { date: labels.date(milk) }) : ''].filter(Boolean).join(' · ')}
+            </Notice>
+          ) : (
+            <p className="text-sm text-muted-foreground">{t('animals.noWithdrawal')}</p>
+          )}
+          {a.pregnancy || a.breeding ? (
+            <dl>
+              {a.breeding ? <Row label={labels.eventType('core.breeding')}>{`${labels.date(a.breeding.at)}${a.breeding.expected_due_date ? ` · ${t('animals.expectedDue', { date: labels.date(a.breeding.expected_due_date) })}` : ''}`}</Row> : null}
+              {a.pregnancy ? <Row label={labels.eventType('core.pregnancy_check')}>{`${labels.enumValue('result', a.pregnancy.result)}${a.pregnancy.foetus_count ? ` (${a.pregnancy.foetus_count})` : ''}`}</Row> : null}
+            </dl>
+          ) : null}
+        </Section>
+
+        {panels.map(({ moduleId, panel, record }) => (
+          <Section key={`${moduleId}.${panel.id}`} title={labels.module(moduleId, panel.title)}>
+            <dl>
+              {panel.fields.map((f) => (
+                <Row key={f.field} label={labels.module(moduleId, f.label)}>
+                  {formatRecordValue(record.data[f.field], f.format, labels)}
+                </Row>
+              ))}
+            </dl>
+          </Section>
+        ))}
+      </div>
+
+      <Section title={t('animals.timeline')}>
+        <Timeline eventIds={a.event_ids} />
+      </Section>
+    </div>
+  );
+}

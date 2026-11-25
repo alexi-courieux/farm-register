@@ -53,9 +53,40 @@ export const cattleModule = defineModule({
       ],
     },
   ],
+  contributions: {
+    animalPanels: [
+      {
+        id: 'calving',
+        title: 'panel.calving',
+        record: { kind: 'calving_summary' },
+        species: ['cattle'],
+        fields: [
+          { field: 'calvings', label: 'field.calvings', format: 'number' },
+          { field: 'calves_born', label: 'field.calves_born', format: 'number' },
+          { field: 'last_calving_at', label: 'field.last_calving_at', format: 'date' },
+        ],
+      },
+    ],
+  },
   i18n: {
-    en: { 'module.name': 'Cattle', 'species.cattle': 'Cattle', ...breedStrings(NAMES_EN) },
-    fr: { 'module.name': 'Bovins', 'species.cattle': 'Bovin', ...breedStrings(NAMES_FR) },
+    en: {
+      'module.name': 'Cattle',
+      'species.cattle': 'Cattle',
+      'panel.calving': 'Calving',
+      'field.calvings': 'Calvings',
+      'field.calves_born': 'Calves born',
+      'field.last_calving_at': 'Last calving',
+      ...breedStrings(NAMES_EN),
+    },
+    fr: {
+      'module.name': 'Bovins',
+      'species.cattle': 'Bovin',
+      'panel.calving': 'Vêlages',
+      'field.calvings': 'Vêlages',
+      'field.calves_born': 'Veaux nés',
+      'field.last_calving_at': 'Dernier vêlage',
+      ...breedStrings(NAMES_FR),
+    },
   },
 });
 

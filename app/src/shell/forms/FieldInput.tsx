@@ -1,0 +1,121 @@
+// SPDX-FileCopyrightText: Farm Register contributors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+/** Renders one payload field from its JSON Schema and UI hints. */
+import { useId } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Button } from '@/components/ui/button';
+import { Field, NativeSelect } from '@/components/form';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { useLabels } from '@/lib/labels';
+import { AnimalSelect, GroupSelect, PartySelect, PrescriptionSelect } from './pickers';
+import { resolve, type FormField, type FormValue, type FormValues } from './schema';
+
+interface Props {
+  eventType: string;
+  field: FormField;
+  value: FormValue;
+  onChange: (value: FormValue) => void;
+  error?: string;
+  /** Enum values the current person may not use (e.g. "sale" for an employee). */
+  hiddenValues?: readonly string[];
+}
+
+export function FieldInput({ eventType, field, value, onChange, error, hiddenValues = [] }: Props) {
+  const { t } = useTranslation();
+  const labels = useLabels();
+  const id = useId();
+  const { schema, ui, name } = field;
+  const label = ui.label ? labels.module(eventType.split('.')[0] ?? '', ui.label) : labels.field(eventType, name);
+  const str = typeof value === 'string' ? value : '';
+  const set = (v: string) => onChange(v);
+
+  let control;
+  if (ui.widget === 'animal') control = <AnimalSelect id={id} value={str} onChange={set} filter={{ includeExited: true }} />;
+  else if (ui.widget === 'party') control = <PartySelect id={id} value={str} onChange={set} roles={ui.partyRoles} />;
+  else if (ui.widget === 'group') control = <GroupSelect id={id} value={str} onChange={set} />;
+  else if (ui.widget === 'prescription') control = <PrescriptionSelect id={id} value={str} onChange={set} />;
+  else if (schema.enum) {
+    control = (
+      <NativeSelect id={id} value={str} required={field.required} onChange={(e) => set(e.target.value)}>
+        <option value="">{t('common.choose')}</option>
+        {schema.enum
+          .filter((v) => !hiddenValues.includes(v))
+          .map((v) => (
+            <option key={v} value={v}>
+              {labels.enumValue(name, v)}
+            </option>
+          ))}
+      </NativeSelect>
+    );
+  } else if (schema.type === 'array' && resolve(schema.items).enum) {
+    const options = resolve(schema.items).enum ?? [];
+    const selected = Array.isArray(value) ? (value as string[]) : [];
+    return (
+      <fieldset className="space-y-1">
+        <legend className="mb-1 text-sm font-medium">{label}</legend>
+        {options.map((v) => (
+          <label key={v} className="flex min-h-11 items-center gap-3">
+            <input type="checkbox" className="size-5 accent-primary" checked={selected.includes(v)} onChange={(e) => onChange(e.target.checked ? [...selected, v] : selected.filter((x) => x !== v))} />
+            {labels.enumValue(name, v)}
+          </label>
+        ))}
+        {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      </fieldset>
+    );
+  } else if (schema.type === 'array' && resolve(schema.items).type === 'object') {
+    return <ObjectRows eventType={eventType} label={label} field={field} value={Array.isArray(value) ? (value as FormValues[]) : []} onChange={onChange} error={error} />;
+  } else if (schema.type === 'boolean') {
+    return (
+      <label className="flex min-h-11 items-center gap-3">
+        <input type="checkbox" className="size-5 accent-primary" checked={value === true} onChange={(e) => onChange(e.target.checked)} />
+        {label}
+      </label>
+    );
+  } else if (schema.format === 'date' || ui.widget === 'date') {
+    control = <Input id={id} type="date" value={str} required={field.required} onChange={(e) => set(e.target.value)} className="h-11 text-base" />;
+  } else if (schema.type === 'number' || schema.type === 'integer') {
+    control = <Input id={id} type="text" inputMode={schema.type === 'integer' ? 'numeric' : 'decimal'} value={str} required={field.required} onChange={(e) => set(e.target.value)} className="h-11 text-base" />;
+  } else if (ui.widget === 'textarea' || (schema.maxLength ?? 0) > 500) {
+    control = <Textarea id={id} value={str} required={field.required} onChange={(e) => set(e.target.value)} className="text-base" rows={3} />;
+  } else {
+    control = <Input id={id} type={schema.format === 'email' ? 'email' : 'text'} value={str} required={field.required} onChange={(e) => set(e.target.value)} className="h-11 text-base" />;
+  }
+
+  return (
+    <Field label={label} htmlFor={id} required={field.required} error={error} help={ui.help ? labels.module(eventType.split('.')[0] ?? '', ui.help) : undefined}>
+      {control}
+    </Field>
+  );
+}
+
+/** Repeated sub-forms, e.g. the medicines of a prescription. */
+function ObjectRows({ eventType, label, field, value, onChange, error }: { eventType: string; label: string; field: FormField; value: FormValues[]; onChange: (v: FormValue) => void; error?: string }) {
+  const { t } = useTranslation();
+  const items = resolve(field.schema.items);
+  const props = Object.entries(items.properties ?? {});
+  const rows = value.length ? value : [{}];
+  const update = (i: number, name: string, v: FormValue) => onChange(rows.map((r, j) => (j === i ? { ...r, [name]: v } : r)));
+  return (
+    <fieldset className="space-y-3">
+      <legend className="text-sm font-medium">{label}</legend>
+      {rows.map((row, i) => (
+        <div key={i} className="space-y-3 rounded-md border p-3">
+          {props.map(([name, node]) => (
+            <FieldInput key={name} eventType={eventType} field={{ name, schema: resolve(node), ui: {}, required: (items.required ?? []).includes(name) }} value={row[name]} onChange={(v) => update(i, name, v)} />
+          ))}
+          {rows.length > 1 ? (
+            <Button type="button" variant="ghost" onClick={() => onChange(rows.filter((_, j) => j !== i))}>
+              {t('common.remove')}
+            </Button>
+          ) : null}
+        </div>
+      ))}
+      <Button type="button" variant="outline" onClick={() => onChange([...rows, {}])}>
+        {t('common.add')}
+      </Button>
+      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+    </fieldset>
+  );
+}
