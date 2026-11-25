@@ -47,11 +47,12 @@ export function parseCsv(input: string, delimiter = detectDelimiter(input.replac
   return rows.map((r) => r.map((x) => x.trim())).filter((r) => r.some((x) => x !== ''));
 }
 
+function csvCell(v: string | number | undefined): string {
+  const s = v === undefined ? '' : String(v);
+  return /[";\n\r,]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+}
+
 /** CSV for spreadsheets: `;` and a BOM so Excel in French opens accents and columns right. */
 export function toCsv(rows: readonly (readonly (string | number | undefined)[])[], delimiter = ';'): string {
-  const cell = (v: string | number | undefined) => {
-    const s = v === undefined ? '' : String(v);
-    return /[";\n\r,]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
-  };
-  return '﻿' + rows.map((r) => r.map(cell).join(delimiter)).join('\r\n') + '\r\n';
+  return '﻿' + rows.map((r) => r.map(csvCell).join(delimiter)).join('\r\n') + '\r\n';
 }
