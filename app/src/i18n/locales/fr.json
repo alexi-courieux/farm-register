@@ -455,7 +455,12 @@
     "more_one": "{{count}} de plus : tapez plus de chiffres",
     "more_other": "{{count}} de plus : tapez plus de chiffres",
     "registerNumber": "Enregistrer l'animal n° {{number}}",
-    "leftFarm": "{{name}} porte ce numéro mais a quitté l'exploitation."
+    "leftFarm": "{{name}} porte ce numéro mais a quitté l'exploitation.",
+    "added_one": "Ajouté : {{name}} ({{count}} animal)",
+    "added_other": "Ajouté : {{name}} ({{count}} animaux)",
+    "already": "Déjà dans la liste : {{name}}",
+    "notFound": "Aucun animal avec ce numéro : {{query}}",
+    "tapOne": "Plusieurs animaux correspondent à {{query}} : touchez le bon."
   },
   "reasons": {
     "typo": "Erreur de saisie",
@@ -571,7 +576,9 @@
       "dam_not_found": "Mère introuvable : {{value}}.",
       "sire_not_found": "Père introuvable : {{value}}.",
       "check": "{{value}}"
-    }
+    },
+    "sample": "Les premiers animaux tels qu'ils seront enregistrés :",
+    "chooseSpecies": "Choisissez d'abord l'espèce."
   },
   "exports": {
     "title": "Registre et exports",

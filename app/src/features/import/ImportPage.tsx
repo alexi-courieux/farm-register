@@ -205,6 +205,7 @@ export function ImportPage() {
           <Button size="lg" className="h-12" disabled={busy || (mapping.species === undefined && !species)} onClick={() => void check()}>
             {t('import.check')}
           </Button>
+          {mapping.species === undefined && !species ? <p className="text-sm text-muted-foreground">{t('import.chooseSpecies')}</p> : null}
         </div>
       ) : null}
 
@@ -214,6 +215,40 @@ export function ImportPage() {
           <Notice tone={skipped ? 'warning' : 'success'}>
             {t('import.ready', { count: checked.keep.size })} {skipped ? t('import.skipped', { count: skipped }) : ''}
           </Notice>
+          <p className="text-sm font-medium">{t('import.sample')}</p>
+          <div className="overflow-auto rounded-md border">
+            <table className="w-full text-sm">
+              <thead className="bg-secondary text-left">
+                <tr>
+                  {(['national_id', 'name', 'sex', 'birth_date', 'species', 'breed'] as const).map((f) => (
+                    <th key={f} className="px-3 py-2">
+                      {t(`import.fields.${f}`)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {checked.plan.rows
+                  .filter((_, n) => checked.keep.has(n))
+                  .slice(0, 5)
+                  .map((r) => {
+                    const reg = r.drafts[0]?.payload ?? {};
+                    const id = r.drafts.find((d) => d.type === 'core.identification' && d.payload['scheme'] === 'national_id')?.payload['value'];
+                    const sp = String(reg['species'] ?? '');
+                    return (
+                      <tr key={r.line} className="border-t">
+                        <td className="px-3 py-2">{String(id ?? '')}</td>
+                        <td className="px-3 py-2">{String(reg['name'] ?? '')}</td>
+                        <td className="px-3 py-2">{labels.enumValue('sex', String(reg['sex'] ?? ''))}</td>
+                        <td className="px-3 py-2">{reg['birth_date'] ? labels.date(String(reg['birth_date'])) : ''}</td>
+                        <td className="px-3 py-2">{labels.species(sp)}</td>
+                        <td className="px-3 py-2">{labels.breed(sp, reg['breed'] as string | undefined)}</td>
+                      </tr>
+                    );
+                  })}
+              </tbody>
+            </table>
+          </div>
           {withProblems.length ? (
             <>
               <div className="max-h-96 overflow-auto rounded-md border">

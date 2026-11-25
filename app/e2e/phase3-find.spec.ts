@@ -73,6 +73,21 @@ test('phase 3: find animals and record a run of them', async ({ page }) => {
     await expect(page.getByText(/48 kg/).first()).toBeVisible();
   });
 
+  await test.step('a reading session says what happened to each reading', async () => {
+    await page.goto('/record?type=core.vaccination');
+    const search = page.getByRole('searchbox', { name: 'Search' });
+    await search.fill('250012345600456');
+    await search.press('Enter');
+    await expect(page.getByText('Added: Bella (1 animal)')).toBeVisible();
+    await search.fill('250012345600456');
+    await search.press('Enter');
+    await expect(page.getByText('Already in the list: Bella')).toBeVisible();
+    await search.fill('99999');
+    await search.press('Enter');
+    await expect(page.getByText('No animal with this number: 99999')).toBeVisible();
+    await expect(search).toHaveValue('99999');
+  });
+
   await test.step('the next treatment starts from the last product used', async () => {
     await openAnimal(page, 'Blanchette');
     await page.getByRole('link', { name: 'Treatment' }).click();

@@ -455,7 +455,12 @@
     "more_one": "{{count}} more: type more digits",
     "more_other": "{{count}} more: type more digits",
     "registerNumber": "Register animal no. {{number}}",
-    "leftFarm": "{{name}} has this number but left the farm."
+    "leftFarm": "{{name}} has this number but left the farm.",
+    "added_one": "Added: {{name}} ({{count}} animal)",
+    "added_other": "Added: {{name}} ({{count}} animals)",
+    "already": "Already in the list: {{name}}",
+    "notFound": "No animal with this number: {{query}}",
+    "tapOne": "Several animals match {{query}}: tap the right one."
   },
   "reasons": {
     "typo": "Typing error",
@@ -571,7 +576,9 @@
       "dam_not_found": "Mother not found: {{value}}.",
       "sire_not_found": "Father not found: {{value}}.",
       "check": "{{value}}"
-    }
+    },
+    "sample": "The first animals as they will be recorded:",
+    "chooseSpecies": "Choose the species first."
   },
   "exports": {
     "title": "Register and exports",

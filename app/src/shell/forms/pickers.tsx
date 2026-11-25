@@ -170,6 +170,7 @@ export function AnimalMultiSelect({ value, onChange, filter, outToggle = false }
   const groups = useGroups();
   const label = useAnimalOptionLabel();
   const [query, setQuery] = useState('');
+  const [feedback, setFeedback] = useState<{ tone: 'success' | 'info' | 'error'; text: string }>();
   const [showOut, setShowOut] = useState(() => animals.some((a) => value.includes(a.id) && a.status !== 'present'));
   const listed = outToggle && !showOut ? animals.filter((a) => a.status === 'present') : animals.filter((a) => a.status !== 'stillborn');
   const matches = searchAnimals(listed, query, registry);
@@ -178,9 +179,18 @@ export function AnimalMultiSelect({ value, onChange, filter, outToggle = false }
   const toggle = (id: string, on: boolean) => onChange(on ? [...value, id] : value.filter((x) => x !== id));
   /** Enter adds the only match and clears the search, so a run of animals can be read one after another. */
   const onEnter = () => {
+    if (!query.trim()) return;
     const one = uniqueMatch(matches, query, registry);
-    if (!one) return;
-    if (!value.includes(one.id)) onChange([...value, one.id]);
+    if (!one) {
+      setFeedback({ tone: 'error', text: t(matches.length ? 'picker.tapOne' : 'picker.notFound', { query: query.trim() }) });
+      return;
+    }
+    const name = animalTitle(one, registry);
+    if (value.includes(one.id)) setFeedback({ tone: 'info', text: t('picker.already', { name }) });
+    else {
+      onChange([...value, one.id]);
+      setFeedback({ tone: 'success', text: t('picker.added', { name, count: value.length + 1 }) });
+    }
     setQuery('');
   };
 
@@ -232,6 +242,11 @@ export function AnimalMultiSelect({ value, onChange, filter, outToggle = false }
       <p className="text-sm text-muted-foreground" aria-live="polite">
         {t('record.selected', { count: value.length })}
       </p>
+      {feedback ? (
+        <p className={feedback.tone === 'error' ? 'text-base font-semibold text-destructive' : feedback.tone === 'success' ? 'text-base font-semibold text-green-800 dark:text-green-300' : 'text-base font-semibold'} aria-live="assertive">
+          {feedback.text}
+        </p>
+      ) : null}
       <ul className="max-h-72 space-y-0.5 overflow-y-auto">
         {shown.map((a) => (
           <li key={a.id}>
