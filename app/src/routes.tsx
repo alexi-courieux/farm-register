@@ -6,6 +6,7 @@ import { AnimalDetailPage } from '@/features/animals/AnimalDetailPage';
 import { AnimalListPage } from '@/features/animals/AnimalListPage';
 import { RegisterAnimalPage } from '@/features/animals/RegisterAnimalPage';
 import { RecordEventPage } from '@/features/events/RecordEventPage';
+import { ExportsPage } from '@/features/exports/ExportsPage';
 import { GroupsPage } from '@/features/groups/GroupsPage';
 import { ImportPage } from '@/features/import/ImportPage';
 import { HerdPage } from '@/features/herd/HerdPage';
@@ -26,6 +27,7 @@ export const routes: RouteObject[] = [
       { path: 'animals/:id', element: <AnimalDetailPage /> },
       { path: 'groups', element: <GroupsPage /> },
       { path: 'import', element: <ImportPage /> },
+      { path: 'exports', element: <ExportsPage /> },
       { path: 'contacts', element: <PartiesPage /> },
       { path: 'record', element: <RecordEventPage /> },
       { path: 'settings', element: <SettingsPage /> },

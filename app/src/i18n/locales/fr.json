@@ -12,7 +12,8 @@
     "contacts": "Contacts",
     "settings": "Réglages",
     "record": "Noter",
-    "more": "Plus"
+    "more": "Plus",
+    "exports": "Registre et exports"
   },
   "language": {
     "label": "Langue",
@@ -422,6 +423,28 @@
       "rendering": "Équarrissage",
       "supplier": "Fournisseur",
       "other": "Autre"
+    },
+    "register_direction": {
+      "in": "Entrée",
+      "out": "Sortie"
+    },
+    "register_cause": {
+      "initial_inventory": "Cheptel initial",
+      "purchase": "Achat",
+      "birth": "Naissance",
+      "stillbirth": "Mort-né",
+      "return": "Retour",
+      "found": "Retrouvé",
+      "pasture": "Pâturage",
+      "quarantine": "Quarantaine",
+      "show": "Concours",
+      "loan": "Prêt",
+      "sale": "Vente",
+      "slaughter": "Abattage",
+      "death": "Mort",
+      "euthanasia": "Euthanasie",
+      "lost": "Perdu",
+      "other": "Autre"
     }
   },
   "picker": {
@@ -452,7 +475,8 @@
       "meat_withdrawal_ends": "Fin du délai d'attente viande de {{animal}} le {{date}}",
       "milk_withdrawal_ends": "Fin du délai d'attente lait de {{animal}} le {{date}}",
       "booster": "Rappel de vaccin pour {{animal}} ({{what}})",
-      "expected_birth": "Mise bas prévue pour {{animal}}"
+      "expected_birth": "Mise bas prévue pour {{animal}}",
+      "reprint": "Imprimer et classer : {{what}}"
     }
   },
   "backup": {
@@ -543,6 +567,36 @@
       "dam_not_found": "Mère introuvable : {{value}}.",
       "sire_not_found": "Père introuvable : {{value}}.",
       "check": "{{value}}"
+    }
+  },
+  "exports": {
+    "title": "Registre et exports",
+    "none": "Aucun export disponible pour votre rôle ou les modules activés.",
+    "from": "Du",
+    "fromHelp": "Laisser vide pour tout depuis le début du registre.",
+    "to": "Au",
+    "pdf": "Télécharger le PDF à imprimer",
+    "csv": "Tableur : {{what}}",
+    "lastPrinted": "Dernière impression sur cet appareil : {{date}}.",
+    "neverPrinted": "Jamais imprimé sur cet appareil.",
+    "voided": "annulé",
+    "page": "Page {{n}} / {{total}}",
+    "emptyTable": "Rien d'enregistré sur cette période.",
+    "cover": {
+      "holding": "Numéro d'exploitation (EDE) : {{value}}",
+      "species": "Espèces : {{value}}",
+      "vets": "Vétérinaires : {{value}}",
+      "period": "Période : du {{from}} au {{to}}",
+      "start": "début du registre",
+      "printed": "Imprimé le {{date}} par {{name}}"
+    },
+    "signatures": {
+      "title": "Visites et contrôles",
+      "date": "Date",
+      "name": "Nom",
+      "quality": "Vétérinaire / contrôleur",
+      "observations": "Observations, prescriptions, délais d'attente",
+      "signature": "Signature"
     }
   }
 }

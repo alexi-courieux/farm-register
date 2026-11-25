@@ -60,6 +60,8 @@ export interface FarmSnapshot {
   doneReminders: readonly string[];
   /** Herd imports done on this device, newest first. */
   imports: readonly ImportBatch[];
+  /** When each export (`<module>/<id>`) was last produced on this device. */
+  lastExports: Readonly<Record<string, string>>;
 }
 
 export interface ImportBatch {
@@ -144,7 +146,7 @@ export interface FarmStoreOptions {
 export class FarmStore {
   private db?: SqlDriver;
   private validator?: EventValidator;
-  private snapshot: FarmSnapshot = { status: 'loading', enabledModules: [], modules: [], events: [], users: [], doneReminders: [], imports: [] };
+  private snapshot: FarmSnapshot = { status: 'loading', enabledModules: [], modules: [], events: [], users: [], doneReminders: [], imports: [], lastExports: {} };
   private listeners = new Set<() => void>();
   private deviceId = '';
   private readonly now: () => Date;
@@ -227,7 +229,8 @@ export class FarmStore {
     }
     const doneReminders = JSON.parse(this.setting('reminders_done') ?? '[]') as string[];
     const imports = JSON.parse(this.setting('imports') ?? '[]') as ImportBatch[];
-    this.set({ status: 'ready', farm, doneReminders, imports, enabledModules, modules: registry.modules, registry, events, users, currentUser, projection: project(events, registry) });
+    const lastExports = JSON.parse(this.setting('last_exports') ?? '{}') as Record<string, string>;
+    this.set({ status: 'ready', farm, doneReminders, imports, lastExports, enabledModules, modules: registry.modules, registry, events, users, currentUser, projection: project(events, registry) });
   }
 
   /** Rebuilds the projection from the log (the "rebuild" action in settings). */
@@ -352,6 +355,14 @@ export class FarmStore {
     this.setSetting('imports', JSON.stringify(list));
     await this.persist();
     this.set({ imports: list });
+  }
+
+  /** Remembers that an export was produced (for "print the register again" reminders). */
+  async markExported(key: string): Promise<void> {
+    const lastExports = { ...this.snapshot.lastExports, [key]: this.nowIso() };
+    this.setSetting('last_exports', JSON.stringify(lastExports));
+    await this.persist();
+    this.set({ lastExports });
   }
 
   signOut(): void {

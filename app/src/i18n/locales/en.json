@@ -12,7 +12,8 @@
     "contacts": "Contacts",
     "settings": "Settings",
     "record": "Record",
-    "more": "More"
+    "more": "More",
+    "exports": "Register and exports"
   },
   "language": {
     "label": "Language",
@@ -422,6 +423,28 @@
       "rendering": "Rendering service",
       "supplier": "Supplier",
       "other": "Other"
+    },
+    "register_direction": {
+      "in": "In",
+      "out": "Out"
+    },
+    "register_cause": {
+      "initial_inventory": "Herd at start",
+      "purchase": "Purchase",
+      "birth": "Birth",
+      "stillbirth": "Stillbirth",
+      "return": "Return",
+      "found": "Found",
+      "pasture": "Pasture",
+      "quarantine": "Quarantine",
+      "show": "Show",
+      "loan": "Loan",
+      "sale": "Sale",
+      "slaughter": "Slaughter",
+      "death": "Death",
+      "euthanasia": "Euthanasia",
+      "lost": "Lost",
+      "other": "Other"
     }
   },
   "picker": {
@@ -452,7 +475,8 @@
       "meat_withdrawal_ends": "Meat withdrawal of {{animal}} ends {{date}}",
       "milk_withdrawal_ends": "Milk withdrawal of {{animal}} ends {{date}}",
       "booster": "Booster for {{animal}} ({{what}})",
-      "expected_birth": "{{animal}} is due to give birth"
+      "expected_birth": "{{animal}} is due to give birth",
+      "reprint": "Print and file: {{what}}"
     }
   },
   "backup": {
@@ -543,6 +567,36 @@
       "dam_not_found": "Mother not found: {{value}}.",
       "sire_not_found": "Father not found: {{value}}.",
       "check": "{{value}}"
+    }
+  },
+  "exports": {
+    "title": "Register and exports",
+    "none": "No export is available for your role or the enabled modules.",
+    "from": "From",
+    "fromHelp": "Leave empty for everything since the register began.",
+    "to": "To",
+    "pdf": "Download the PDF to print",
+    "csv": "Spreadsheet: {{what}}",
+    "lastPrinted": "Last printed on this device: {{date}}.",
+    "neverPrinted": "Never printed on this device.",
+    "voided": "struck out",
+    "page": "Page {{n}} / {{total}}",
+    "emptyTable": "Nothing recorded for this period.",
+    "cover": {
+      "holding": "Holding number: {{value}}",
+      "species": "Species: {{value}}",
+      "vets": "Vets: {{value}}",
+      "period": "Period: {{from}} to {{to}}",
+      "start": "start of the register",
+      "printed": "Printed on {{date}} by {{name}}"
+    },
+    "signatures": {
+      "title": "Visits and inspections",
+      "date": "Date",
+      "name": "Name",
+      "quality": "Vet / inspector",
+      "observations": "Observations, prescriptions, withdrawal periods",
+      "signature": "Signature"
     }
   }
 }

@@ -17,6 +17,7 @@ export * from './identifiers.ts';
 export * from './paths.ts';
 export * from './permissions.ts';
 export * from './projection/index.ts';
+export * from './register.ts';
 export * from './registry.ts';
 export * from './reminders.ts';
 export * from './validation.ts';

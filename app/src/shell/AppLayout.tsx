@@ -4,7 +4,7 @@
 import { NavLink, Outlet } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
-import { useFarm, useFarmStore } from '@/data/farm-context';
+import { useCan, useFarm, useFarmStore } from '@/data/farm-context';
 import { useRecordableTypes } from '@/features/events/RecordEventPage';
 import { useLabels } from '@/lib/labels';
 import { cn } from '@/lib/utils';
@@ -17,11 +17,14 @@ const bottomLink = ({ isActive }: { isActive: boolean }) =>
 /** Secondary pages: in the top bar on wide screens, under "More" on phones. */
 export function useSecondaryLinks(): { to: string; label: string }[] {
   const { t } = useTranslation();
-  const { modules } = useFarm();
+  const { modules, registry } = useFarm();
   const labels = useLabels();
+  const can = useCan();
+  const canExport = (registry?.exports ?? []).some((x) => can(x.scope ?? 'exports.run'));
   return [
     { to: '/groups', label: t('nav.groups') },
     { to: '/contacts', label: t('nav.contacts') },
+    ...(canExport ? [{ to: '/exports', label: t('nav.exports') }] : []),
     ...modules.flatMap((m) => (m.contributions?.navTabs ?? []).map((tab) => ({ to: `/m/${m.id}/${tab.id}`, label: labels.module(m.id, tab.title) }))),
     { to: '/settings', label: t('nav.settings') },
   ];

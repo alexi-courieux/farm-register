@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { useCan, useFarm, useFarmStore } from '@/data/farm-context';
-import { today } from '@/data/time';
+import { addDays, today } from '@/data/time';
 import { animalTitle } from '@/features/animals/display';
 import { moduleNamespace } from '@/i18n/modules';
 import { useLabels } from '@/lib/labels';
@@ -16,14 +16,25 @@ import { cn } from '@/lib/utils';
 
 /** Reminders showing today that the current person may see, not marked done. */
 export function useReminders(): Reminder[] {
-  const { projection, events, registry, doneReminders } = useFarm();
+  const { projection, events, registry, doneReminders, lastExports } = useFarm();
   const can = useCan();
   const day = today();
   return useMemo(() => {
     if (!projection || !registry) return [];
     const done = new Set(doneReminders);
-    return evaluateReminders(projection, events, registry, day).filter((r) => can(r.scope) && !done.has(r.key));
-  }, [projection, events, registry, doneReminders, can, day]);
+    // Exports to print again (a paper copy kept up to date): due `reprintDays` after the last one.
+    const reprints: Reminder[] = events.length
+      ? registry.exports.flatMap((x) => {
+          if (!x.reprintDays) return [];
+          const last = lastExports[`${x.moduleId}/${x.id}`];
+          const due = last ? addDays(last.slice(0, 10), x.reprintDays) : day;
+          if (due > addDays(day, 7)) return [];
+          const status = due > day ? 'upcoming' : due === day ? 'due' : 'overdue';
+          return [{ key: `${x.moduleId}/export/${x.id}/${due}`, moduleId: 'core', rule: 'reprint', title: 'reminders.core.reprint', params: { what: x.title, module: x.moduleId }, due, status, scope: x.scope ?? 'exports.run', ...(x.source ? { source: x.source } : {}) }];
+        })
+      : [];
+    return [...reprints, ...evaluateReminders(projection, events, registry, day)].filter((r) => can(r.scope) && !done.has(r.key));
+  }, [projection, events, registry, doneReminders, lastExports, can, day]);
 }
 
 export function useReminderText(): (r: Reminder) => string {
@@ -32,7 +43,8 @@ export function useReminderText(): (r: Reminder) => string {
   const labels = useLabels();
   return (r) => {
     const a = r.animal_id ? projection?.subjects.get(r.animal_id) : undefined;
-    const params = { ...r.params, animal: a?.kind === 'animal' ? animalTitle(a, registry) : '', date: labels.date(r.due) };
+    const what = r.rule === 'reprint' && r.params?.['module'] ? labels.module(r.params['module'], r.params['what'] ?? '') : r.params?.['what'];
+    const params = { ...r.params, what, animal: a?.kind === 'animal' ? animalTitle(a, registry) : '', date: labels.date(r.due) };
     return r.moduleId === 'core' ? t(r.title, params) : t(r.title, { ...params, ns: moduleNamespace(r.moduleId), defaultValue: r.title });
   };
 }
@@ -52,7 +64,11 @@ export function RemindersList() {
         {reminders.map((r) => (
           <li key={r.key} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
             <span className="min-w-0">
-              {r.animal_id ? (
+              {r.rule === 'reprint' ? (
+                <Link to="/exports" className="block font-medium underline-offset-2 hover:underline">
+                  {text(r)}
+                </Link>
+              ) : r.animal_id ? (
                 <Link to={`/animals/${r.animal_id}`} className="block font-medium underline-offset-2 hover:underline">
                   {text(r)}
                 </Link>

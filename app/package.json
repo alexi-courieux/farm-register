@@ -24,6 +24,7 @@
     "fflate": "^0.8.2",
     "i18next": "^27.2.9",
     "lucide-react": "^1.80.0",
+    "pdf-lib": "^1.17.1",
     "radix-ui": "^1.8.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

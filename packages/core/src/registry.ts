@@ -4,6 +4,7 @@
 import {
   MODULE_API_VERSION,
   type DeclarativeProjection,
+  type ExportDefinition,
   type FieldRequirement,
   type IdentifierFormat,
   type JsonSchema,
@@ -39,6 +40,7 @@ export interface Registry {
   readonly identifierFormats: readonly IdentifierFormat[];
   readonly projections: readonly (DeclarativeProjection & { moduleId: string })[];
   readonly reminders: readonly (ReminderRule & { moduleId: string })[];
+  readonly exports: readonly (ExportDefinition & { moduleId: string })[];
   eventType(type: string): EventTypeInfo | undefined;
   eventTypes(): readonly EventTypeInfo[];
   requirements(eventType: string): readonly FieldRequirement[];
@@ -155,6 +157,7 @@ export function createRegistry(manifests: readonly ModuleManifest[], options: Re
   const requirements: FieldRequirement[] = [];
   const projections: (DeclarativeProjection & { moduleId: string })[] = [];
   const reminders: (ReminderRule & { moduleId: string })[] = [];
+  const exports: (ExportDefinition & { moduleId: string })[] = [];
 
   for (const m of modules) {
     for (const [scope, label] of Object.entries(m.scopes ?? {})) {
@@ -212,6 +215,15 @@ export function createRegistry(manifests: readonly ModuleManifest[], options: Re
       if (r.window.before < 0 || r.window.after < 0) problems.push(`${m.id}: reminder ${r.id} has a negative window`);
       reminders.push({ ...r, moduleId: m.id });
     }
+
+    for (const x of m.exports ?? []) {
+      if (!ID.test(x.id) || exports.some((y) => y.moduleId === m.id && y.id === x.id)) problems.push(`${m.id}: export id ${x.id} is invalid or used twice`);
+      if (x.scope && !(x.scope in scopes)) problems.push(`${m.id}: export ${x.id} uses unknown scope ${x.scope}`);
+      for (const sec of x.sections) {
+        if (!['inventory', 'movements', 'treatments'].includes(sec.rows)) problems.push(`${m.id}: export ${x.id} has unknown rows ${String(sec.rows)}`);
+      }
+      exports.push({ ...x, moduleId: m.id });
+    }
   }
 
   // Event types used in reads/requirements must exist once every module is loaded.
@@ -238,6 +250,7 @@ export function createRegistry(manifests: readonly ModuleManifest[], options: Re
     identifierFormats,
     projections,
     reminders,
+    exports,
     eventType: (type) => eventTypes.get(type),
     eventTypes: () => [...eventTypes.values()],
     requirements: (eventType) => requirements.filter((r) => r.eventType === eventType),

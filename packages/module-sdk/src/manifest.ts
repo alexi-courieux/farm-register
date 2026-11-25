@@ -206,6 +206,54 @@ export interface ReminderRule {
   source?: string;
 }
 
+/**
+ * Rows the core computes for exports. Each has documented fields (see packages/core
+ * `register.ts`): `inventory` (animals present on the end date), `movements` (one row per
+ * animal per entry or exit, in date order), `treatments` (treatments and vaccinations, in
+ * date order). Corrected rows carry the correction; struck-out rows stay, marked.
+ */
+export type ExportRowSource = 'inventory' | 'movements' | 'treatments';
+
+/** How a value is shown: a date, a translated code (`enum:<field>`), species, a number, or text. */
+export type ExportFormat = 'text' | 'date' | 'number' | 'species' | 'breed' | `enum:${string}`;
+
+export interface ExportColumn {
+  /** Field of the row (e.g. `national_id`, `date`, `cause`). */
+  field: string;
+  label: I18nKey;
+  format?: ExportFormat;
+  /** Relative width in the PDF (default 1). */
+  width?: number;
+}
+
+export interface ExportSection {
+  id: string;
+  title: I18nKey;
+  rows: ExportRowSource;
+  columns: readonly ExportColumn[];
+}
+
+/** A printable or downloadable export (a country's register), declared as data. */
+export interface ExportDefinition {
+  id: string;
+  title: I18nKey;
+  description?: I18nKey;
+  /** Who may run it (default `exports.run`). */
+  scope?: Scope;
+  /** Only animals of these species. */
+  species?: readonly string[];
+  sections: readonly ExportSection[];
+  pdf?: {
+    /** Lines printed on the cover page, i18n keys. */
+    coverNotes?: readonly I18nKey[];
+    /** Add a numbered page for visits and signatures (vets, inspectors). */
+    signaturePage?: boolean;
+  };
+  /** Remind to print it again after this many days (a paper copy kept up to date). */
+  reprintDays?: number;
+  source?: string;
+}
+
 export interface ModuleManifest {
   /** `^[a-z][a-z0-9_]*$`, and not `core`. Also the namespace of its events. */
   id: string;
@@ -229,6 +277,7 @@ export interface ModuleManifest {
   requirements?: readonly FieldRequirement[];
   projections?: readonly DeclarativeProjection[];
   reminders?: readonly ReminderRule[];
+  exports?: readonly ExportDefinition[];
   /** Form hints for the module's own event types, keyed by event type. */
   uiSchemas?: Readonly<Record<string, EventUiSchema>>;
   contributions?: Contributions;
