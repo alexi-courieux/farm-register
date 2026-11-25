@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { useCan, useFarm, useFarmStore } from '@/data/farm-context';
 import { useRecordableTypes } from '@/features/events/RecordEventPage';
+import { useReminderNotifications } from '@/features/reminders/notifications';
 import { useLabels } from '@/lib/labels';
 import { cn } from '@/lib/utils';
 
@@ -42,10 +43,11 @@ export function AppLayout() {
   const secondary = useSecondaryLinks();
   const canRecord = useRecordableTypes().length > 0;
   const canSwitch = users.filter((u) => !u.disabled_at).length > 1 || currentUser?.hasPin;
+  useReminderNotifications();
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-10 border-b bg-background">
+      <header className="sticky top-[var(--safe-top)] z-10 border-b bg-background">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-2">
           <span className="truncate text-lg font-semibold">{farm?.name ?? t('app.name')}</span>
           {currentUser ? (
@@ -82,7 +84,7 @@ export function AppLayout() {
         <Outlet />
       </main>
 
-      <nav aria-label={t('nav.main')} className="fixed inset-x-0 bottom-0 z-10 flex items-stretch border-t bg-background pb-[env(safe-area-inset-bottom)] sm:hidden">
+      <nav aria-label={t('nav.main')} className="fixed inset-x-0 bottom-0 z-10 flex items-stretch border-t bg-background pb-[var(--safe-bottom)] sm:hidden">
         <NavLink to="/" end className={bottomLink}>
           {t('nav.herd')}
         </NavLink>

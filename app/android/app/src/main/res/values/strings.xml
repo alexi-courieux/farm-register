@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Farm Register</string>
+    <string name="title_activity_main">Farm Register</string>
+    <string name="package_name">org.farmregister.app</string>
+    <string name="custom_url_scheme">org.farmregister.app</string>
+</resources>

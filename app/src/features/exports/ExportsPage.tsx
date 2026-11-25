@@ -13,7 +13,6 @@ import { today } from '@/data/time';
 import { toCsv } from '@/features/import/csv';
 import { downloadFile, fileName } from '@/lib/download';
 import { useLabels } from '@/lib/labels';
-import { buildPdf } from './pdf';
 import { useExportTables } from './render';
 
 export function ExportsPage() {
@@ -42,6 +41,8 @@ export function ExportsPage() {
       if (kind === 'pdf') {
         const vets = [...(projection?.subjects.values() ?? [])].filter((s): s is PartyState => s.kind === 'party' && s.roles.includes('vet')).map((v) => v.name);
         const species = (registry.species ?? []).filter((s) => !def.species || def.species.includes(s.id)).map((s) => labels.species(s.id));
+        // pdf-lib is loaded only when someone prints: it keeps the app's first load small.
+        const { buildPdf } = await import('./pdf');
         const pdf = await buildPdf({
           title,
           cover: [

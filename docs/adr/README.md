@@ -10,3 +10,4 @@ Short records of decisions contributors will later ask "why is it like this?" ab
 | 0004 | Plugin licensing (reserved, Phase 8, needs legal review) | — |
 | [0005](0005-permission-model.md) | Permission model | Accepted |
 | [0006](0006-event-schemas-and-corrections.md) | Event schemas, codegen and corrections | Accepted |
+| [0007](0007-native-app-storage.md) | Native apps keep the web storage for v0.1.0 | Accepted |

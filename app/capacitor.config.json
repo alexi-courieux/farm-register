@@ -1,0 +1,8 @@
+{
+  "appId": "org.farmregister.app",
+  "appName": "Farm Register",
+  "webDir": "dist",
+  "plugins": {
+    "LocalNotifications": { "iconColor": "#3f6212" }
+  }
+}
