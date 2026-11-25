@@ -62,7 +62,7 @@ These shape the contract from Phase 1, even before runtime loading exists:
 
 ## Phase 0: Repo foundation (1 weekend)
 
-**Status:** built. Everything below exists and passes locally (lint, typecheck, unit tests, build, e2e). Waiting on the first green CI run once the repo is pushed to GitHub.
+**Status:** built. Everything below exists and passes locally (lint, typecheck, unit tests, build, e2e). **CI is not running for now** (decided 2026-11-25): the workflow stays in `.github/workflows/ci.yml`, and `pnpm check` plus `pnpm e2e` are run locally before each commit instead.
 
 Notes from building it:
 - Workspace packages are consumed as TypeScript source, with no build step. Shared tool versions live in the pnpm `catalog:`.
