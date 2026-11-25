@@ -65,14 +65,20 @@ export function AnimalSelect({ id, value, onChange, filter, required }: { id?: s
 }
 
 /** Pick several animals: search by work number, ID or name, or take a whole group. */
-export function AnimalMultiSelect({ value, onChange, filter }: { value: string[]; onChange: (v: string[]) => void; filter?: AnimalFilter }) {
+/**
+ * With `outToggle` (movements), only animals on the farm are listed unless "Show animals
+ * that are out" is ticked; it starts ticked when an animal already selected is out.
+ */
+export function AnimalMultiSelect({ value, onChange, filter, outToggle = false }: { value: string[]; onChange: (v: string[]) => void; filter?: AnimalFilter; outToggle?: boolean }) {
   const { t } = useTranslation();
   const { registry } = useFarm();
   const animals = useAnimals(filter);
   const groups = useGroups();
   const label = useAnimalOptionLabel();
   const [query, setQuery] = useState('');
-  const shown = animals.filter((a) => value.includes(a.id) || matchesSearch(a, query, registry));
+  const [showOut, setShowOut] = useState(() => animals.some((a) => value.includes(a.id) && a.status !== 'present'));
+  const listed = outToggle && !showOut ? animals.filter((a) => a.status === 'present') : animals.filter((a) => a.status !== 'stillborn');
+  const shown = animals.filter((a) => value.includes(a.id) || (listed.includes(a) && matchesSearch(a, query, registry)));
   const toggle = (id: string, on: boolean) => onChange(on ? [...value, id] : value.filter((x) => x !== id));
 
   return (
@@ -98,6 +104,12 @@ export function AnimalMultiSelect({ value, onChange, filter }: { value: string[]
           </NativeSelect>
         ) : null}
       </div>
+      {outToggle ? (
+        <label className="flex min-h-11 cursor-pointer items-center gap-3">
+          <input type="checkbox" className="size-5 accent-primary" checked={showOut} onChange={(e) => setShowOut(e.target.checked)} />
+          {t('record.showOut')}
+        </label>
+      ) : null}
       <p className="text-sm text-muted-foreground" aria-live="polite">
         {t('record.selected', { count: value.length })}
       </p>

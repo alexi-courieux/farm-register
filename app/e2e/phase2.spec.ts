@@ -202,11 +202,35 @@ test('phase 2: a goat herd recorded offline', async ({ page, context }) => {
     await page.getByRole('link', { name: 'Bring Noisette back' }).click();
     await expect(page.getByLabel('Direction')).toHaveValue('in');
     await expect(page.getByLabel('Reason')).toHaveValue('purchase');
+    // Noisette is out, so the list starts with animals that are out shown; untick to see only those on the farm.
+    const showOut = page.getByRole('checkbox', { name: /Show animals that are out/ });
+    await expect(showOut).toBeChecked();
+    await expect(page.getByRole('checkbox', { name: /Noisette/ })).toBeChecked();
+    await showOut.uncheck();
+    await expect(page.getByRole('checkbox', { name: /Noisette/ })).toBeVisible();
+    await expect(page.getByRole('checkbox', { name: /Clochette/ })).toBeVisible();
     await page.getByLabel('Contact').selectOption({ label: 'Martin · 87654321' });
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Noisette' })).toBeVisible();
     await expect(page.getByText('Left', { exact: true })).toHaveCount(0);
     await expect(page.getByText(/Sale on .*, back on /)).toBeVisible();
+  });
+
+  await test.step('movements list only animals on the farm unless asked', async () => {
+    await page.goto('/record?type=core.movement');
+    await expect(page.getByRole('checkbox', { name: /Show animals that are out/ })).not.toBeChecked();
+    await expect(page.getByRole('checkbox', { name: /Blanchette/ })).toBeVisible();
+    await page.getByLabel('Direction').selectOption('out');
+    await page.getByLabel('Reason').selectOption('quarantine');
+    await page.getByRole('checkbox', { name: /Blanchette/ }).check();
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Blanchette' })).toBeVisible();
+
+    await page.goto('/record?type=core.movement');
+    await expect(page.getByRole('checkbox', { name: /Blanchette/ })).toHaveCount(0);
+    await page.getByRole('checkbox', { name: /Show animals that are out/ }).check();
+    await expect(page.getByRole('checkbox', { name: /Blanchette/ })).toBeVisible();
+    await page.goto('/');
   });
 
   await test.step('an employee cannot record a sale', async () => {

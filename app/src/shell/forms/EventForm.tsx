@@ -152,7 +152,7 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
               {t('record.animals')}
               {animalRule.min ? ' *' : ''}
             </legend>
-            <AnimalMultiSelect value={animalIds} onChange={setAnimalIds} filter={{ includeExited: !!correcting || type === 'core.movement' }} />
+            <AnimalMultiSelect value={animalIds} onChange={setAnimalIds} filter={{ includeExited: !!correcting || type === 'core.movement' }} outToggle={type === 'core.movement'} />
             {subjectError ? <p className="text-sm text-destructive">{issueText(subjectError)}</p> : null}
           </fieldset>
         )
