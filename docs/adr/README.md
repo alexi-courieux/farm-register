@@ -1,0 +1,11 @@
+# Architecture decision records
+
+Short records of decisions contributors will later ask "why is it like this?" about. Use the `/write-adr` skill to add one.
+
+| # | Decision | Status |
+|---|---|---|
+| [0001](0001-repo-structure.md) | Repository structure | Accepted |
+| [0002](0002-module-architecture.md) | Core kernel plus modules, with plugin constraints from day one | Accepted |
+| 0003 | Module contract v1 (reserved, Phase 7) | — |
+| 0004 | Plugin licensing (reserved, Phase 8, needs legal review) | — |
+| [0005](0005-permission-model.md) | Permission model | Accepted |

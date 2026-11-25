@@ -1,0 +1,19 @@
+{
+  "name": "@farm-register/module-sdk",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Types and helpers for Farm Register module and plugin authors. MIT licensed: must never import AGPL code from the core.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "devDependencies": {
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

@@ -1,0 +1,34 @@
+{
+  // Rules for the whole repo: kernel, SDK, modules, scripts. UI code adds the
+  // React, performance and accessibility plugins in its own nested config that
+  // extends this one (app/.oxlintrc.json; packages/plugin-ui gets the same in Phase 7).
+  // Plugins must be enabled in a config's top-level "plugins" for the categories
+  // below to apply to them; enabling them only inside "overrides" turns on no rules.
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "import", "unicorn", "vitest"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn"
+  },
+  // No browser or Node globals: packages/core and the modules must run anywhere
+  // (app, Web Workers, tests, the plugin sandbox).
+  "env": {
+    "es2024": true
+  },
+  "rules": {
+    "no-console": ["warn", { "allow": ["warn", "error"] }],
+    "import/no-unassigned-import": "off",
+    "import/no-named-as-default-member": "off"
+  },
+  "overrides": [
+    {
+      "files": ["scripts/**", "schema/codegen/**"],
+      "env": { "node": true },
+      "rules": {
+        "no-console": "off",
+        "no-useless-concat": "off"
+      }
+    }
+  ],
+  "ignorePatterns": ["**/dist/**", "**/coverage/**", "**/generated/**", "**/playwright-report/**", "**/test-results/**"]
+}

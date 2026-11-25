@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: Farm Register contributors
+# SPDX-License-Identifier: AGPL-3.0-only
+
+packages:
+  - app
+  - packages/*
+  - modules/*
+
+# One version of shared tooling for every package (`"dep": "catalog:"`).
+catalog:
+  typescript: ~7.0.2
+  vitest: ^5.1.2

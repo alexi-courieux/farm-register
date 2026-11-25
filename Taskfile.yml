@@ -1,0 +1,53 @@
+# SPDX-FileCopyrightText: Farm Register contributors
+# SPDX-License-Identifier: AGPL-3.0-only
+
+version: '3'
+
+# Thin wrapper over the pnpm scripts in package.json, so `task <name>` and
+# `pnpm <name>` do the same thing. CI calls the pnpm scripts directly.
+
+tasks:
+  install:
+    desc: Install dependencies
+    cmds:
+      - pnpm install
+
+  dev:
+    desc: Start the web app with hot reload
+    cmds:
+      - pnpm dev
+
+  test:
+    desc: Run unit tests in every package
+    cmds:
+      - pnpm test
+
+  e2e:
+    desc: Run the Playwright end-to-end tests (run `pnpm --filter @farm-register/app exec playwright install chromium` once first)
+    cmds:
+      - pnpm e2e
+
+  lint:
+    desc: Lint, check SPDX headers and the SDK/module boundaries
+    cmds:
+      - pnpm lint
+
+  typecheck:
+    desc: Type-check every package
+    cmds:
+      - pnpm typecheck
+
+  codegen:
+    desc: Generate TypeScript/Go types from schema/
+    cmds:
+      - pnpm codegen
+
+  build:
+    desc: Build every package
+    cmds:
+      - pnpm build
+
+  check:
+    desc: Everything CI runs, except e2e and the dependency scan
+    cmds:
+      - pnpm check

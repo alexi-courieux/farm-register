@@ -1,0 +1,22 @@
+{
+  "name": "@farm-register/core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Farm Register kernel: event envelope, module registry, permissions, projections, validation.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@farm-register/module-sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

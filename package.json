@@ -1,0 +1,23 @@
+{
+  "name": "farm-register",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "packageManager": "pnpm@10.5.2",
+  "engines": {
+    "node": "^22.13.0 || >=24.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @farm-register/app dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "e2e": "pnpm --filter @farm-register/app e2e",
+    "lint": "oxlint --deny-warnings && node scripts/license-headers.mjs && node scripts/check-sdk-boundary.mjs",
+    "codegen": "node schema/codegen/generate.mjs",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build"
+  },
+  "devDependencies": {
+    "oxlint": "^1.95.0"
+  }
+}

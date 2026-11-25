@@ -1,0 +1,22 @@
+{
+  "app": {
+    "name": "Registre d'élevage"
+  },
+  "nav": {
+    "main": "Principal",
+    "herd": "Troupeau"
+  },
+  "language": {
+    "label": "Langue",
+    "en": "English",
+    "fr": "Français"
+  },
+  "herd": {
+    "title": "Votre troupeau",
+    "empty": "Aucun animal enregistré pour l'instant."
+  },
+  "notFound": {
+    "title": "Page introuvable",
+    "back": "Retour au troupeau"
+  }
+}

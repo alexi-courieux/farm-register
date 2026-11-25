@@ -1,0 +1,22 @@
+{
+  "app": {
+    "name": "Farm Register"
+  },
+  "nav": {
+    "main": "Main",
+    "herd": "Herd"
+  },
+  "language": {
+    "label": "Language",
+    "en": "English",
+    "fr": "Français"
+  },
+  "herd": {
+    "title": "Your herd",
+    "empty": "No animals registered yet."
+  },
+  "notFound": {
+    "title": "Page not found",
+    "back": "Back to the herd"
+  }
+}

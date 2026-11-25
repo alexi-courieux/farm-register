@@ -1,0 +1,71 @@
+# Dependencies & build output
+node_modules/
+dist/
+dist-ssr/
+coverage/
+*.log
+
+*.tsbuildinfo
+.pnpm-store/
+.task/
+
+# Test output (Vitest, Playwright)
+test-results/
+playwright-report/
+blob-report/
+
+# Capacitor native build output
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+ios/App/Pods/
+ios/App/build/
+xcuserdata/
+DerivedData/
+
+# Local databases: never commit real farm data
+*.sqlite
+*.sqlite3
+*.db
+
+# IDE / OS
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+
+# Claude Code: personal settings and local-only MCP config
+.claude/settings.local.json
+.claude/worktrees/
+.mcp.json
+
+# Secrets — only .env.example (placeholders) is committed
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.mobileprovision
+# Config-file extensions only, so source files like secrets.ts stay tracked
+# (same rule as .claude/hooks/guard-protected-files.mjs)
+credentials*.json
+credentials*.yml
+credentials*.yaml
+credentials*.env
+secret*.json
+secret*.yml
+secret*.yaml
+secret*.env
+
+# Go
+server/bin/
+*.test
+*.out

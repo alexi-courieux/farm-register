@@ -1,0 +1,327 @@
+# Farm Register: phased build plan
+
+## Context
+
+[`vision.md`](vision.md) and [ADR 0001](adr/0001-repo-structure.md) describe an offline-first, AGPL animal register: React/TS PWA wrapped in Capacitor, an append-only event log, local SQLite, and later a Go + Postgres sync server for both the SaaS and self-host.
+
+**Objective:** a farmer needs a register of their animals to follow each animal's lifecycle, vaccinations and treatments, production (such as dairy), and movements in and out. They must be able to give other users (employees, vets) access with specific permissions.
+
+Decisions made so far:
+- **Targets:** goats and cattle, France first.
+- **Architecture:** a small **core kernel** (event log, subject registry, module registry, permissions, sync) extended by **modules**. Species (`cattle`, `goat`), country (`fr`) and production (`dairy`, later `cheese`) are all modules.
+- **Modules are runtime third-party plugins in the end**, and they can be proprietary and sold. Built-in modules use the same contract from day one. The runtime loader ships after the built-in modules have proven the contract (Phase 8).
+- **Multi-user access comes before dairy.** The sync server, members, roles and vet access (Phases 5–6) ship before the dairy module (Phase 7).
+- **Cheese comes later**, as the first plugin built outside the repo.
+- **Scaffold:** wipe and re-scaffold as a pnpm monorepo with Vite, TS and oxlint. **UI:** Tailwind + shadcn/ui.
+
+### Permission model (designed in Phase 1, enforced in Phases 5–6)
+
+1. **Each event type maps to a permission scope**, for example:
+   - `register.write`: registration, identification, groups
+   - `health.write`: treatments, vaccinations, prescriptions
+   - `movement.write`: movements, exits, sales
+   - `production.write`: dairy and other production modules
+   - `register.read`, `exports.run`, `members.manage`, `farm.settings`
+
+   Module manifests declare the scope of every event type they add, for example `dairy.milk_recorded → production.write`.
+2. **Every event carries `author` (the user) and `device_id`.** That gives a full audit trail of who recorded what.
+3. **Default roles, which the farm owner can adjust:**
+   - **Owner:** everything.
+   - **Employee:** daily recording, but no sales, members or settings.
+   - **Vet:** health events and prescriptions, read-only access to the rest.
+   - **Viewer** (inspector, accountant, organic certifier): read-only access and exports.
+4. **Memberships can expire** (a vet for a visit or a season), and **one account can belong to several farms** (vets, co-op advisors).
+5. **Enforcement:**
+   - The app hides actions the user isn't allowed to take, even offline.
+   - The server is the authority. On `POST /events` it rejects events whose author lacks the scope at `occurred_at`, and the device shows them as "rejected, needs review".
+6. **Revoking access:** the server refuses the removed user's tokens and events, and the device wipes its local farm data at its next connection. Data already on an offline device can't be recalled. The docs state this plainly.
+7. **Two permission layers.** User permissions (what this person may do) and plugin permissions (what this plugin may do) both apply to every action.
+8. **Shared farm phone:** a quick "who's recording?" picker with an optional PIN, so each event still gets the right author.
+
+### Plugin design constraints
+
+These shape the contract from Phase 1, even before runtime loading exists:
+1. **Two plugin layers, both first-class.**
+   - **Declarative layer** (manifest, event JSON Schemas, form UI schemas, declarative projections, export mappings, reminder rules, i18n, permission scopes). This covers simple modules with no code, and it's what the Go server and the sync layer rely on: the server validates plugin events against schemas and **never runs plugin code**.
+   - **Code layer** for real features: full-page tabs, panels, custom workflows, charts, calculations, background jobs, custom exports and custom projections. Plugin code runs **sandboxed in its own iframe/Web Worker** and talks to the app through a **capability-based RPC API**. It is never loaded into the app's own JS context. Reasons: closed, paid third-party code must not get unrestricted access to farm data (personal data under GDPR, and commercially sensitive health records), and plugins must not break when the app updates React or internals.
+   - Plugins build their UI with `packages/plugin-ui` (MIT: shadcn components and design tokens), so sandboxed UIs look native.
+   - Code projections must be **deterministic** (pure functions of events, no clock/network/random). They run in a worker during replay, and their output goes to `module_records`.
+2. **No plugin DDL.** Plugins never ship SQL migrations. They get namespaced events plus a generic `module_records(module_id, kind, id, subject, data JSON)` table with JSON indexes.
+3. **Namespaced, versioned events.** `type = "<module>.<event>"` (`dairy.milk_recorded`), with `schema_version` and upcasters for older versions.
+4. **Generic subjects.** The envelope has `subjects: [{kind, id}]` (kinds: `animal`, `group`, `lot`, `party`, ...), not `animal_ids`, so cheese lots fit without a core change.
+5. **Permissions plus `apiVersion` in the manifest.** Plugins only write their own namespace and read what they declare. Their event types declare the user permission scopes above.
+6. **Licensing: plugins can be proprietary and sold** (decided). Plugin authors can keep their code closed and sell it. How this works:
+   - The core stays **AGPL-3.0**. An **additional permission** (AGPL section 7, like the GPL linking exception) states that plugins which only use the public plugin API are not covered by the AGPL. The CLA allows this to be added to code contributed in the past.
+   - `packages/module-sdk` (types, `defineModule()`, the RPC client) is licensed **MIT** (decided; the same as `packages/plugin-ui`), so a closed plugin can depend on it without AGPL obligations.
+   - The boundary is the **manifest plus the sandbox RPC API**. A plugin that imports core internals or forks the app isn't covered by the exception. CI keeps the SDK free of AGPL imports.
+   - The exception covers plugins, not modified copies of the core. AGPL still stops anyone from rehosting a closed fork of the core as a SaaS.
+   - Before publishing, have a lawyer review the exception text, written in ADR `0004-plugin-licensing`.
+
+---
+
+## Phase 0: Repo foundation (1 weekend)
+
+**Status:** built. Everything below exists and passes locally (lint, typecheck, unit tests, build, e2e). Waiting on the first green CI run once the repo is pushed to GitHub.
+
+Notes from building it:
+- Workspace packages are consumed as TypeScript source, with no build step. Shared tool versions live in the pnpm `catalog:`.
+- `jsdom` is held at v29, which still supports Node 22.13+. v30+ needs Node 22.22+/24.15+. Bump it once contributors are on Node 24 (`.node-version`).
+- `scripts/check-sdk-boundary.mjs` also enforces that `modules/*` import only `module-sdk` from the workspace.
+- `schema/codegen/generate.mjs` is a stub until Phase 1 adds the first schemas.
+
+- Delete the template `app/` and the `.idea` folders. Move the docs: idea → `docs/vision.md`, structure → `docs/adr/0001-repo-structure.md`, and update the links in `README.md`, `CLAUDE.md` and `.claude/` (agents and skills). Add ADR `0002-module-architecture.md` (plugin constraints) and ADR `0005-permission-model.md`.
+- `.editorconfig`.
+- pnpm workspace:
+  - `app/`: Vite react-ts, Tailwind v4 + shadcn/ui, oxlint, Vitest + Testing Library, React Router, i18next (en/fr), Playwright.
+  - `packages/core/`: pure TS kernel (envelope, module registry, permission checks, projection engine, validation with Ajv).
+  - `packages/module-sdk/`: types and helpers for module authors (manifest types, `defineModule()`). **MIT licensed**, with its own `LICENSE`. It must not import anything from `packages/core`; core depends on the SDK, never the reverse.
+  - `modules/cattle`, `modules/goat`, `modules/fr`: built-in modules.
+  - `schema/` (envelope and core events), `server/` (placeholder), `deploy/`, `docs/`.
+- `Taskfile.yml` (`dev`, `test`, `lint`, `codegen`, `build`).
+- CI: lint, typecheck, test, codegen drift check, dependency vulnerability scanning (OSV-Scanner for the pnpm lockfile, `govulncheck` once the server exists), SPDX header check (`node scripts/license-headers.mjs`), and a check that `packages/module-sdk` (and later `packages/plugin-ui`) has no AGPL imports.
+
+**Done when:** `task dev` serves an empty shadcn shell, and CI is green.
+
+## Phase 1: Core kernel, permission model and module contract v0 (2–3 weekends)
+
+- **Envelope** (`schema/events/envelope.json`): `id` (UUIDv7), `farm_id`, `type` (namespaced), `schema_version`, `occurred_at`, `recorded_at`, `device_id`, `author`, `subjects[]`, `payload`, plus optional `attachments[]` (references to files).
+- **Core events** (`core.*`), grouped by scope:
+  - **Register:** `subject_registered`, `identification` (tag/RFID assigned or replaced), `group_assigned` / `group_left`, `note`.
+  - **Lifecycle:**
+    - `birth`: one event per kidding or calving, which can create **several offspring**, each with sex, weight and stillborn flag.
+    - `breeding`: mating or AI, expected due date.
+    - `pregnancy_check`: ultrasound result, number of foetuses.
+    - `weaning`.
+    - `drying_off`: used by dairy, but core because it changes treatment rules.
+  - **Health:** `treatment` (product, dose, meat/milk withdrawal, link to a `prescription`), `prescription` (written by a vet), `vaccination`, `weighing`.
+    - `treatment` and `vaccination` carry an optional `product_ref`: `{ item_id?, lot_number?, quantity, unit }`. It costs nothing now and lets the optional `stock` module (Phase 7b) deduct stock automatically without a core change.
+  - **In and out:** `movement` (in or out, with a link to a `party`), `exit` (sale, death, slaughter, rendering; cause; link to a `party`).
+  - **Contacts:** `party_registered` / `party_updated` for buyers, sellers, transporters, vets, slaughterhouses, rendering service, suppliers. Stores the name, holding number (EDE/CPH), address and role.
+  - **Corrections:** `correction` and `void`. Events are never edited.
+- **Permission model in `packages/core`:**
+  - Mapping from event type to scope, with default roles.
+  - `can(user, scope, at)`, written as a pure function so the app and the server apply the same rules.
+  - Unit tests for every default role.
+- **Module manifest** (`packages/module-sdk`): `id`, `version`, `apiVersion`, `permissions` (plugin capabilities), `scopes` (the user scope of each event type), `dependsOn`, `subjectKinds`, `eventSchemas`, `uiSchemas` (forms), `projections` (declarative reducers: set field, append to list, count, sum, latest), `contributions` (nav tabs, animal-detail panels, dashboard cards, settings pages), `exports`, `reminders`, `i18n`, plus an optional `code` entry (UI entry point, worker entry point, code projections).
+- **Plugin RPC API v0** (`packages/module-sdk/rpc`): capabilities such as `subjects.read`, `events.append(own namespace)`, `records.query`, `ui.navigate`, `ui.toast`, `scan.request`, `files.export`, `net.fetch(declared hosts only)`, `jobs.schedule`. Each capability needs a matching manifest permission, and each event appended through it is also checked against the user's scopes. Built-in modules use the same API, so it gets used from the start.
+- **Projection engine** in `packages/core`:
+  - Replays events through core reducers and module reducers into `subjects` and `module_records`.
+  - Ordered by `occurred_at`, then `id`.
+  - Handles corrections, voids, batch events, multiple births and group membership.
+- **Built-in modules:**
+  - `cattle`: FR ID format, breeds, gestation, passport fields.
+  - `goat`: electronic ID, breeds, herd/batch handling, multiple births are common.
+  - `fr`: holding number/EDE, notification deadlines, register rules, mandatory party fields for movements.
+  - Validate these regulatory rules with a farmer or vet, and record the sources in `docs/regulations/fr/`.
+- Codegen: `json-schema-to-typescript` for the core schemas. Module schemas are loaded at runtime by Ajv, which is the same path third-party plugins will use.
+
+- Write the `/add-event-type` Claude Code skill from the real workflow (schema, scope, codegen, reducer, tests).
+
+**Done when:** Vitest covers the projection engine (including triplets, stillbirths, group moves and corrections), the permission checks for each role, the module registry (dependency order, apiVersion check) and both species, using only declarative manifests.
+
+## Phase 2: Local data layer and module-driven UI shell (2–3 weekends)
+
+- SQLite via `@capacitor-community/sqlite` (jeep-sqlite on web).
+  - Core tables: `events`, `subjects`, `module_records`, `modules_enabled`, `attachments` (local files plus metadata), `local_users`, `sync_state`, `settings`.
+  - Core migrations only.
+- A single `appendEvent()`: permission check, then Ajv validation, insert and projection, all in one transaction. Plus a "rebuild projections" action.
+- **Attachments on the device:** take a photo or pick a file (prescription, passport, delivery note), stored locally and linked from the event. Uploads come with sync (Phase 6).
+- **Local users and the shared phone:** the owner creates local profiles (name, role, optional PIN) and gets a "who's recording?" switcher. These profiles become server accounts in Phase 6.
+- The UI shell renders **module contributions** (nav tabs, animal-detail panels) and **event forms** generated from JSON Schema + UI schema with shadcn widgets (consider `@rjsf/core` with a custom shadcn theme, or a small custom renderer). The UI hides actions the current user isn't allowed to take.
+- Screens:
+  - Farm setup: country and species modules, holding number.
+  - Herd overview: counts by species, sex, group and status.
+  - Animal list with filters, and animal detail (timeline, lineage, offspring, attachments).
+  - Groups.
+  - Contacts (parties).
+  - Record event: multi-select for batches, multiple offspring for births.
+- PWA via `vite-plugin-pwa`.
+- Write the `/db-migration` Claude Code skill from the real local migrations.
+
+**Done when:** offline in a browser, you can enable goat + fr, register a herd, record a birth of triplets, a group move, a treatment with a photographed prescription, and a sale to a registered buyer, then reload and find all the data. An "employee" profile can't record a sale. Disabling a module hides its UI but keeps its events.
+
+## Phase 3: Finding animals, reminders, exports, herd import (2–3 weekends)
+
+- **Find an animal with the tags the farmer already has.** No new tags or labels are required. Every method below resolves to an animal or offers "register new":
+  - **Quick search by work number** (*numéro de travail*, the last 4–5 digits of the national ID that farmers actually use), full ID, RFID number or name. This is the default and works everywhere.
+  - **Electronic ID readers** (ISO 11784/11785 FDX-B, 134.2 kHz: the official French goat tags and boluses, and electronic cattle tags):
+    - Phone NFC (13.56 MHz) **cannot** read these, so the app works with the stick readers farmers already own (Allflex, Agrident, Tru-Test...).
+    - **Keyboard mode first:** most readers can pair as a Bluetooth keyboard. A reading typed into the focused search field opens the animal. This needs no integration and works on web, Android and iOS.
+    - **BLE mode later:** `@capacitor-community/bluetooth-le` with drivers for each reader model, for continuous reading without focusing a field. A *session mode* (scan 30 goats in a row, then apply one batch event to all of them) builds on it.
+    - The RFID number is matched to the animal through `identification` (French goat RFID numbers contain the national ID, so imported herds match automatically).
+  - **Camera OCR of the printed ear tag number** (ML Kit text recognition on native). Optional and best-effort, useful for cattle with visual-only tags. The user always confirms the number it found.
+- Dropped: QR label printing and QR scanning. They required farmers to add new labels, which is what we want to avoid.
+- **Herd import (onboarding):**
+  - Import a CSV or spreadsheet with a column-mapping wizard, dry-run preview and error report.
+  - An `fr` import adapter for the herd inventory export from BDNI/EDE (check which formats are available).
+  - The import creates `subject_registered` events with the author "import", so it's auditable and can be undone with `void`.
+- Reminders engine: core evaluates the declarative `reminders` rules from modules. Examples: withdrawal end, boosters, due dates from breeding or pregnancy checks, weaning, and the `fr` notification deadlines. Results appear on the dashboard and can be filtered by the current user's scopes.
+- Exports engine:
+  - Core runs the declarative `exports` (CSV columns, PDF table layouts via pdf-lib).
+  - `fr` ships the *registre d'élevage* for cattle and goats: inventory, movements with parties, and the treatment register with prescriptions.
+- NDJSON export/import of the full event log (with attachments as a zip), for portability.
+- Write the `/add-country-export` Claude Code skill from the real `fr` exports.
+
+**Done when:** a 200-animal spreadsheet imports in under a minute with clear errors. A farmer or vet accepts the PDF register.
+
+## Phase 4: Mobile packaging, field test, v0.1.0 (1–2 weekends)
+
+- Capacitor Android/iOS projects, camera (photo attachments, OCR), Bluetooth (RFID reader BLE mode, test with 1–2 common reader models), `@capacitor/local-notifications`, icons, `release-mobile.yml`, internal testing tracks.
+- Field test with 1–3 farms, starting from their real herd imported in Phase 3.
+- **Tag v0.1.0:** local-only MVP. One device, with local profiles for shared use.
+
+## Phase 5: Go sync server, accounts and permissions, self-host (3–4 weekends)
+
+- Go with chi/stdlib, `pgx`, `goose`, `sqlc`.
+- Tables:
+  - `users`
+  - `farms`
+  - `memberships`: user, farm, role, custom scopes, `valid_from`/`valid_until`, invited by.
+  - `invitations`
+  - `devices`
+  - `events`: append-only, with a server `seq` cursor.
+  - `attachments`
+  - `farm_modules`: the modules enabled per farm, plus their schemas and scope mappings.
+- **Tenant isolation:** every query is scoped by `farm_id` in a repository layer, with Postgres RLS as a second line of defence.
+- **Permission enforcement** on `POST /events`:
+  - The server checks the author's membership, its validity window and the event type's scope at `occurred_at`, using the same rules as `packages/core`. Either port them to Go with shared test fixtures, or generate them from `schema/permissions.json`.
+  - Events that fail come back as per-event rejections. The rest of the batch is accepted.
+- **Plugin-aware validation:** core events are checked with generated Go types, and module events against the registered JSON Schemas (`santhosh-tekuri/jsonschema`). The server never runs plugin code.
+- API (OpenAPI):
+  - `POST /events` (idempotent), `GET /events?since=`.
+  - Farms; members and roles (invite by email or link, change role, set expiry, revoke).
+  - Device revocation, attachment upload/download, module registration, NDJSON import/export.
+  - An audit log endpoint: who recorded what, and membership changes.
+- Auth: magic link, passkeys (`go-webauthn`), optional OIDC, device tokens. Storage: local disk or S3/MinIO.
+- `deploy/Dockerfile` (Go binary with the web app embedded) and `docker-compose.yml`. Multi-arch GHCR image. `docs/self-hosting/`.
+
+## Phase 6: Client sync, multi-user and multi-farm, v0.2.0 (2–3 weekends)
+
+- Sync:
+  - Push and pull with a cursor, re-project the affected subjects.
+  - Upload attachments in the background.
+  - Sync on resume and on connectivity change.
+- **Rejected events:** a "needs review" inbox, with the reason (permission, schema, domain conflict) and a correction action. Nothing is silently dropped.
+- **Account linking:** local profiles from Phase 2 become invited server members, and past events are re-attributed through an auditable mapping.
+- **Members screen** (owner): invite, assign a role or custom scopes, set an expiry (vet visit), revoke, see devices.
+- **Multi-farm accounts:** a farm picker, so a vet or co-op advisor can switch between farms they belong to. Each farm has its own local database.
+- **Revocation:** a revoked device wipes its local data for that farm at the next connection. Document what can't be recalled from an offline device.
+- Settings: server URL (SaaS by default, or a custom server), login.
+- E2E tests against `docker compose`:
+  - Owner, employee and vet on three clients.
+  - The employee's offline sale is rejected on sync.
+  - The vet's prescription is accepted.
+  - An expired vet loses access.
+  - All clients converge.
+- **Tag v0.2.0:** multi-user.
+
+## Phase 7: `dairy` module, the first production module (1–2 weekends)
+
+- Events `dairy.milk_recorded` (per animal or per group, per milking) and `dairy.lactation_started/ended`. All of them use the `production.write` scope.
+- Projections: lactation curve, daily and period totals, plus drying-off from the core.
+- Cross-module rule: block or flag milk from animals with an active milk withdrawal (reads core `treatment` projections through declared permissions).
+- A "Production" nav tab and animal-detail panel, delivered as contributions. **The lactation-curve tab is built as sandboxed plugin code** (iframe + RPC + `plugin-ui`). This runs the code layer for the first time, before Phase 8.
+- Ship the minimal sandbox host needed for that: iframe slot, RPC bridge, plugin and user permission checks. Bundled modules only; no installing yet.
+- Create `packages/plugin-ui` (MIT: shadcn components and design tokens, no AGPL imports) for the sandboxed tab, and add it to the CI licence check.
+- **Purpose:** stress-test the contract. Record the gaps in ADR `0003-module-contract-v1`.
+
+## Phase 7b: `stock` module, consumables (nice to have, 1–2 weekends)
+
+Optional. It can be skipped or postponed without blocking anything else. If it's postponed past Phase 8, build it out-of-tree as a plugin.
+
+- **Subject kind `item`:** a product such as feed, medicine, vaccine, bedding, minerals, or milking supplies. Each item has a category, unit (kg, L, doses, bales...), unit conversions and a low-stock threshold.
+- **Events (scope `stock.write`):**
+  - `stock.received`: supplier (`party`), quantity, lot number, expiry date, price, invoice attachment.
+  - `stock.consumed`: manual use, for example feed for a group.
+  - `stock.adjusted`: inventory count.
+  - `stock.discarded`: expired or damaged.
+- **Automatic deduction:** the stock projection reads core `treatment`/`vaccination` events that have a `product_ref` and deducts the quantity from the item and lot. The form suggests lots that are in stock and not expired, oldest expiry first.
+- **Feed rations, code layer:** a daily ration per group, through `jobs.schedule`. The job **appends** `stock.consumed` events. It never computes them in a projection, because projections must stay deterministic. Each generated event gets a fixed ID derived from the ration, group and date (UUIDv5), so two devices running the job produce the same event and sync removes the duplicate.
+- **Reminders:** low stock, lots nearing expiry.
+- **Exports:** stock levels, a medicine purchase/use log with lot numbers (useful for the treatment register and inspections), and feed purchases (organic certification).
+- **Purpose:** a second module that tests cross-module reads and scheduled jobs. Once it's built, freeze `apiVersion: 1`. If Phase 7b is skipped, freeze at the end of Phase 7.
+
+## Phase 8: Runtime plugin platform (3–4 weekends)
+
+- **Package format:** a signed `.frplugin` (zip) holding the manifest, schemas, UI schemas, scope mappings, i18n and an optional `code.js`. Ed25519 signature, and the app verifies it before install.
+- **Loader:** installs into local storage, checks `apiVersion`/`dependsOn`/permissions, registers with the core registry, and syncs the enabled set, schemas and scope mappings to the server (`farm_modules`). Only users with `farm.settings` can install plugins.
+- **Sandbox hardening for third-party code:**
+  - Separate origin per plugin, strict CSP, network limited to the hosts in the manifest.
+  - Per-plugin storage quota, timeouts and kill switch for workers.
+  - Permission prompt at install, written in plain language for farmers ("This plugin can read treatment records").
+  - Audit log of which plugin wrote which event.
+- **Plugin backends:** plugins that need server-side logic (for example calling an external API) use either the developer's own backend through `net.fetch` to declared hosts, or, later, **WASM server plugins** run by the Go server with `wazero` under the same capability model (Phase 9+).
+- **Distribution:**
+  - Install from URL or file on web/Android and self-hosted instances.
+  - **iOS:** code plugins running in WebKit fall under App Store guideline 4.7 (HTML5 mini apps and plug-ins). That requires a reviewed/curated catalog, content that follows Apple's rules, and in-app purchase for paid digital content. Plan for a curated, signed catalog on iOS and check the current guideline text before Phase 8.
+  - A public plugin index repo.
+- **Commercial plugins:**
+  - The manifest gets `license` and `pricing` fields.
+  - **Entitlements:** a signed licence token tied to a farm or account, checked by the app at install and refreshed when online, with an offline grace period so farms never lose access in the barn.
+  - A plugin's **events and data stay readable** after its licence expires (read-only), so the farm can always export its register. Same "no lock-in" promise as the core.
+  - Data-only plugins can be copied easily, so licence checks are a deterrent, not DRM. The real value comes from updates, support, and SaaS-hosted distribution.
+  - **iOS:** check App Store rules 3.1.1/3.1.3 before unlocking paid plugins in the iOS app. Purchases made outside the app may need an in-app purchase option too. Web and Android come first.
+- `ADR 0004-plugin-licensing` is published, and the AGPL section 7 additional permission is added to `LICENSE` (after legal review).
+- **Plugin SDK docs plus a template repo.** Build `cheese` (milk-in → lots → maturing → best-before → sale, lot traceability) **out-of-tree** as the first external plugin to prove the platform.
+
+## Phase 9: SaaS and integrations (ongoing)
+
+- Stripe and sign-up limits behind flags. Private `farm-register-cloud` repo (OpenTofu, EU host such as Scaleway or OVH, monitoring, runbooks including incident response, GDPR register).
+- **Compliance before the SaaS launch,** reviewed by a lawyer (the same review as ADR 0004):
+  - **GDPR documents:** records of processing (Art. 30), the data processing agreement with farms (Art. 28), list of sub-processors, privacy policy, and whether a DPIA is needed (Art. 35). Document how erasure requests work with an append-only legal register. Write a Claude Code skill to draft these from the actual data model.
+  - **EU Cyber Resilience Act:** check whether it applies to the app, the paid SaaS and paid plugins, and in which role (manufacturer, or open-source steward). Its vulnerability-reporting duties apply from September 2026 and the rest from December 2027. If it applies, plan the SBOM, vulnerability handling and reporting process.
+  - **SOC 2 / ISO 27001:** not planned. Revisit only if a large customer (co-op, dairy) asks; in the EU, ISO 27001 is the more likely request.
+- FR BDNI/EDE notifications on the server.
+- **Co-op features:** a dashboard across the farms a co-op advisor belongs to. Basic multi-farm access already ships in Phase 6.
+- Pricing.
+- **Plugin marketplace (official catalog)**, a new revenue line next to hosting:
+  - **10% commission on paid plugins** sold through the catalog. Free plugins pay nothing. To grow the ecosystem, consider 0% on a developer's first €X of revenue, or for the first year.
+  - **The commission comes from the marketplace terms, not from the licence.** The plugin licence exception (ADR 0004) stays unconditional. Developers pay because the catalog gives them visibility, payments, VAT handling, licence tokens, updates and one-click install.
+  - **The SaaS installs catalog plugins only**, so SaaS customers buy through the marketplace. Self-hosted instances can still sideload plugins from a file or URL.
+  - **Payments:** Stripe Connect for payouts to developers, with the platform fee taken automatically. Alternatively, a merchant-of-record service (Paddle, Lemon Squeezy) if you don't want to handle EU VAT on digital sales yourself.
+  - **iOS:** paid plugins probably need Apple in-app purchase. Apple takes 15–30% before your 10%, so either take your cut from what's left or allow higher prices on iOS. Check the current App Store rules before launch.
+  - **Compliance:** developer terms that follow the EU Platform-to-Business regulation (2019/1150): clear terms, notice before changing them, transparent ranking. The developer terms and the plugin licence exception get a joint legal review.
+  - **Developer portal:** submit and review plugins (signing, permission audit), sales dashboard, payout history.
+
+---
+
+## Objective coverage
+
+| Need | Delivered in |
+|---|---|
+| Animal register | Phases 1–3 (v0.1.0) |
+| Lifecycle (births incl. multiples, breeding, pregnancy, weaning, groups, exits) | Phases 1–2 |
+| Vaccinations, treatments, prescriptions, withdrawal reminders | Phases 1–3 |
+| Movements in and out with contacts, French register export | Phases 1–3 |
+| Employee and vet access with permissions | Model in Phase 1, local profiles in Phase 2, enforced multi-user in Phases 5–6 (v0.2.0) |
+| Production (dairy) | Phase 7, then cheese as a plugin in Phase 8 |
+| Stock of consumables (feed, medicines), nice to have | Phase 7b (optional). Hook prepared in Phase 1 (`product_ref`). |
+
+## Critical files
+
+- `packages/core/src/{envelope,registry,permissions,projection,validation}/`, `packages/module-sdk/src/{manifest.ts,rpc/}`, `packages/plugin-ui/`
+- `schema/events/envelope.json`, `schema/events/core/*.json`, `schema/permissions.json`
+- `modules/{cattle,goat,fr,dairy,stock}/manifest.ts` (+ schemas, i18n)
+- `app/src/db/migrations/`, `app/src/shell/{contributions,forms}/`, `app/src/features/{animals,groups,parties,members,import,scan,reminders,exports,sync,plugins}/`
+- `server/internal/{events,permissions,modules,sync,tenants,auth,storage}/`
+
+## Verification
+
+- **Every phase:** `task lint && task test`, and CI green (codegen drift check and the SDK licence check included).
+- **Phase 1:** projection unit tests (multiple births, stillbirths, groups, corrections, voids), a permission matrix test for each role, and a fixture "toy" module loaded only from its manifest.
+- **Phase 2–3:**
+  - Playwright offline E2E: herd, triplets, prescription photo, sale to a buyer, the employee blocked from selling.
+  - Import of a 200-row CSV, with golden-file tests.
+  - A simulated keyboard-mode RFID reading (fast typed input ending with Enter) opens the right animal. A work-number search returns the right animal, or a list when several animals match.
+  - PDF register reviewed by a farmer or vet.
+- **Phase 5–6:**
+  - Go tests with testcontainers-Postgres.
+  - Shared permission fixtures pass in both TS and Go.
+  - Cross-farm access is denied (tenant isolation test).
+  - Three-client E2E (owner, employee, vet): rejections, vet expiry, revoked-device wipe, convergence.
+- **Phase 7:** the dairy module adds no changes to `packages/core` beyond those documented in ADR 0003. The sandboxed lactation tab can't call an RPC method it has no permission for, and a viewer can't record milk.
+- **Phase 7b:**
+  - A treatment with a `product_ref` reduces the lot's stock.
+  - Voiding that treatment restores the stock.
+  - The daily ration job is idempotent: one event per group per day, even after restarts or on two devices.
+- **Phase 8:** install the out-of-tree `cheese` plugin from a file on web and Android. A tampered signature is rejected. Sandboxed code can't write outside its namespace. A paid test plugin with an expired licence becomes read-only but stays exportable.

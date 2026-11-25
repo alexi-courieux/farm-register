@@ -1,0 +1,22 @@
+{
+  "name": "@farm-register/module-fr",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Built-in Farm Register module: fr.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@farm-register/module-sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
