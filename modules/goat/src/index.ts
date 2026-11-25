@@ -40,6 +40,19 @@ export const goatModule = defineModule({
       ],
     },
   ],
+  reminders: [
+    {
+      // Common practice for dairy kids is weaning at about 8 weeks; this is a prompt, not a rule.
+      id: 'weaning',
+      title: 'reminder.weaning',
+      from: { animal: 'birth_date' },
+      offsetDays: 56,
+      window: { before: 7, after: 28 },
+      species: ['goat'],
+      where: [{ path: 'weaned_at', exists: false }],
+      scope: 'register.write',
+    },
+  ],
   contributions: {
     animalPanels: [
       {
@@ -65,6 +78,7 @@ export const goatModule = defineModule({
       'field.largest_litter': 'Largest litter',
       'field.last_kidding_at': 'Last kidding',
       'species.goat': 'Goat',
+      'reminder.weaning': 'Wean {{animal}} (8 weeks old on {{date}})',
       newborn: 'Kid {{n}}',
       'breed.alpine': 'Alpine',
       'breed.saanen': 'Saanen',
@@ -90,6 +104,7 @@ export const goatModule = defineModule({
       'field.largest_litter': 'Plus grande portée',
       'field.last_kidding_at': 'Dernière mise bas',
       'species.goat': 'Chèvre',
+      'reminder.weaning': 'Sevrer {{animal}} (8 semaines le {{date}})',
       newborn: 'Chevreau {{n}}',
       'breed.alpine': 'Alpine',
       'breed.saanen': 'Saanen',

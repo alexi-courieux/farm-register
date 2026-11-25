@@ -18,5 +18,6 @@ export * from './paths.ts';
 export * from './permissions.ts';
 export * from './projection/index.ts';
 export * from './registry.ts';
+export * from './reminders.ts';
 export * from './validation.ts';
 export { CORE_PAYLOAD_SCHEMAS, DEFS_SCHEMA, ENVELOPE_SCHEMA, PERMISSIONS } from './generated/schemas.ts';

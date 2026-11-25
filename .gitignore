@@ -69,3 +69,6 @@ secret*.env
 server/bin/
 *.test
 *.out
+
+# Local HTTPS certificates for phone testing (scripts/phone-certs.mjs)
+.certs/

@@ -179,6 +179,33 @@ export interface Contributions {
   navTabs?: readonly RecordTableTab[];
 }
 
+/**
+ * A reminder evaluated by the core from the current state (Phase 3). The due date is read
+ * from each animal in the herd, from each event of a type, or from a module record, plus
+ * `offsetDays`. It shows from `window.before` days before the due date until
+ * `window.after` days after it (overdue), to people who have `scope`.
+ */
+export interface ReminderRule {
+  id: string;
+  /** i18n key; may use `{{animal}}` and `{{date}}` (the due date). */
+  title: I18nKey;
+  from:
+    | { animal: string }
+    | { event: string; date?: string }
+    | { record: string; field: string };
+  offsetDays?: number;
+  window: { before: number; after: number };
+  /** Only animals (or events about animals) of these species. */
+  species?: readonly string[];
+  sex?: 'female' | 'male';
+  /** Conditions on the animal's state: a path is (not) set, or holds one of the values. */
+  where?: readonly ({ path: string; exists: boolean } | { path: string; in: readonly JsonPrimitive[] })[];
+  /** Who sees it, e.g. `register.write` for something to record or notify. */
+  scope: Scope;
+  /** Official source, for regulatory deadlines. */
+  source?: string;
+}
+
 export interface ModuleManifest {
   /** `^[a-z][a-z0-9_]*$`, and not `core`. Also the namespace of its events. */
   id: string;
@@ -201,6 +228,7 @@ export interface ModuleManifest {
   identifiers?: readonly IdentifierFormat[];
   requirements?: readonly FieldRequirement[];
   projections?: readonly DeclarativeProjection[];
+  reminders?: readonly ReminderRule[];
   /** Form hints for the module's own event types, keyed by event type. */
   uiSchemas?: Readonly<Record<string, EventUiSchema>>;
   contributions?: Contributions;

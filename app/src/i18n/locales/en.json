@@ -437,5 +437,22 @@
     "wrongAnimal": "Wrong animal",
     "wrongDate": "Wrong date",
     "duplicate": "Recorded twice"
+  },
+  "reminders": {
+    "title": "To do",
+    "done": "Done",
+    "doneNamed": "Mark done: {{what}}",
+    "source": "official source",
+    "status": {
+      "upcoming": "By {{date}}",
+      "due": "Today",
+      "overdue": "Overdue since {{date}}"
+    },
+    "core": {
+      "meat_withdrawal_ends": "Meat withdrawal of {{animal}} ends {{date}}",
+      "milk_withdrawal_ends": "Milk withdrawal of {{animal}} ends {{date}}",
+      "booster": "Booster for {{animal}} ({{what}})",
+      "expected_birth": "{{animal}} is due to give birth"
+    }
   }
 }

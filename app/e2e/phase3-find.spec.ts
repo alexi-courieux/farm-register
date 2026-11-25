@@ -87,6 +87,23 @@ test('phase 3: find animals and record a run of them', async ({ page }) => {
     await expect(page.getByLabel('Milk withdrawal (days)')).toHaveValue('7');
   });
 
+  await test.step('a vaccine booster coming up shows under "To do" until marked done', async () => {
+    await openAnimal(page, 'Bella');
+    await page.getByRole('link', { name: 'Vaccination' }).click();
+    await page.getByLabel('Product').fill('Coglavax');
+    await page.getByLabel('Disease').fill('enterotoxaemia');
+    const inFiveDays = new Date(Date.now() + 5 * 86_400_000).toLocaleDateString('sv');
+    await page.getByLabel('Next dose due').fill(inFiveDays);
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Bella' })).toBeVisible();
+
+    await go(page, 'Herd', 'La Chèvrerie');
+    const todo = page.getByRole('link', { name: 'Booster for Bella (enterotoxaemia)' });
+    await expect(todo).toBeVisible();
+    await page.getByRole('button', { name: 'Mark done: Booster for Bella (enterotoxaemia)' }).click();
+    await expect(todo).toHaveCount(0);
+  });
+
   await test.step('one tap gives the reason for a strike-out', async () => {
     await openAnimal(page, 'Blanchette');
     await page.getByRole('button', { name: 'Strike out' }).first().click();

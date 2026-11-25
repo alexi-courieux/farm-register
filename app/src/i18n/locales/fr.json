@@ -437,5 +437,22 @@
     "wrongAnimal": "Mauvais animal",
     "wrongDate": "Mauvaise date",
     "duplicate": "Saisi deux fois"
+  },
+  "reminders": {
+    "title": "À faire",
+    "done": "Fait",
+    "doneNamed": "Marquer fait : {{what}}",
+    "source": "source officielle",
+    "status": {
+      "upcoming": "Avant le {{date}}",
+      "due": "Aujourd'hui",
+      "overdue": "En retard depuis le {{date}}"
+    },
+    "core": {
+      "meat_withdrawal_ends": "Fin du délai d'attente viande de {{animal}} le {{date}}",
+      "milk_withdrawal_ends": "Fin du délai d'attente lait de {{animal}} le {{date}}",
+      "booster": "Rappel de vaccin pour {{animal}} ({{what}})",
+      "expected_birth": "Mise bas prévue pour {{animal}}"
+    }
   }
 }

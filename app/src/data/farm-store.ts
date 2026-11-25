@@ -55,6 +55,8 @@ export interface FarmSnapshot {
   events: readonly FarmEvent[];
   users: readonly LocalUser[];
   currentUser?: LocalUser;
+  /** Reminders marked done on this device (keys from evaluateReminders). */
+  doneReminders: readonly string[];
 }
 
 export interface EventDraft {
@@ -126,7 +128,7 @@ export interface FarmStoreOptions {
 export class FarmStore {
   private db?: SqlDriver;
   private validator?: EventValidator;
-  private snapshot: FarmSnapshot = { status: 'loading', enabledModules: [], modules: [], events: [], users: [] };
+  private snapshot: FarmSnapshot = { status: 'loading', enabledModules: [], modules: [], events: [], users: [], doneReminders: [] };
   private listeners = new Set<() => void>();
   private deviceId = '';
   private readonly now: () => Date;
@@ -207,7 +209,8 @@ export class FarmStore {
       const active = users.filter((u) => !u.disabled_at);
       currentUser = last && !last.hasPin ? last : active.length === 1 && !active[0]?.hasPin ? active[0] : undefined;
     }
-    this.set({ status: 'ready', farm, enabledModules, modules: registry.modules, registry, events, users, currentUser, projection: project(events, registry) });
+    const doneReminders = JSON.parse(this.setting('reminders_done') ?? '[]') as string[];
+    this.set({ status: 'ready', farm, doneReminders, enabledModules, modules: registry.modules, registry, events, users, currentUser, projection: project(events, registry) });
   }
 
   /** Rebuilds the projection from the log (the "rebuild" action in settings). */
@@ -286,6 +289,20 @@ export class FarmStore {
     await this.persist();
     this.set({ currentUser: this.snapshot.users.find((u) => u.id === id) });
     return true;
+  }
+
+  /**
+   * Marks a reminder done (or not) on this device. A reminder is not a register fact, so this
+   * is a local setting, not an event; it will sync with the farm's settings in Phase 6.
+   */
+  async setReminderDone(key: string, done = true): Promise<void> {
+    const keys = new Set(this.snapshot.doneReminders);
+    if (done) keys.add(key);
+    else keys.delete(key);
+    const list = [...keys].slice(-2000);
+    this.setSetting('reminders_done', JSON.stringify(list));
+    await this.persist();
+    this.set({ doneReminders: list });
   }
 
   signOut(): void {

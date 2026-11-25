@@ -11,6 +11,7 @@ import { useCan, useFarm } from '@/data/farm-context';
 import { today } from '@/data/time';
 import { animalTitle } from '@/features/animals/display';
 import { FindAnimal } from '@/features/animals/FindAnimal';
+import { RemindersList } from '@/features/reminders/Reminders';
 import { useRecordableTypes } from '@/features/events/RecordEventPage';
 import { useLabels } from '@/lib/labels';
 import { Flash } from '@/shell/Flash';
@@ -67,6 +68,8 @@ export function HerdPage() {
       <Flash />
       {animals.length ? <FindAnimal /> : null}
       {animals.length === 0 ? <p className="rounded-lg border border-dashed p-8 text-center text-muted-foreground">{t('herd.empty')}</p> : null}
+
+      <RemindersList />
 
       {registry?.species.map((s) => {
         const of = onFarm.filter((a) => a.species === s.id);

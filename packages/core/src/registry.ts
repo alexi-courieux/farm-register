@@ -8,6 +8,7 @@ import {
   type IdentifierFormat,
   type JsonSchema,
   type ModuleManifest,
+  type ReminderRule,
   type ScopeRule,
   type SpeciesDefinition,
   type SubjectRules,
@@ -37,6 +38,7 @@ export interface Registry {
   readonly species: readonly (SpeciesDefinition & { moduleId: string })[];
   readonly identifierFormats: readonly IdentifierFormat[];
   readonly projections: readonly (DeclarativeProjection & { moduleId: string })[];
+  readonly reminders: readonly (ReminderRule & { moduleId: string })[];
   eventType(type: string): EventTypeInfo | undefined;
   eventTypes(): readonly EventTypeInfo[];
   requirements(eventType: string): readonly FieldRequirement[];
@@ -152,6 +154,7 @@ export function createRegistry(manifests: readonly ModuleManifest[], options: Re
   const identifierFormats: IdentifierFormat[] = [];
   const requirements: FieldRequirement[] = [];
   const projections: (DeclarativeProjection & { moduleId: string })[] = [];
+  const reminders: (ReminderRule & { moduleId: string })[] = [];
 
   for (const m of modules) {
     for (const [scope, label] of Object.entries(m.scopes ?? {})) {
@@ -199,6 +202,16 @@ export function createRegistry(manifests: readonly ModuleManifest[], options: Re
       }
       projections.push({ ...p, moduleId: m.id });
     }
+
+    for (const r of m.reminders ?? []) {
+      if (!ID.test(r.id) || reminders.some((x) => x.moduleId === m.id && x.id === r.id)) problems.push(`${m.id}: reminder id ${r.id} is invalid or used twice`);
+      if (!(r.scope in scopes)) problems.push(`${m.id}: reminder ${r.id} uses unknown scope ${r.scope}`);
+      if ('event' in r.from && namespaceOf(r.from.event) !== m.id && !(m.reads ?? []).includes(r.from.event)) {
+        problems.push(`${m.id}: reminder ${r.id} uses ${r.from.event}, which is not in its namespace or "reads"`);
+      }
+      if (r.window.before < 0 || r.window.after < 0) problems.push(`${m.id}: reminder ${r.id} has a negative window`);
+      reminders.push({ ...r, moduleId: m.id });
+    }
   }
 
   // Event types used in reads/requirements must exist once every module is loaded.
@@ -224,6 +237,7 @@ export function createRegistry(manifests: readonly ModuleManifest[], options: Re
     species,
     identifierFormats,
     projections,
+    reminders,
     eventType: (type) => eventTypes.get(type),
     eventTypes: () => [...eventTypes.values()],
     requirements: (eventType) => requirements.filter((r) => r.eventType === eventType),
