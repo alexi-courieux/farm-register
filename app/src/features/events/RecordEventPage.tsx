@@ -38,6 +38,7 @@ export function RecordEventPage() {
   const types = useRecordableTypes();
   const type = params.get('type');
   const animal = params.get('animal') ?? undefined;
+  const scheme = params.get('scheme') ?? undefined;
   const correctId = params.get('correct');
 
   const correcting = useMemo(() => (correctId ? effectiveEvents(events).events.find((e) => e.id === correctId) : undefined), [correctId, events]);
@@ -87,7 +88,7 @@ export function RecordEventPage() {
   return (
     <section className="max-w-xl">
       <PageHeader title={labels.eventType(type)} />
-      {type === 'core.birth' ? <BirthForm damId={animal} onDone={done} /> : <EventForm key={type} type={type} initialAnimals={animal ? [animal] : []} onDone={done} />}
+      {type === 'core.birth' ? <BirthForm damId={animal} onDone={done} /> : <EventForm key={type} type={type} initialAnimals={animal ? [animal] : []} initialValues={type === 'core.identification' && scheme ? { scheme, reason: 'initial', ...(scheme === 'national_id' ? { carrier: 'ear_tag' } : {}) } : {}} onDone={done} />}
     </section>
   );
 }

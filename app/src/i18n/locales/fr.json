@@ -138,7 +138,9 @@
     "savedNamed": "{{name}} enregistré.",
     "workNumberValue": "N° travail {{value}}",
     "weightAt": "{{weight}} · {{date}}",
-    "causeAt": "{{cause}} · {{date}}"
+    "causeAt": "{{cause}} · {{date}}",
+    "addNationalId": "Ajouter le numéro officiel",
+    "addEid": "Ajouter le numéro électronique"
   },
   "groups": {
     "title": "Lots",

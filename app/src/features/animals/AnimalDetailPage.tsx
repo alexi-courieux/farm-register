@@ -17,7 +17,7 @@ import { useLabels, type Labels } from '@/lib/labels';
 import { Flash } from '@/shell/Flash';
 import { activeId, ageInMonths, animalTitle, workNumberOf } from './display';
 
-const QUICK = ['core.weighing', 'core.treatment', 'core.vaccination', 'core.birth', 'core.group_assigned', 'core.movement', 'core.exit', 'core.note'];
+const QUICK = ['core.weighing', 'core.treatment', 'core.vaccination', 'core.birth', 'core.group_assigned', 'core.movement', 'core.exit', 'core.identification', 'core.note'];
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -120,6 +120,20 @@ export function AnimalDetailPage() {
             ))}
             {!activeId(a, 'national_id') ? <Row label={t('animals.nationalId')}>–</Row> : null}
           </dl>
+          {recordable.includes('core.identification') ? (
+            <div className="flex flex-wrap gap-2 pt-1">
+              {!activeId(a, 'national_id') ? (
+                <Button asChild variant="outline" className="h-11">
+                  <Link to={`/record?type=core.identification&scheme=national_id&animal=${a.id}`}>{t('animals.addNationalId')}</Link>
+                </Button>
+              ) : null}
+              {!activeId(a, 'eid') ? (
+                <Button asChild variant="outline" className="h-11">
+                  <Link to={`/record?type=core.identification&scheme=eid&animal=${a.id}`}>{t('animals.addEid')}</Link>
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
         </Section>
 
         <Section title={t('animals.lineage')}>

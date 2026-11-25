@@ -66,6 +66,20 @@ test('phase 2: a goat herd recorded offline', async ({ page, context }) => {
     await expect(page.getByRole('heading', { level: 1, name: 'Max' })).toBeVisible();
   });
 
+  await test.step('add the official ID after registration', async () => {
+    await go(page, 'Animals');
+    await page.getByRole('link', { name: 'Register an animal' }).click();
+    await page.getByLabel('Sex').selectOption({ label: 'Female' });
+    await page.getByLabel('Name').fill('Clochette');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Clochette' })).toBeVisible();
+    await page.getByRole('link', { name: 'Add the official ID' }).click();
+    await page.getByRole('textbox', { name: 'Number', exact: true }).fill('FR 123456 00009');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('FR12345600009', { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Add the official ID' })).toHaveCount(0);
+  });
+
   await test.step('a wrong ear tag number is refused', async () => {
     await go(page, 'Animals');
     await page.getByRole('link', { name: 'Register an animal' }).click();

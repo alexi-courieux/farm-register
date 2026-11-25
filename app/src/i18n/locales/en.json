@@ -138,7 +138,9 @@
     "savedNamed": "{{name}} saved.",
     "workNumberValue": "Work no. {{value}}",
     "weightAt": "{{weight}} · {{date}}",
-    "causeAt": "{{cause}} · {{date}}"
+    "causeAt": "{{cause}} · {{date}}",
+    "addNationalId": "Add the official ID",
+    "addEid": "Add the electronic ID"
   },
   "groups": {
     "title": "Groups",
