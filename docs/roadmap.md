@@ -135,6 +135,13 @@ Notes from building it:
 - Enum options a person may not use are hidden using the scope rules (an employee's exit form has no "Sale").
 - IndexedDB writes resolve only once their transaction commits; resolving on the request's success could lose a save on an immediate reload (found by the e2e test).
 - A field UX review led to: a success message after every save, back to the herd after a batch, a confirmation before an exit, a bottom tab bar on phones with "Record" in thumb reach, clearer "strike out" wording, bigger labels, and localised weights. Its remaining items are scheduled at the top of Phase 3.
+- **Added after hands-on testing by the maintainer (2026-11-25):**
+  - Add an official or electronic ID after registration ("Add the official ID" on the animal page); IDs typed with spaces are accepted on every form.
+  - "Correct the details" opens the entry that created the animal (registration, or the birth for kids born on the farm) with proper widgets.
+  - A newborn that came later is added to the same birth ("Add a newborn" on the birth): one kidding, bigger litter. The kernel refuses a birth correction whose subjects aren't the dam and every newborn.
+  - Animals that leave and come back: a movement in brings back an animal that left for good (sold and bought back, lost and found), keeping the same animal and its history (`past_exits`). New movement reasons "found" and "quarantine". "Back on the farm" on the animal page, and registering an ear tag that belongs to an animal that left suggests bringing it back instead of a duplicate.
+  - Movement form: "Show animals that are out" checkbox.
+- **Open questions for later:** a late newborn gets the birth entry's date (add an optional birth date per newborn if it matters for the register); check what the French register requires for a re-entry (Phase 3 regulation work).
 - Not yet: a PWA icon set (Phase 4), and the rejected-events inbox (Phase 6).
 
 - SQLite via `@capacitor-community/sqlite` (jeep-sqlite on web).
