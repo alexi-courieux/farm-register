@@ -7,7 +7,7 @@ Background and decisions: `docs/vision.md` (why/what), `docs/adr/` (architecture
 **Plan of record: `docs/roadmap.md`.** Where it differs from the idea doc, the roadmap wins.
 - Targets: **goats and cattle, France first.**
 - Architecture: a small **core kernel** (event log, subject registry, module registry, projections, sync) plus **modules** for species (`cattle`, `goat`), country (`fr`) and production (`dairy` after the MVP). Built-in modules use the same contract that third-party plugins will use later.
-- Current: **Phase 4 (mobile packaging, field test, v0.1.0)**. Phases 0–3 are built: the kernel (`packages/core`), the module contract (`packages/module-sdk`), the built-in modules, the offline app, finding animals (work number, stick reader in keyboard mode), reminders, herd import, backups and the FR *registre d'élevage* PDF. Phase 3 still needs a farmer or vet to accept the PDF register. No QR labels (dropped). No server, sync or accounts until Phases 5–6.
+- Current: **Phase 4 (mobile packaging, field test, v0.1.0)**: the Android app builds and runs (`docs/android.md`); iOS, BLE/OCR, store accounts and the field test remain. Phases 0–3 are built: the kernel (`packages/core`), the module contract (`packages/module-sdk`), the built-in modules, the offline app, finding animals (work number, stick reader in keyboard mode), reminders, herd import, backups and the FR *registre d'élevage* PDF. Phase 3 still needs a farmer or vet to accept the PDF register. No QR labels (dropped). No server, sync or accounts until Phases 5–6.
 - Anything outside the current phase → propose it for the roadmap, don't build it.
 
 ## Invariants (never break these)
@@ -20,7 +20,7 @@ Background and decisions: `docs/vision.md` (why/what), `docs/adr/` (architecture
 
 ## Stack
 - pnpm monorepo: `app/`, `packages/{core,module-sdk}`, `modules/{cattle,goat,fr}`, `schema/`.
-- `app/`: React + TypeScript, Tailwind + shadcn/ui, Capacitor (Android/iOS), SQLite behind `app/src/data/sql.ts`: sql.js on the web (database file saved to IndexedDB), `@capacitor-community/sqlite` on Android/iOS from Phase 4. The event log is stored; current state is projected in memory by `FarmStore` (`app/src/data/farm-store.ts`), the only way to record anything (`appendEvents`). RFID stick readers in Bluetooth keyboard mode first, BLE later; optional ML Kit OCR of printed tag numbers.
+- `app/`: React + TypeScript, Tailwind + shadcn/ui, Capacitor (Android/iOS), SQLite behind `app/src/data/sql.ts`: sql.js (database file saved to IndexedDB), on the web and in the Android/iOS WebView (ADR 0007). The event log is stored; current state is projected in memory by `FarmStore` (`app/src/data/farm-store.ts`), the only way to record anything (`appendEvents`). RFID stick readers in Bluetooth keyboard mode first, BLE later; optional ML Kit OCR of printed tag numbers.
 - `server/` (roadmap Phase 5): Go single binary + PostgreSQL, stdlib-first, must run on arm64 / small VPS.
 - IDs: UUIDv7 generated on the device.
 

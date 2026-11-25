@@ -216,6 +216,19 @@ Notes from building it:
 
 ## Phase 4: Mobile packaging, field test, v0.1.0 (1–2 weekends)
 
+**Status:** in progress (branch `mvp`). Done so far:
+- **Android app** (Capacitor 8, `app/android/`): the debug APK builds and runs on a Pixel 9 emulator; `pnpm android:smoke` drives it over CDP (setup, register a goat, kill and restart, data kept). How to build: `docs/android.md`.
+- **Storage:** the native apps keep the web storage (sql.js in the WebView) for v0.1.0; the native SQLite plugin waits for a measured need ([ADR 0007](adr/0007-native-app-storage.md)). Measure start-up and save time on the field-test herd.
+- Reminders become **local notifications** at 8:00 on their due day. Photos from forms use the camera (Android asks the first time).
+- **Icons:** PWA (any, maskable, Apple touch) and Android adaptive launcher icons from one mark (`pnpm --filter @farm-register/app icons`).
+- Edge to edge on Android 15+: no `viewport-fit=cover`, so Capacitor keeps the WebView clear of the system bars.
+
+**Still to do:**
+- **iOS:** needs a Mac with Xcode (`npx cap add ios`).
+- **BLE reader mode and camera OCR:** need the reader models farmers use (1–2 to test) and a real phone. Keyboard mode already works in the Android app (the reader pairs as a keyboard).
+- **Release signing and store tracks:** need a Play Console account (and Apple developer account), then `release-mobile.yml` (CI is off for now). The app id `org.farmregister.app` is a placeholder until then.
+- **Field test with 1–3 farms**, then **tag v0.1.0**: the maintainer's call.
+
 - Capacitor Android/iOS projects, camera (photo attachments, OCR), Bluetooth (RFID reader BLE mode, test with 1–2 common reader models), `@capacitor/local-notifications`, icons, `release-mobile.yml`, internal testing tracks.
 - Field test with 1–3 farms, starting from their real herd imported in Phase 3.
 - **Tag v0.1.0:** local-only MVP. One device, with local profiles for shared use.
