@@ -469,6 +469,14 @@
     "notFound": "Aucun animal avec ce numéro : {{query}}",
     "tapOne": "Plusieurs animaux correspondent à {{query}} : touchez le bon."
   },
+  "readTag": {
+    "button": "Lire la boucle (photo)",
+    "reading": "Lecture de la boucle…",
+    "read": "Numéro lu : {{number}}. Vérifiez-le avant de choisir l'animal.",
+    "others": "Ou peut-être :",
+    "nothing": "Aucun numéro lu. Rapprochez le téléphone, boucle bien à plat et éclairée, ou tapez le numéro.",
+    "failed": "Impossible de lire la photo. Tapez le numéro."
+  },
   "reasons": {
     "typo": "Erreur de saisie",
     "wrongAnimal": "Mauvais animal",

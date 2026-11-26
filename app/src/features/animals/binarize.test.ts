@@ -1,0 +1,70 @@
+// SPDX-FileCopyrightText: Farm Register contributors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { describe, expect, it } from 'vitest';
+import { binarize, removeBlobs, type Pixels } from './binarize';
+
+/** A grey image; `paint(x, y)` gives the grey level of a pixel. */
+function image(width: number, height: number, paint: (x: number, y: number) => number): Pixels {
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * 4;
+      data[i] = data[i + 1] = data[i + 2] = paint(x, y);
+      data[i + 3] = 255;
+    }
+  }
+  return { data, width, height };
+}
+const blackWhere = (inside: (x: number, y: number) => boolean) => image(100, 100, (x, y) => (inside(x, y) ? 0 : 255));
+const ink = (img: Pixels, x: number, y: number) => img.data[(y * img.width + x) * 4] === 0;
+
+describe('binarize', () => {
+  it('keeps dark print on a light tag as ink, and the tag as paper', () => {
+    const img = image(80, 40, (x, y) => (x >= 30 && x < 34 && y >= 10 && y < 30 ? 20 : 220));
+    binarize(img);
+    expect(ink(img, 31, 20)).toBe(true);
+    expect(ink(img, 10, 20)).toBe(false);
+  });
+
+  it('copes with a shadow: print in the dark half is still found, the shaded tag is not ink', () => {
+    // Left half in shadow (tag 110, print 10), right half in light (tag 230, print 60).
+    const img = image(160, 40, (x, y) => {
+      const print = (x >= 30 && x < 34) || (x >= 120 && x < 124);
+      if (x < 80) return print && y > 10 && y < 30 ? 10 : 110;
+      return print && y > 10 && y < 30 ? 60 : 230;
+    });
+    binarize(img);
+    expect(ink(img, 31, 20)).toBe(true);
+    expect(ink(img, 121, 20)).toBe(true);
+    expect(ink(img, 15, 20)).toBe(false);
+    expect(ink(img, 140, 20)).toBe(false);
+  });
+
+  it('turns a large evenly dark area white: it is not darker than its surroundings', () => {
+    const img = image(80, 40, () => 30);
+    binarize(img);
+    expect(ink(img, 40, 20)).toBe(false);
+  });
+});
+
+describe('removeBlobs', () => {
+  it('keeps character-sized shapes', () => {
+    const img = blackWhere((x, y) => x >= 40 && x < 50 && y >= 40 && y < 60);
+    removeBlobs(img);
+    expect(ink(img, 45, 50)).toBe(true);
+  });
+
+  it('removes shapes too wide or too tall to be a character (tag edges, shadows)', () => {
+    const img = blackWhere((x, y) => (y === 10 && x >= 5 && x < 95) || (x === 90 && y >= 5 && y < 95));
+    removeBlobs(img);
+    expect(ink(img, 50, 10)).toBe(false);
+    expect(ink(img, 90, 50)).toBe(false);
+  });
+
+  it('removes specks', () => {
+    const img = blackWhere((x, y) => x >= 20 && x < 22 && y >= 20 && y < 22);
+    removeBlobs(img);
+    expect(ink(img, 20, 20)).toBe(false);
+  });
+});

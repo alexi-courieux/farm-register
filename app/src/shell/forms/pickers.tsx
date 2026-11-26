@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useCan, useFarm } from '@/data/farm-context';
 import { animalTitle, activeId, isInHerd, registerParamFor, searchAnimals, uniqueMatch } from '@/features/animals/display';
+import { ReadTagButton } from '@/features/animals/ReadTagButton';
 import { useLabels } from '@/lib/labels';
 
 const MAX_SHOWN = 8;
@@ -54,8 +55,8 @@ function useAnimalOptionLabel() {
 }
 
 /**
- * Search-first animal picker: type a work number, an ear tag or a name, or let a stick
- * reader in keyboard mode type the electronic ID. Enter picks the only match. When
+ * Search-first animal picker: type a work number, an ear tag or a name, let a stick reader
+ * in keyboard mode type the electronic ID, or read the tag from a photo. Enter picks the only match. When
  * nothing matches a number, offers to register the animal with that number.
  */
 export function AnimalSelect({ id, value, onChange, filter, required, focusOnMount }: { id?: string; value: string; onChange: (v: string) => void; filter?: AnimalFilter; required?: boolean; focusOnMount?: boolean }) {
@@ -126,6 +127,7 @@ export function AnimalSelect({ id, value, onChange, filter, required, focusOnMou
         }}
         className="h-11 text-base"
       />
+      <ReadTagButton animals={animals} query={query} onRead={setQuery} />
       {shown.length ? (
         <ul className="max-h-64 space-y-0.5 overflow-y-auto rounded-md border p-1" aria-label={t('picker.matches')}>
           {shown.map((a) => (

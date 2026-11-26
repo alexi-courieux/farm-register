@@ -469,6 +469,14 @@
     "notFound": "No animal with this number: {{query}}",
     "tapOne": "Several animals match {{query}}: tap the right one."
   },
+  "readTag": {
+    "button": "Read the tag (photo)",
+    "reading": "Reading the tag…",
+    "read": "Number read: {{number}}. Check it before choosing the animal.",
+    "others": "Or maybe:",
+    "nothing": "No number read. Hold the phone closer, with the tag flat and in good light, or type the number.",
+    "failed": "Couldn't read the photo. Type the number."
+  },
   "reasons": {
     "typo": "Typing error",
     "wrongAnimal": "Wrong animal",
