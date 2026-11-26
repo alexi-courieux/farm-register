@@ -12,7 +12,9 @@ import (
 	"log/slog"
 	"mime"
 	"net"
+	netmail "net/mail"
 	"net/smtp"
+	"net/textproto"
 	"net/url"
 	"strings"
 	"sync"
@@ -80,8 +82,9 @@ func Invitation(to, language, farmName, inviter, token, publicURL string) Messag
 
 // SMTP sends through an SMTP server: smtp:// with STARTTLS, or smtps:// with implicit TLS.
 type SMTP struct {
-	URL  *url.URL
-	From string
+	URL *url.URL
+	// From is the sender, "Name <address>" or a bare address.
+	From *netmail.Address
 }
 
 func NewSMTP(rawURL, from string) (*SMTP, error) {
@@ -89,11 +92,16 @@ func NewSMTP(rawURL, from string) (*SMTP, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &SMTP{URL: u, From: from}, nil
+	a, err := netmail.ParseAddress(from)
+	if err != nil {
+		return nil, fmt.Errorf("FARM_MAIL_FROM must be an address or Name <address>: %w", err)
+	}
+	return &SMTP{URL: u, From: a}, nil
 }
 
 func (s *SMTP) Enabled() bool { return true }
 
+// Send's errors name the step that failed and the SMTP reply code, never an address, so they can be logged.
 func (s *SMTP) Send(ctx context.Context, m Message) error {
 	host := s.URL.Hostname()
 	port := s.URL.Port()
@@ -110,14 +118,14 @@ func (s *SMTP) Send(ctx context.Context, m Message) error {
 		conn, err = d.DialContext(ctx, "tcp", addr)
 	}
 	if err != nil {
-		return err
+		return fmt.Errorf("connect to %s: %w", addr, err)
 	}
 	if deadline, ok := ctx.Deadline(); ok {
 		_ = conn.SetDeadline(deadline)
 	}
 	c, err := smtp.NewClient(conn, host)
 	if err != nil {
-		return err
+		return step("greeting", err)
 	}
 	defer c.Close()
 	if s.URL.Scheme == "smtp" {
@@ -125,7 +133,7 @@ func (s *SMTP) Send(ctx context.Context, m Message) error {
 		// mail server on this machine (a local relay, or a test catcher).
 		if ok, _ := c.Extension("STARTTLS"); ok {
 			if err := c.StartTLS(&tls.Config{ServerName: host}); err != nil {
-				return err
+				return step("STARTTLS", err)
 			}
 		} else if !isLocal(host) {
 			return errors.New("the SMTP server doesn't offer STARTTLS; use smtps:// or a server that does")
@@ -134,21 +142,22 @@ func (s *SMTP) Send(ctx context.Context, m Message) error {
 	if s.URL.User != nil {
 		password, _ := s.URL.User.Password()
 		if err := c.Auth(smtp.PlainAuth("", s.URL.User.Username(), password, host)); err != nil {
-			return err
+			return step("login (check the user and password in FARM_SMTP_URL)", err)
 		}
 	}
-	if err := c.Mail(s.From); err != nil {
-		return err
+	// The envelope takes the bare address; the From header keeps the name.
+	if err := c.Mail(s.From.Address); err != nil {
+		return step("sender (FARM_MAIL_FROM)", err)
 	}
 	if err := c.Rcpt(m.To); err != nil {
-		return err
+		return step("recipient", err)
 	}
 	w, err := c.Data()
 	if err != nil {
-		return err
+		return step("data", err)
 	}
 	headers := []string{
-		"From: " + s.From,
+		"From: " + s.From.String(),
 		"To: " + m.To,
 		"Subject: " + mime.QEncoding.Encode("utf-8", m.Subject),
 		"Date: " + time.Now().Format(time.RFC1123Z),
@@ -158,12 +167,24 @@ func (s *SMTP) Send(ctx context.Context, m Message) error {
 	}
 	body := strings.ReplaceAll(m.Body, "\n", "\r\n")
 	if _, err := w.Write([]byte(strings.Join(headers, "\r\n") + "\r\n\r\n" + body)); err != nil {
-		return err
+		return step("data", err)
 	}
 	if err := w.Close(); err != nil {
-		return err
+		return step("data", err)
 	}
 	return c.Quit()
+}
+
+// step describes a failed SMTP step. A server's reply text may quote an address, so only its code is kept.
+func step(name string, err error) error {
+	var reply *textproto.Error
+	if errors.As(err, &reply) {
+		return fmt.Errorf("SMTP %s refused: reply %d", name, reply.Code)
+	}
+	if strings.Contains(err.Error(), "@") {
+		return fmt.Errorf("SMTP %s failed", name)
+	}
+	return fmt.Errorf("SMTP %s: %w", name, err)
 }
 
 func isLocal(host string) bool {

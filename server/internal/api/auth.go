@@ -157,7 +157,7 @@ func (s *Server) emailStart(w http.ResponseWriter, r *http.Request) {
 			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 			defer cancel()
 			if err := s.mailer.Send(ctx, msg); err != nil {
-				s.log.Error("sending a sign-in code failed", "login", loginID)
+				s.log.Error("sending a sign-in code failed", "login", loginID, "err", err)
 			}
 		}()
 	}
