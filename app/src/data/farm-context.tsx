@@ -3,7 +3,7 @@
 
 import { can as canScope, type FarmEvent } from '@farm-register/core';
 import { createContext, useContext, useMemo, useSyncExternalStore, type ReactNode } from 'react';
-import type { FarmSnapshot, FarmStore } from './farm-store.ts';
+import { membershipOf, type FarmSnapshot, type FarmStore } from './farm-store.ts';
 
 const FarmContext = createContext<FarmStore | null>(null);
 
@@ -25,7 +25,7 @@ export function useFarm(): FarmSnapshot {
 /** Whether the current profile has a scope now (to hide actions it can't take). */
 export function useCan(): (scope: string) => boolean {
   const { currentUser } = useFarm();
-  return useMemo(() => (scope: string) => !!currentUser && canScope({ role: currentUser.role }, scope, new Date().toISOString()), [currentUser]);
+  return useMemo(() => (scope: string) => !!currentUser && canScope(membershipOf(currentUser), scope, new Date().toISOString()), [currentUser]);
 }
 
 /** Events by id, for timelines and corrections. */

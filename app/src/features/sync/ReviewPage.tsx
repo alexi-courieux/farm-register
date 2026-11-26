@@ -1,0 +1,79 @@
+// SPDX-FileCopyrightText: Farm Register contributors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+/**
+ * Entries the server refused (ADR 0010): they stay on this device, out of the register, until
+ * someone records them again (as a person allowed to) or dismisses them. Nothing is dropped silently.
+ */
+import { authorizeEvent } from '@farm-register/core';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Notice, PageHeader } from '@/components/form';
+import { Button } from '@/components/ui/button';
+import { useEventsById, useFarm, useFarmStore } from '@/data/farm-context';
+import { membershipOf, type RejectedEvent } from '@/data/farm-store';
+import { animalTitle } from '@/features/animals/display';
+import { useLabels } from '@/lib/labels';
+
+export function ReviewPage() {
+  const { t } = useTranslation();
+  const store = useFarmStore();
+  const labels = useLabels();
+  const { rejected, currentUser, registry, projection } = useFarm();
+  const byId = useEventsById();
+  const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string }>();
+
+  const subjectsText = (r: RejectedEvent) =>
+    r.event.subjects
+      .map((s) => {
+        const subject = projection?.subjects.get(s.id);
+        return subject?.kind === 'animal' ? animalTitle(subject, registry) : '';
+      })
+      .filter(Boolean)
+      .join(', ');
+
+  const mayRecord = (r: RejectedEvent) => !!currentUser && !!registry && authorizeEvent({ ...r.event, occurred_at: r.event.occurred_at }, membershipOf(currentUser), registry, { getEvent: (id) => byId.get(id) }).ok;
+
+  const recordAgain = async (r: RejectedEvent) => {
+    const { type, occurred_at, subjects, payload, attachments } = r.event;
+    const result = await store.appendEvents([{ type, occurred_at, subjects, payload, ...(attachments ? { attachments } : {}) }]);
+    if (result.ok) {
+      await store.dismissRejection(r.event.id);
+      setMessage({ tone: 'success', text: t('review.recorded') });
+    } else setMessage({ tone: 'error', text: result.errors.map((e) => e.message).join(' ') || t('common.notAllowed') });
+  };
+
+  return (
+    <div className="max-w-2xl space-y-4">
+      <PageHeader title={t('review.title')} />
+      <p className="text-muted-foreground">{t('review.intro')}</p>
+      {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
+      {!rejected.length ? <Notice tone="success">{t('review.empty')}</Notice> : null}
+      <ul className="space-y-3">
+        {rejected.map((r) => (
+          <li key={r.event.id} className="space-y-2 rounded-lg border p-4">
+            <p className="font-medium">
+              {labels.eventType(r.event.type)} · {labels.date(r.event.occurred_at)}
+            </p>
+            {subjectsText(r) ? <p className="text-sm">{subjectsText(r)}</p> : null}
+            <p className="text-sm text-muted-foreground">{t('common.by', { name: labels.user(r.event.author) })}</p>
+            <Notice tone="warning">
+              {t(`review.reasons.${r.reason}`, { defaultValue: t('review.reasons.other', { reason: r.reason }) })}
+              {r.issues?.length ? <span className="block text-xs">{r.issues.map((i) => i.message).join(' · ')}</span> : null}
+            </Notice>
+            <div className="flex flex-wrap gap-2">
+              {mayRecord(r) ? (
+                <Button className="h-11" onClick={() => void recordAgain(r)}>
+                  {t('review.recordAgain', { name: currentUser?.name })}
+                </Button>
+              ) : null}
+              <Button variant="outline" className="h-11" onClick={() => void store.dismissRejection(r.event.id)}>
+                {t('review.dismiss')}
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

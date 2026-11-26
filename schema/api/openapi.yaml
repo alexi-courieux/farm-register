@@ -27,6 +27,7 @@ tags:
   - name: events
   - name: modules
   - name: attachments
+  - name: authors
 
 paths:
   /healthz:
@@ -153,7 +154,7 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
     patch:
       tags: [farms]
-      summary: Rename the farm (farm.settings)
+      summary: Rename the farm or change its shared settings (farm.settings)
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/UpdateFarmRequest' } } }
@@ -161,6 +162,44 @@ paths:
         '200':
           description: OK
           content: { application/json: { schema: { $ref: '#/components/schemas/Farm' } } }
+
+  /v1/farms/{farmId}/authors:
+    parameters:
+      - { $ref: '#/components/parameters/FarmId' }
+    get:
+      tags: [authors]
+      summary: The author directory (register.read)
+      description: |
+        Names of the profiles that recorded events on a device before they had an account
+        (their id is those events' author), and the account each was linked to (ADR 0010).
+        Authors that are accounts are named by the member list.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Author' } }
+
+  /v1/farms/{farmId}/authors/{authorId}:
+    parameters:
+      - { $ref: '#/components/parameters/FarmId' }
+      - name: authorId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    put:
+      tags: [authors]
+      summary: Name a profile id, or link it to a member's account (members.manage)
+      description: The id can't be an account's id, and user_id must be a member of the farm (in any period). Recorded in the audit log.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PutAuthorRequest' } } }
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { $ref: '#/components/schemas/Author' } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
 
   /v1/farms/{farmId}/members:
     parameters:
@@ -566,6 +605,17 @@ components:
         id: { type: string, format: uuid }
         name: { type: string }
         created_at: { type: string, format: date-time }
+        settings: { $ref: '#/components/schemas/FarmSettings' }
+
+    FarmSettings:
+      type: object
+      description: |
+        What every device of the farm needs (ADR 0010): country, holding number, the register
+        cover's address and holder. Given by GET /v1/farms/{farmId} (not in the list of /v1/me).
+        At most 16 KB.
+      additionalProperties: true
+      x-go-type: json.RawMessage
+      x-go-type-import: { path: encoding/json }
 
     FarmAccess:
       type: object
@@ -594,12 +644,31 @@ components:
       properties:
         id: { type: string, format: uuid }
         name: { type: string, minLength: 1, maxLength: 200 }
+        settings: { $ref: '#/components/schemas/FarmSettings' }
 
     UpdateFarmRequest:
       type: object
-      required: [name]
+      description: Give the name, the settings or both. Settings replace the previous ones.
       properties:
         name: { type: string, minLength: 1, maxLength: 200 }
+        settings: { $ref: '#/components/schemas/FarmSettings' }
+
+    Author:
+      type: object
+      required: [author_id, name, updated_by, updated_at]
+      properties:
+        author_id: { type: string, format: uuid }
+        name: { type: string }
+        user_id: { type: string, format: uuid, description: The account this profile was linked to. }
+        updated_by: { type: string, format: uuid }
+        updated_at: { type: string, format: date-time }
+
+    PutAuthorRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        user_id: { type: string, format: uuid, description: Link the profile to this member's account. Omit to leave it unlinked. }
 
     MembershipPeriod:
       type: object

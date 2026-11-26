@@ -1,21 +1,31 @@
 // SPDX-FileCopyrightText: Farm Register contributors
 // SPDX-License-Identifier: AGPL-3.0-only
 
-/** First launch: the farm, its species and country modules, and the owner's profile. */
+/**
+ * First launch, or "Add a farm": start a farm on this device (free, no account, works offline)
+ * or join a farm that is on a server (ADR 0010).
+ */
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CheckboxRow, Field, NativeSelect, Notice } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useFarmStore } from '@/data/farm-context';
+import { useFarms, useFarmsManager } from '@/data/sync-context';
+import { JoinFarm } from '@/features/sync/JoinFarm';
+import { cn } from '@/lib/utils';
 import { BUILT_IN_MODULES, COUNTRY_MODULES, SPECIES_MODULES } from '@/data/modules';
 import { moduleNamespace } from '@/i18n/modules';
 import { ImportBackupInput } from '@/features/settings/Backup';
 import { LanguageSwitch } from '@/shell/LanguageSwitch';
 
-export function SetupPage() {
+export function SetupPage({ invitation }: { invitation?: string } = {}) {
   const { t } = useTranslation();
   const store = useFarmStore();
+  const farms = useFarmsManager();
+  const { previousFarm } = useFarms();
+  const [chosen, setMode] = useState<'start' | 'join'>();
+  const mode = chosen ?? (invitation ? 'join' : 'start');
   const [form, setForm] = useState({ name: '', holding: '', country: 'fr', species: [] as string[], owner: '', pin: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -48,6 +58,29 @@ export function SetupPage() {
         <h1 className="text-2xl font-semibold">{t('setup.title')}</h1>
         <LanguageSwitch />
       </div>
+      {previousFarm ? (
+        <Button variant="outline" className="h-11" onClick={() => void farms.cancelNew()}>
+          {t('farms.backToFarm')}
+        </Button>
+      ) : null}
+      <div role="tablist" aria-label={t('setup.how')} className="grid grid-cols-2 gap-2">
+        {(['start', 'join'] as const).map((m) => (
+          <button
+            key={m}
+            type="button"
+            role="tab"
+            aria-selected={mode === m}
+            onClick={() => setMode(m)}
+            className={cn('min-h-14 rounded-md border px-3 py-2 text-left text-base font-medium', mode === m ? 'border-primary bg-primary/10' : 'hover:bg-secondary')}
+          >
+            {t(`setup.mode.${m}`)}
+            <span className="block text-sm font-normal text-muted-foreground">{t(`setup.modeHelp.${m}`)}</span>
+          </button>
+        ))}
+      </div>
+      {mode === 'join' ? <JoinFarm {...(invitation ? { invitation } : {})} /> : null}
+      {mode === 'start' ? (
+      <>
       <p className="text-muted-foreground">{t('setup.intro')}</p>
       <form onSubmit={submit} className="space-y-5">
         {error ? <Notice tone="error">{error}</Notice> : null}
@@ -87,6 +120,8 @@ export function SetupPage() {
         <p className="text-sm text-muted-foreground">{t('backup.restoreHelp')}</p>
         <ImportBackupInput />
       </section>
+      </>
+      ) : null}
     </main>
   );
 }

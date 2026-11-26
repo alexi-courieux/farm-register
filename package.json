@@ -16,11 +16,13 @@
     "lint": "oxlint --deny-warnings && node scripts/license-headers.mjs && node scripts/check-sdk-boundary.mjs",
     "codegen": "node schema/codegen/generate.mjs",
     "server:check": "node scripts/go-check.mjs",
+    "test:sync": "node scripts/sync-test.mjs",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm server:check && pnpm build",
     "phone": "pnpm --filter @farm-register/app phone",
     "phone:certs": "node scripts/phone-certs.mjs"
   },
   "devDependencies": {
+    "js-yaml": "^4.1.0",
     "json-schema-to-typescript": "^16.0.0",
     "oxlint": "^1.95.0"
   }

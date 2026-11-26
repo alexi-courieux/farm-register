@@ -12,6 +12,7 @@ import { useCan, useFarm, useFarmStore } from '@/data/farm-context';
 import { BUILT_IN_MODULES, COUNTRY_MODULES, SPECIES_MODULES } from '@/data/modules';
 import { moduleNamespace } from '@/i18n/modules';
 import { LanguageSwitch } from '@/shell/LanguageSwitch';
+import { FarmsSection, ProfileAccountButton, SyncSection } from '@/features/sync/SyncSection';
 import { BackupSection } from './Backup';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -95,6 +96,10 @@ export function SettingsPage() {
         </Section>
       ) : null}
 
+      <Section title={t('sync.title')}>
+        <SyncSection />
+      </Section>
+
       <Section title={t('settings.people')}>
         <ul className="divide-y">
           {users.map((u) => (
@@ -104,13 +109,17 @@ export function SettingsPage() {
                 <span className="block text-sm text-muted-foreground">
                   {t(`users.roles.${u.role}`)}
                   {u.disabled_at ? ` · ${t('users.disabled')}` : ''}
+                  {u.account_id ? ` · ${t('sync.hasAccount')}` : ''}
                 </span>
               </span>
-              {members && u.role !== 'owner' ? (
-                <Button variant="ghost" size="sm" onClick={() => void store.updateUser(u.id, { disabled: !u.disabled_at })}>
-                  {u.disabled_at ? t('users.enable') : t('users.disable')}
-                </Button>
-              ) : null}
+              <span className="flex flex-wrap gap-1">
+                <ProfileAccountButton profile={u} />
+                {members && u.role !== 'owner' && !u.account_id ? (
+                  <Button variant="ghost" size="sm" onClick={() => void store.updateUser(u.id, { disabled: !u.disabled_at })}>
+                    {u.disabled_at ? t('users.enable') : t('users.disable')}
+                  </Button>
+                ) : null}
+              </span>
             </li>
           ))}
         </ul>
@@ -137,6 +146,10 @@ export function SettingsPage() {
             </Button>
           </form>
         ) : null}
+      </Section>
+
+      <Section title={t('farms.title')}>
+        <FarmsSection />
       </Section>
 
       {manage || can('exports.run') ? (

@@ -17,7 +17,7 @@ docker compose -f deploy/docker-compose.yml up -d --build
 
 Open `http://<server>:8080`. Check it's up: `curl http://localhost:8080/healthz`.
 
-**The first account** to sign in becomes the server's first user (with `FARM_SIGNUP=invite`, the default, only the first account and invited people can sign up). Set `FARM_ADMIN_EMAIL` to your address so nobody else can take that first account before you. Sign in from the app with your email address, then put your farm on the server and invite the others.
+**The first account** to sign in becomes the server's first user (with `FARM_SIGNUP=invite`, the default, only the first account and invited people can sign up). Set `FARM_ADMIN_EMAIL` to your address so nobody else can take that first account before you. In the app, open **Settings → Server and sharing → Put this farm on a server**: the server address is filled in when you use the web app this server serves (in the Android app, type it). Sign in with the code you receive, and everything recorded so far is sent. Then invite the others from **People and access**: by email, or with a link you send yourself. They open it, sign in, and the farm downloads to their phone. Farms that stay on a device without a server keep working as before ([ADR 0010](../adr/0010-client-sync.md)).
 
 **Trying it without a mail server:** set `FARM_DEV_MAIL_LOG=true` in `deploy/.env` (it overrides `FARM_SMTP_URL`, with a warning in the log); sign-in codes then appear in `docker compose -f deploy/docker-compose.yml logs server`. Never leave it on for a real server: anyone who can read the logs can sign in as anyone.
 
@@ -100,4 +100,4 @@ The server keeps people's email addresses and names, the farm's records (which m
 
 ## What's still to come
 
-Passkeys and single sign-on (OIDC), S3-compatible storage for attachments, and a ready-made image on GitHub's registry are planned for the rest of Phase 5; syncing from the apps comes in Phase 6. See [`docs/roadmap.md`](../roadmap.md).
+Passkeys and single sign-on (OIDC), S3-compatible storage for attachments, and a ready-made image on GitHub's registry are planned for the rest of Phase 5. See [`docs/roadmap.md`](../roadmap.md).

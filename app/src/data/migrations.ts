@@ -69,6 +69,34 @@ export const MIGRATIONS: readonly { version: number; name: string; sql: string }
       CREATE TABLE sync_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     `,
   },
+  {
+    version: 2,
+    name: 'sync',
+    // Client sync (ADR 0010): profiles linked to accounts, rejected events, the author directory.
+    sql: `
+      ALTER TABLE local_users ADD COLUMN account_id TEXT;
+      ALTER TABLE local_users ADD COLUMN access TEXT;
+
+      CREATE INDEX events_sync_status ON events (sync_status);
+
+      CREATE TABLE sync_rejections (
+        event_id TEXT PRIMARY KEY,
+        farm_id TEXT NOT NULL,
+        reason TEXT NOT NULL,
+        scope TEXT,
+        issues TEXT,
+        rejected_at TEXT NOT NULL,
+        dismissed_at TEXT
+      );
+
+      CREATE TABLE known_authors (
+        id TEXT PRIMARY KEY,
+        farm_id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        user_id TEXT
+      );
+    `,
+  },
 ];
 
 /** Applies pending migrations in one transaction each. Returns the versions applied. */

@@ -12,6 +12,8 @@ import { ImportPage } from '@/features/import/ImportPage';
 import { HerdPage } from '@/features/herd/HerdPage';
 import { PartiesPage } from '@/features/parties/PartiesPage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
+import { MembersPage } from '@/features/sync/MembersPage';
+import { ReviewPage } from '@/features/sync/ReviewPage';
 import { AppGate } from '@/shell/AppGate';
 import { MorePage } from '@/shell/AppLayout';
 import { ModuleTabPage } from '@/shell/ModuleTabPage';
@@ -31,6 +33,8 @@ export const routes: RouteObject[] = [
       { path: 'contacts', element: <PartiesPage /> },
       { path: 'record', element: <RecordEventPage /> },
       { path: 'settings', element: <SettingsPage /> },
+      { path: 'members', element: <MembersPage /> },
+      { path: 'review', element: <ReviewPage /> },
       { path: 'more', element: <MorePage /> },
       { path: 'm/:moduleId/:tabId', element: <ModuleTabPage /> },
       { path: '*', element: <NotFoundPage /> },

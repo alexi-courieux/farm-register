@@ -247,6 +247,8 @@ Notes from building it:
 
 **Changes from the plan:** no `sqlc` or chi (stdlib routing, hand-written queries in one package); JSON Schema validation instead of generated Go event types (ADR 0009).
 
+**Reconsider later:** `sqlc` for typed queries, once the number of hand-written queries in `server/internal/store` grows enough to outweigh its cost (cgo on Windows or a Docker step for every query change, ADR 0009).
+
 **Security review (2026-11-26):** tenant isolation, sign-in codes, tokens and push checks held up. Fixed: imports and exports no longer hold a database connection while the client is slow; invitations are capped (30 a day per person, 50 open per farm); sign-in requests are counted the same whatever the address and codes are mailed in the background (no account enumeration); someone given `members.manage` can't act on owners or on people with more access; only full owners import; email addresses only for people who manage members; uploads streamed to disk; STARTTLS required; `FARM_ADMIN_EMAIL` for the first account. An expired member (a vet after the visit) may push events dated inside their old period for 30 days after it ends, then not at all (decided 2026-11-26).
 
 **Still to do:** passkeys (`go-webauthn`) and optional OIDC; S3/MinIO storage; the multi-arch GHCR release workflow and Go in CI (need pinned action SHAs; CI is off for now); module-declared rules (species, identifier formats, field requirements) stay app-only for now.
@@ -275,6 +277,18 @@ Notes from building it:
 - `deploy/Dockerfile` (Go binary with the web app embedded) and `docker-compose.yml`. Multi-arch GHCR image. `docs/self-hosting/`.
 
 ## Phase 6: Client sync, multi-user and multi-farm, v0.2.0 (2–3 weekends)
+
+**Status:** in progress (on `master`). Decisions in [ADR 0010](adr/0010-client-sync.md). **Connecting stays optional** (decided 2026-11-26): anyone can start a farm on their device for free, without an account and without using the server, and put it on a server later. Built and tested against the real server (`pnpm test:sync`: Vitest on the sync engine, and a Playwright test with an owner, an employee and a vet in three browsers):
+- **Setup** offers "Start a farm on this device" or "Join a farm" (sign in, pick a farm or paste an invitation; invitation links `/join?token=` open it directly). **Settings → Server and sharing** puts a local farm on a server: its history is sent, the owner's profile becomes their account.
+- **One database per farm**, a farm list in the settings ("Add a farm", switch), accounts kept per device (several people on a shared phone, several servers).
+- **Sync** at start, on reconnect, on return to the app, a few seconds after recording and every 5 minutes: settings and modules, push in recording order (a person's own events with their token; events of profiles without an account through the owner's import), pull, names, attachments (uploaded after their event is accepted, downloaded when opened).
+- **Profiles and accounts:** "Give an account" turns a shared-phone profile into an invited member (the code is emailed to them and typed on the phone); "Sign in another person" adds a member's profile. The server's **author directory** (`farm_authors`) names profile ids on every device and records which account each became. Access (role, scopes, end date) is refreshed from the server, so the app hides what the server would refuse.
+- **Rejected events** stay on the device, out of the register; a "to review" badge leads to the inbox (record again as someone allowed, or dismiss).
+- **Members screen:** invite by email or link with a role and an end date, change role or end date, remove, pending invitations, devices (shut out a lost phone).
+- **Losing access:** a removed member's or blocked device's copy is deleted at the next connection, with a notice; an expired member's access ends on the device when the server says so.
+- The header shows the sync state (synced, offline with entries waiting, to review).
+
+**Still to do:** a field UX and security review of the sync screens; farm-wide "reminder done" marks (still per device); passkeys/OIDC sign-in (Phase 5); then tag v0.2.0 (the maintainer's call).
 
 - Sync:
   - Push and pull with a cursor, re-project the affected subjects.

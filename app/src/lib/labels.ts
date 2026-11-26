@@ -23,7 +23,7 @@ export interface Labels {
 
 export function useLabels(): Labels {
   const { t, i18n } = useTranslation();
-  const { registry, users } = useFarm();
+  const { registry, authorNames } = useFarm();
   return useMemo(() => {
     const speciesModule = (species: string) => registry?.species.find((s) => s.id === species)?.moduleId;
     const fmt = new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: 'medium' });
@@ -49,7 +49,7 @@ export function useLabels(): Labels {
       },
       enumValue: (field, value) => t(`enum.${field}.${value}`, { defaultValue: value }),
       module: (moduleId, key) => t(key, { ns: moduleNamespace(moduleId), defaultValue: key }),
-      user: (id) => users.find((u) => u.id === id)?.name ?? t('common.unknownUser'),
+      user: (id) => authorNames[id] ?? t('common.unknownUser'),
       weight: (value) => kg.format(value),
       date: (value) => {
         if (!value) return '';
@@ -57,5 +57,5 @@ export function useLabels(): Labels {
         return Number.isNaN(d.getTime()) ? value : fmt.format(d);
       },
     };
-  }, [t, i18n.resolvedLanguage, registry, users]);
+  }, [t, i18n.resolvedLanguage, registry, authorNames]);
 }

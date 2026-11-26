@@ -4,6 +4,8 @@
 package api
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"slices"
@@ -31,12 +33,23 @@ func (s *Server) createFarm(w http.ResponseWriter, r *http.Request, sess session
 		writeError(w, http.StatusBadRequest, "invalid_request", "name is required (at most 200 characters)")
 		return
 	}
+	settings, err := checkSettings(req.Settings)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
 	var farm store.Farm
 	var owner store.Membership
-	err := s.store.Tx(r.Context(), func(q store.Q) error {
+	err = s.store.Tx(r.Context(), func(q store.Q) error {
 		var err error
 		if farm, err = q.CreateFarm(r.Context(), req.Id, name, sess.user.ID); err != nil {
 			return err
+		}
+		if settings != nil {
+			if err := q.SetFarmSettings(r.Context(), farm.ID, settings); err != nil {
+				return err
+			}
+			farm.Settings = settings
 		}
 		periods, err := q.MembershipsOf(r.Context(), farm.ID, sess.user.ID)
 		if err == nil && len(periods) > 0 {
@@ -66,21 +79,62 @@ func (s *Server) getFarm(w http.ResponseWriter, r *http.Request, a access) error
 	})
 }
 
+const maxSettingsBytes = 16 << 10
+
+// checkSettings checks farm settings: a JSON object of at most 16 KB, compacted. Nil when absent.
+func checkSettings(raw *apitypes.FarmSettings) (json.RawMessage, error) {
+	if raw == nil || len(*raw) == 0 || string(*raw) == "null" {
+		return nil, nil
+	}
+	var obj map[string]json.RawMessage
+	if err := json.Unmarshal(*raw, &obj); err != nil {
+		return nil, errorf(http.StatusBadRequest, "invalid_request", "settings must be an object")
+	}
+	var compact bytes.Buffer
+	if err := json.Compact(&compact, *raw); err != nil {
+		return nil, errorf(http.StatusBadRequest, "invalid_request", "settings must be an object")
+	}
+	if compact.Len() > maxSettingsBytes || bytes.Contains(compact.Bytes(), []byte(`\u0000`)) {
+		return nil, errorf(http.StatusBadRequest, "invalid_request", "settings are too large or hold the NUL character")
+	}
+	return compact.Bytes(), nil
+}
+
 func (s *Server) patchFarm(w http.ResponseWriter, r *http.Request, a access) error {
 	var req apitypes.UpdateFarmRequest
 	if err := decodeJSON(w, r, &req); err != nil {
 		return err
 	}
-	name := strings.TrimSpace(req.Name)
-	if name == "" || len(name) > 200 {
-		return errorf(http.StatusBadRequest, "invalid_request", "name is required (at most 200 characters)")
+	var name string
+	if req.Name != nil {
+		name = strings.TrimSpace(*req.Name)
+		if name == "" || len(name) > 200 {
+			return errorf(http.StatusBadRequest, "invalid_request", "name can't be empty (at most 200 characters)")
+		}
+	}
+	settings, err := checkSettings(req.Settings)
+	if err != nil {
+		return err
+	}
+	if name == "" && settings == nil {
+		return errorf(http.StatusBadRequest, "invalid_request", "Give a name or settings")
 	}
 	return s.store.InFarm(r.Context(), a.farmID, func(f store.F) error {
-		if err := f.RenameFarm(r.Context(), name); err != nil {
-			return err
+		if name != "" {
+			if err := f.RenameFarm(r.Context(), name); err != nil {
+				return err
+			}
+			if err := f.Audit(r.Context(), a.user.ID, "farm.renamed", "", nil); err != nil {
+				return err
+			}
 		}
-		if err := f.Audit(r.Context(), a.user.ID, "farm.renamed", "", nil); err != nil {
-			return err
+		if settings != nil {
+			if err := f.SetFarmSettings(r.Context(), settings); err != nil {
+				return err
+			}
+			if err := f.Audit(r.Context(), a.user.ID, "farm.settings_changed", "", nil); err != nil {
+				return err
+			}
 		}
 		farm, err := f.Farm(r.Context())
 		if err != nil {

@@ -1,0 +1,180 @@
+// SPDX-FileCopyrightText: Farm Register contributors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+/**
+ * The farms on this device, each in its own database (ADR 0010), and the one open now. A vet or
+ * an advisor can hold several farms and switch between them; the shared phone usually has one.
+ */
+import { uuidv7 } from '@farm-register/core';
+import type { ModuleManifest } from '@farm-register/module-sdk';
+import { loadDevice, saveDevice, type Account, type DeviceRecord, type FarmEntry } from './device.ts';
+import { FarmStore } from './farm-store.ts';
+import type { FileStore } from './files.ts';
+import type { SqlDriver } from './sql.ts';
+
+export interface FarmsSnapshot {
+  status: 'loading' | 'ready' | 'error';
+  error?: string;
+  device: DeviceRecord;
+  /** The farm open now. Its status is `needs_setup` while a new farm is being set up or joined. */
+  store?: FarmStore;
+  /** The farm that was open before "Add a farm", to go back to. */
+  previousFarm?: string;
+  /** Why a farm disappeared from this device (access removed on the server). */
+  notice?: { kind: 'farm_removed'; name: string };
+  /** An invitation link the app was opened with: the join screen uses it. */
+  invitation?: string;
+}
+
+export interface FarmsManagerOptions {
+  openDb: (data?: Uint8Array) => Promise<SqlDriver>;
+  files: FileStore;
+  modules: readonly ModuleManifest[];
+  now?: () => Date;
+}
+
+const LEGACY_DB_KEY = 'db';
+
+export class FarmsManager {
+  private snapshot: FarmsSnapshot = { status: 'loading', device: { device_id: '', accounts: [], farms: [] } };
+  private listeners = new Set<() => void>();
+  private stores = new Map<string, FarmStore>();
+  private unwatch?: () => void;
+
+  constructor(private readonly options: FarmsManagerOptions) {}
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  getSnapshot = (): FarmsSnapshot => this.snapshot;
+
+  private set(patch: Partial<FarmsSnapshot>): void {
+    this.snapshot = { ...this.snapshot, ...patch };
+    for (const l of this.listeners) l();
+  }
+
+  get device(): DeviceRecord {
+    return this.snapshot.device;
+  }
+
+  get current(): FarmStore | undefined {
+    return this.snapshot.store;
+  }
+
+  /** Loads the device's farms. With an invitation (the app opened from a link), opens a new farm database to join it. */
+  async init(invitation?: string): Promise<void> {
+    try {
+      const saved = await this.options.files.get('device');
+      const device = await loadDevice(this.options.files);
+      // A device set up before Phase 6 has one farm in the `db` key, with its own device id.
+      if (!device.farms.length && (await this.options.files.get(LEGACY_DB_KEY)) instanceof Uint8Array) {
+        const legacy = await this.openStore(LEGACY_DB_KEY, device.device_id);
+        const farm = legacy.getSnapshot().farm;
+        if (farm) {
+          if (!saved) device.device_id = legacy.device;
+          device.farms.push({ id: farm.id, name: farm.name, db_key: LEGACY_DB_KEY });
+          device.current_farm = farm.id;
+        }
+      }
+      await saveDevice(this.options.files, device);
+      this.set({ device });
+      const entry = device.farms.find((f) => f.id === device.current_farm) ?? device.farms[0];
+      if (entry) await this.show(entry);
+      if (!entry || invitation) await this.startNew();
+      this.set({ status: 'ready', ...(invitation ? { invitation } : {}) });
+    } catch (e) {
+      this.set({ status: 'error', error: e instanceof Error ? e.message : String(e) });
+    }
+  }
+
+  private async openStore(dbKey: string, deviceId: string): Promise<FarmStore> {
+    let store = this.stores.get(dbKey);
+    if (!store) {
+      store = new FarmStore({ openDb: this.options.openDb, files: this.options.files, modules: this.options.modules, dbKey, deviceId, ...(this.options.now ? { now: this.options.now } : {}) });
+      this.stores.set(dbKey, store);
+      await store.init();
+    }
+    return store;
+  }
+
+  private async show(entry: FarmEntry): Promise<void> {
+    const store = await this.openStore(entry.db_key, this.device.device_id);
+    this.watch(store);
+    this.set({ store, previousFarm: undefined });
+    if (this.device.current_farm !== entry.id) await this.saveDevice({ ...this.device, current_farm: entry.id });
+  }
+
+  /** Keeps the farm list in step with the open farm (a farm just set up, a rename). */
+  private watch(store: FarmStore): void {
+    this.unwatch?.();
+    const sync = () => {
+      const farm = store.getSnapshot().farm;
+      if (!farm) return;
+      const known = this.device.farms.find((f) => f.id === farm.id);
+      if (known && known.name === farm.name && this.device.current_farm === farm.id) return;
+      const farms = known ? this.device.farms.map((f) => (f.id === farm.id ? { ...f, name: farm.name } : f)) : [...this.device.farms, { id: farm.id, name: farm.name, db_key: store.dbKey }];
+      void this.saveDevice({ ...this.device, farms, current_farm: farm.id });
+      if (!known) this.set({ previousFarm: undefined, invitation: undefined });
+    };
+    this.unwatch = store.subscribe(sync);
+    sync();
+  }
+
+  async saveDevice(device: DeviceRecord): Promise<void> {
+    this.set({ device });
+    await saveDevice(this.options.files, device);
+  }
+
+  /** Opens another farm of this device. */
+  async switchTo(farmId: string): Promise<void> {
+    const entry = this.device.farms.find((f) => f.id === farmId);
+    if (entry) await this.show(entry);
+  }
+
+  /** A new, empty database for setting up or joining another farm. */
+  async startNew(): Promise<FarmStore> {
+    const previous = this.snapshot.store?.getSnapshot().farm?.id;
+    const store = await this.openStore(`db:${uuidv7()}`, this.device.device_id);
+    this.watch(store);
+    this.set({ store, ...(previous ? { previousFarm: previous } : {}) });
+    return store;
+  }
+
+  /** Back to the farm that was open before "Add a farm". */
+  async cancelNew(): Promise<void> {
+    const previous = this.snapshot.previousFarm;
+    if (previous) await this.switchTo(previous);
+  }
+
+  /** Deletes a farm from this device (its access was removed on the server). */
+  async removeFarm(farmId: string, reason?: 'farm_removed'): Promise<void> {
+    const entry = this.device.farms.find((f) => f.id === farmId);
+    if (!entry) return;
+    const store = await this.openStore(entry.db_key, this.device.device_id);
+    await store.wipe();
+    this.stores.delete(entry.db_key);
+    const farms = this.device.farms.filter((f) => f.id !== farmId);
+    const { current_farm: _current, ...rest } = this.device;
+    await this.saveDevice({ ...rest, farms, ...(farms[0] ? { current_farm: farms[0].id } : {}) });
+    if (reason) this.set({ notice: { kind: reason, name: entry.name } });
+    if (this.snapshot.store === store) {
+      if (farms[0]) await this.show(farms[0]);
+      else await this.startNew();
+    }
+  }
+
+  dismissNotice(): void {
+    this.set({ notice: undefined });
+  }
+
+  async addAccount(account: Account): Promise<void> {
+    const accounts = [...this.device.accounts.filter((a) => !(a.server === account.server && a.user_id === account.user_id)), account];
+    await this.saveDevice({ ...this.device, accounts });
+  }
+
+  async removeAccount(server: string, userId: string): Promise<void> {
+    await this.saveDevice({ ...this.device, accounts: this.device.accounts.filter((a) => !(a.server === server && a.user_id === userId)) });
+  }
+}

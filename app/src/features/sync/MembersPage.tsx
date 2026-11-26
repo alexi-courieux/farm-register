@@ -1,0 +1,254 @@
+// SPDX-FileCopyrightText: Farm Register contributors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+/**
+ * The people of a farm on a server (members.manage): invite by email or link, change a role or
+ * an end date (a vet for a visit), remove, and shut out a lost phone. Needs the connection.
+ */
+import { ROLES } from '@farm-register/core';
+import { useEffect, useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Field, NativeSelect, Notice, PageHeader } from '@/components/form';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import type { FarmDevice, Invitation, MembershipPeriod } from '@/data/api';
+import { useCan, useFarm } from '@/data/farm-context';
+import { useSyncEngine } from '@/data/sync-context';
+import { useApiErrorText } from './SignInForm';
+import { useCurrentAccount } from './SyncSection';
+
+/** The end of a day typed in a date field, as an ISO date-time (access ends at that day's midnight, local time). */
+const endOfDay = (date: string) => (date ? new Date(`${date}T23:59:59`).toISOString() : undefined);
+const dayOf = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('sv') : '');
+
+interface Member {
+  userId: string;
+  name: string;
+  email: string;
+  current: MembershipPeriod;
+  active: boolean;
+}
+
+function currentMembers(periods: readonly MembershipPeriod[], now = Date.now()): Member[] {
+  const byUser = new Map<string, MembershipPeriod[]>();
+  for (const p of periods) byUser.set(p.user_id, [...(byUser.get(p.user_id) ?? []), p]);
+  const out: Member[] = [];
+  for (const [userId, list] of byUser) {
+    const current = list.at(-1) as MembershipPeriod;
+    if (current.revoked_at) continue;
+    const active = (!current.valid_from || Date.parse(current.valid_from) <= now) && (!current.valid_until || Date.parse(current.valid_until) > now);
+    out.push({ userId, name: current.display_name || current.email, email: current.email, current, active });
+  }
+  return out;
+}
+
+export function MembersPage() {
+  const { t, i18n } = useTranslation();
+  const sync = useSyncEngine();
+  const account = useCurrentAccount();
+  const errorText = useApiErrorText();
+  const can = useCan();
+  const { farm, syncServer } = useFarm();
+  const [periods, setPeriods] = useState<MembershipPeriod[]>();
+  const [invitations, setInvitations] = useState<Invitation[]>([]);
+  const [devices, setDevices] = useState<FarmDevice[]>([]);
+  const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string }>();
+  const [invite, setInvite] = useState({ email: '', role: 'employee', until: '' });
+  const [link, setLink] = useState<{ token: string; url: string }>();
+  const [version, setVersion] = useState(0);
+  const token = account?.token;
+  const farmId = farm?.id ?? '';
+
+  useEffect(() => {
+    if (!token || !syncServer || !farmId) return;
+    const api = sync.api(syncServer, token);
+    let gone = false;
+    Promise.all([api.members(farmId), api.invitations(farmId), api.devices(farmId)])
+      .then(([p, i, d]) => {
+        if (gone) return;
+        setPeriods(p);
+        setInvitations(i.filter((x) => !x.accepted_at && !x.revoked_at && Date.parse(x.expires_at) > Date.now()));
+        setDevices(d);
+      })
+      .catch((err: unknown) => {
+        if (!gone) setMessage({ tone: 'error', text: errorText(err) });
+      });
+    return () => {
+      gone = true;
+    };
+    // `version` is bumped after each change, to load the lists again.
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies
+  }, [sync, syncServer, token, farmId, version, errorText]);
+
+  if (!syncServer) return <Notice>{t('members.notConnected')}</Notice>;
+  if (!account || !can('members.manage')) return <Notice>{t('members.signInFirst')}</Notice>;
+  const client = sync.api(syncServer, account.token);
+
+  const act = async (fn: () => Promise<unknown>, success: string) => {
+    setMessage(undefined);
+    try {
+      await fn();
+      setMessage({ tone: 'success', text: success });
+      setVersion((v) => v + 1);
+    } catch (err) {
+      setMessage({ tone: 'error', text: errorText(err) });
+    }
+  };
+
+  const sendInvite = async (e: FormEvent) => {
+    e.preventDefault();
+    const until = endOfDay(invite.until);
+    await act(async () => {
+      const created = await client.invite(farmId, { role: invite.role, ...(invite.email.trim() ? { email: invite.email.trim() } : {}), ...(until ? { valid_until: until } : {}), language: i18n.resolvedLanguage === 'fr' ? 'fr' : 'en' });
+      setLink({ token: created.token, url: `${syncServer}/join?token=${encodeURIComponent(created.token)}` });
+      setInvite({ email: '', role: invite.role, until: '' });
+    }, invite.email.trim() ? t('members.invitedByEmail', { email: invite.email.trim() }) : t('members.invited'));
+  };
+
+  const members = periods ? currentMembers(periods) : [];
+  const deviceOwner = (userId: string) => members.find((m) => m.userId === userId)?.name ?? '?';
+
+  return (
+    <div className="max-w-2xl space-y-4">
+      <PageHeader title={t('members.title')} />
+      {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
+
+      <section className="space-y-3 rounded-lg border p-4">
+        <h2 className="text-lg font-semibold">{t('members.people')}</h2>
+        {periods === undefined ? <p className="text-muted-foreground">{t('app.loading')}</p> : null}
+        <ul className="divide-y">
+          {members.map((m) => (
+            <MemberRow key={m.userId} member={m} self={m.userId === account.user_id} onSave={(role, until) => act(() => client.setMember(farmId, m.userId, { role, ...(until ? { valid_until: until } : {}) }), t('common.saved'))} onRemove={() => act(() => client.removeMember(farmId, m.userId), t('members.removed', { name: m.name }))} />
+          ))}
+        </ul>
+      </section>
+
+      <section className="space-y-3 rounded-lg border p-4">
+        <h2 className="text-lg font-semibold">{t('members.invite')}</h2>
+        <form onSubmit={sendInvite} className="space-y-3">
+          <Field label={t('common.labelOptional', { label: t('sync.email') })} htmlFor="invite-email" help={t('members.emailHelp')}>
+            <Input id="invite-email" type="email" value={invite.email} onChange={(e) => setInvite({ ...invite, email: e.target.value })} className="h-11 text-base" />
+          </Field>
+          <Field label={t('users.role')} htmlFor="invite-role" help={t(`users.roleHelp.${invite.role}`)}>
+            <NativeSelect id="invite-role" value={invite.role} onChange={(e) => setInvite({ ...invite, role: e.target.value })}>
+              {ROLES.map((r) => (
+                <option key={r} value={r}>
+                  {t(`users.roles.${r}`)}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+          <Field label={t('common.labelOptional', { label: t('members.until') })} htmlFor="invite-until" help={t('members.untilHelp')}>
+            <Input id="invite-until" type="date" value={invite.until} onChange={(e) => setInvite({ ...invite, until: e.target.value })} className="h-11 text-base" />
+          </Field>
+          <Button type="submit" className="h-11">
+            {invite.email.trim() ? t('members.sendInvitation') : t('members.makeLink')}
+          </Button>
+        </form>
+        {link ? (
+          <Notice>
+            {t('members.linkOnce')}
+            <span className="mt-1 block font-mono text-xs break-all select-all">{link.url}</span>
+            <span className="mt-1 block text-xs">{t('members.codeIs')}</span>
+            <span className="block font-mono text-xs break-all select-all">{link.token}</span>
+          </Notice>
+        ) : null}
+        {invitations.length ? (
+          <>
+            <h3 className="font-medium">{t('members.pending')}</h3>
+            <ul className="divide-y">
+              {invitations.map((inv) => (
+                <li key={inv.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <span>
+                    <span className="block">{inv.email || t('members.linkInvitation')}</span>
+                    <span className="block text-sm text-muted-foreground">
+                      {t(`users.roles.${inv.role}`, { defaultValue: inv.role })} · {t('members.expires', { date: dayOf(inv.expires_at) })}
+                    </span>
+                  </span>
+                  <Button variant="ghost" size="sm" onClick={() => void act(() => client.withdrawInvitation(farmId, inv.id), t('members.withdrawn'))}>
+                    {t('members.withdraw')}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
+      </section>
+
+      <section className="space-y-3 rounded-lg border p-4">
+        <h2 className="text-lg font-semibold">{t('members.devices')}</h2>
+        <p className="text-sm text-muted-foreground">{t('members.devicesHelp')}</p>
+        <ul className="divide-y">
+          {devices
+            .filter((d) => !d.revoked_at)
+            .map((d) => (
+              <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <span>
+                  <span className="block">{d.name || d.platform || '?'}</span>
+                  <span className="block text-sm text-muted-foreground">
+                    {deviceOwner(d.user_id)}
+                    {d.blocked ? ` · ${t('members.blocked')}` : ''}
+                  </span>
+                </span>
+                <Button
+                  variant={d.blocked ? 'outline' : 'ghost'}
+                  size="sm"
+                  onClick={() => {
+                    if (d.blocked || window.confirm(t('members.blockConfirm'))) void act(() => client.blockDevice(farmId, d.id, !d.blocked), d.blocked ? t('members.unblocked') : t('members.blockedDone'));
+                  }}
+                >
+                  {d.blocked ? t('members.unblock') : t('members.block')}
+                </Button>
+              </li>
+            ))}
+        </ul>
+      </section>
+    </div>
+  );
+}
+
+function MemberRow({ member, self, onSave, onRemove }: { member: Member; self: boolean; onSave: (role: string, until?: string) => Promise<void>; onRemove: () => Promise<void> }) {
+  const { t } = useTranslation();
+  const [role, setRole] = useState(member.current.role);
+  const [until, setUntil] = useState(dayOf(member.current.valid_until));
+  const changed = role !== member.current.role || until !== dayOf(member.current.valid_until);
+  return (
+    <li className="space-y-2 py-3">
+      <div>
+        <span className="block font-medium">
+          {member.name}
+          {self ? ` (${t('members.you')})` : ''}
+        </span>
+        <span className="block text-sm text-muted-foreground">
+          {member.email ? `${member.email} · ` : ''}
+          {member.active ? t(`users.roles.${member.current.role}`, { defaultValue: member.current.role }) : t('members.ended')}
+          {member.current.valid_until && member.active ? ` · ${t('members.untilDate', { date: dayOf(member.current.valid_until) })}` : ''}
+        </span>
+      </div>
+      {!self ? (
+        <div className="flex flex-wrap items-end gap-2">
+          <NativeSelect aria-label={t('users.role')} value={role} onChange={(e) => setRole(e.target.value)} className="w-auto">
+            {ROLES.map((r) => (
+              <option key={r} value={r}>
+                {t(`users.roles.${r}`)}
+              </option>
+            ))}
+          </NativeSelect>
+          <Input aria-label={t('members.until')} type="date" value={until} onChange={(e) => setUntil(e.target.value)} className="h-11 w-auto text-base" />
+          <Button className="h-11" disabled={!changed} onClick={() => void onSave(role, endOfDay(until))}>
+            {t('common.save')}
+          </Button>
+          <Button
+            variant="ghost"
+            className="h-11"
+            onClick={() => {
+              if (window.confirm(t('members.removeConfirm', { name: member.name }))) void onRemove();
+            }}
+          >
+            {t('members.remove')}
+          </Button>
+        </div>
+      ) : null}
+    </li>
+  );
+}

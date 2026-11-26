@@ -13,3 +13,4 @@ Short records of decisions contributors will later ask "why is it like this?" ab
 | [0007](0007-native-app-storage.md) | Native apps keep the web storage for v0.1.0 | Accepted |
 | [0008](0008-tag-ocr-tesseract.md) | Read printed ear tags on the device with Tesseract | Withdrawn |
 | [0009](0009-sync-server.md) | Sync server: protocol, accounts and tenant isolation | Accepted |
+| [0010](0010-client-sync.md) | Client sync: optional connection, accounts on the device, authors and rejected events | Accepted |

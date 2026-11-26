@@ -150,3 +150,35 @@ if (existsSync(openapi)) {
   writeFileSync(target, goHeader + readFileSync(target, 'utf8').replace(/\r\n/g, '\n'));
 }
 console.log(`codegen: schemas -> ${path.relative(ROOT, GO_OUT).replaceAll('\\', '/')}/`);
+
+// TypeScript types of the API for the app's sync client (ADR 0010), from the same spec.
+if (existsSync(openapi)) {
+  const { load } = await import('js-yaml');
+  const spec = load(readFileSync(openapi, 'utf8'));
+  const toDefs = (node) => {
+    if (Array.isArray(node)) return node.map(toDefs);
+    if (!node || typeof node !== 'object') return node;
+    const out = {};
+    for (const [k, v] of Object.entries(node)) {
+      if (k.startsWith('x-')) continue;
+      out[k] = k === '$ref' && typeof v === 'string' ? v.replace('#/components/schemas/', '#/$defs/') : toDefs(v);
+    }
+    // OpenAPI 3.0 `nullable` isn't JSON Schema; the spec doesn't use it.
+    return out;
+  };
+  const schemas = toDefs(spec.components.schemas);
+  // Event bodies are typed by the core (FarmEvent); settings and manifests are free-form objects.
+  for (const name of ['Event', 'FarmSettings']) schemas[name] = { title: name, type: 'object', additionalProperties: true, description: schemas[name]?.description };
+  const root = {
+    title: 'ApiSchemas',
+    type: 'object',
+    additionalProperties: false,
+    properties: Object.fromEntries(Object.keys(schemas).map((n) => [n, { $ref: `#/$defs/${n}` }])),
+    $defs: Object.fromEntries(Object.entries(schemas).map(([n, s]) => [n, { ...s, title: n }])),
+  };
+  const apiTs = await compile(root, 'ApiSchemas', { ...options, additionalProperties: false, unreachableDefinitions: true });
+  const appOut = path.join(ROOT, 'app/src/data/generated');
+  mkdirSync(appOut, { recursive: true });
+  writeFileSync(path.join(appOut, 'api.ts'), `${HEADER.replace('from schema/.', 'from schema/api/openapi.yaml.')}\n${apiTs.trim()}\n`.replace(/\r\n/g, '\n'));
+  console.log('codegen: API types -> app/src/data/generated/api.ts');
+}

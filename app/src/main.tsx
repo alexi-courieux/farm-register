@@ -6,11 +6,12 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router';
 import wasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
-import { FarmProvider } from './data/farm-context';
-import { FarmStore } from './data/farm-store';
+import { FarmsManager } from './data/farms';
 import { IndexedDbFileStore } from './data/files';
 import { BUILT_IN_MODULES } from './data/modules';
 import { openSqlJs } from './data/sql';
+import { DeviceProvider } from './data/sync-context';
+import { SyncEngine } from './data/sync';
 import './i18n';
 import { registerModuleStrings } from './i18n/modules';
 import './index.css';
@@ -48,16 +49,21 @@ async function dropServiceWorker(): Promise<void> {
   if (navigator.serviceWorker.controller) window.location.reload();
 }
 
-const store = new FarmStore({ openDb: (data) => openSqlJs(data, wasmUrl), files: new IndexedDbFileStore(), modules: BUILT_IN_MODULES });
-void store.init();
+// The farms on this device, each in its own database, and their sync with a server (ADR 0010).
+const farms = new FarmsManager({ openDb: (data) => openSqlJs(data, wasmUrl), files: new IndexedDbFileStore(), modules: BUILT_IN_MODULES });
+const sync = new SyncEngine(farms);
+// An invitation link (/join?token=…, from the invitation email) opens the join screen.
+const joinToken = window.location.pathname === '/join' ? (new URLSearchParams(window.location.search).get('token') ?? undefined) : undefined;
+if (window.location.pathname === '/join') window.history.replaceState(null, '', '/');
+void farms.init(joinToken);
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');
 
 createRoot(root).render(
   <StrictMode>
-    <FarmProvider store={store}>
+    <DeviceProvider farms={farms} sync={sync} loading={<p className="p-8 text-center text-muted-foreground">…</p>}>
       <RouterProvider router={createBrowserRouter(routes)} />
-    </FarmProvider>
+    </DeviceProvider>
   </StrictMode>,
 );

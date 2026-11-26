@@ -7,6 +7,7 @@ The Go sync server: one binary with the web app built in, plus PostgreSQL ([ADR 
 | Package | |
 |---|---|
 | `cmd/farm-register` | `main`: settings, migrations, HTTP server. `farm-register migrate`, `version`, `healthcheck`. |
+| `cmd/farm-register-e2e` | The API for the app's sync tests: fresh database, emails readable over HTTP, a clock tests move. Localhost only, never deployed ([ADR 0010](../docs/adr/0010-client-sync.md)). |
 | `internal/api` | HTTP handlers and the farm access check. `generated/`: types from the OpenAPI spec (`pnpm codegen`). |
 | `internal/schema` | Event types and validation, from the same JSON Schemas as the app (`generated/`, copied by `pnpm codegen`). |
 | `internal/permissions` | The permission model (ADR 0005), the Go twin of `packages/core/src/permissions.ts`. |
@@ -28,6 +29,8 @@ docker run -d --name farm-pg -e POSTGRES_PASSWORD=dev -p 5432:5432 postgres:18-a
 cd server
 FARM_DATABASE_URL=postgres://postgres:dev@localhost:5432/postgres?sslmode=disable FARM_DEV_MAIL_LOG=true go run ./cmd/farm-register
 ```
+
+The app's sync tests run against the real server: `pnpm test:sync` (Go and Docker needed) starts a throwaway PostgreSQL and `cmd/farm-register-e2e`, then the Vitest and Playwright sync tests.
 
 The database tests use Docker through testcontainers. Without Docker they are skipped (with a message), or set `FARM_TEST_DATABASE_URL` to a superuser URL of a PostgreSQL to use instead.
 

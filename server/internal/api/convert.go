@@ -18,7 +18,16 @@ func toDevice(d store.Device) apitypes.Device {
 }
 
 func toFarm(f store.Farm) apitypes.Farm {
-	return apitypes.Farm{Id: f.ID, Name: f.Name, CreatedAt: f.CreatedAt}
+	farm := apitypes.Farm{Id: f.ID, Name: f.Name, CreatedAt: f.CreatedAt}
+	if f.Settings != nil {
+		settings := apitypes.FarmSettings(f.Settings)
+		farm.Settings = &settings
+	}
+	return farm
+}
+
+func toAuthor(a store.Author) apitypes.Author {
+	return apitypes.Author{AuthorId: a.AuthorID, Name: a.Name, UserId: a.UserID, UpdatedBy: a.UpdatedBy, UpdatedAt: a.UpdatedAt}
 }
 
 func (s *Server) toFarmAccess(f store.Farm, m store.Membership) apitypes.FarmAccess {

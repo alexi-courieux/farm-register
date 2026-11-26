@@ -17,6 +17,8 @@ type Farm struct {
 	Name      string
 	CreatedBy uuid.UUID
 	CreatedAt time.Time
+	// Settings every device needs (ADR 0010). Only read by Farm, nil elsewhere.
+	Settings json.RawMessage
 }
 
 // Membership is one period of a person's access to a farm.
@@ -167,12 +169,61 @@ func (q Q) InvitationByToken(ctx context.Context, tokenHash []byte) (Invitation,
 
 func (f F) Farm(ctx context.Context) (Farm, error) {
 	var fa Farm
-	err := f.tx.QueryRow(ctx, "SELECT id, name, created_by, created_at FROM farms WHERE id = $1", f.FarmID).Scan(&fa.ID, &fa.Name, &fa.CreatedBy, &fa.CreatedAt)
+	err := f.tx.QueryRow(ctx, "SELECT id, name, created_by, created_at, settings FROM farms WHERE id = $1", f.FarmID).Scan(&fa.ID, &fa.Name, &fa.CreatedBy, &fa.CreatedAt, &fa.Settings)
 	return fa, notFound(err)
 }
 
 func (f F) RenameFarm(ctx context.Context, name string) error {
 	_, err := f.tx.Exec(ctx, "UPDATE farms SET name = $2 WHERE id = $1", f.FarmID, name)
+	return err
+}
+
+// SetFarmSettings sets the settings of a farm just created, outside any farm transaction.
+func (q Q) SetFarmSettings(ctx context.Context, farmID uuid.UUID, settings json.RawMessage) error {
+	_, err := q.tx.Exec(ctx, "UPDATE farms SET settings = $2 WHERE id = $1", farmID, settings)
+	return err
+}
+
+// SetFarmSettings replaces the farm's shared settings (a JSON object).
+func (f F) SetFarmSettings(ctx context.Context, settings json.RawMessage) error {
+	_, err := f.tx.Exec(ctx, "UPDATE farms SET settings = $2 WHERE id = $1", f.FarmID, settings)
+	return err
+}
+
+// Author is a name in the farm's author directory: a profile id that recorded events on a
+// device before it had an account, and the account it was linked to, if any (ADR 0010).
+type Author struct {
+	AuthorID  uuid.UUID
+	Name      string
+	UserID    *uuid.UUID
+	UpdatedBy uuid.UUID
+	UpdatedAt time.Time
+}
+
+func (f F) Authors(ctx context.Context) ([]Author, error) {
+	rows, err := f.tx.Query(ctx, "SELECT author_id, name, user_id, updated_by, updated_at FROM farm_authors WHERE farm_id = $1 ORDER BY name, author_id", f.FarmID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Author, error) {
+		var a Author
+		err := r.Scan(&a.AuthorID, &a.Name, &a.UserID, &a.UpdatedBy, &a.UpdatedAt)
+		return a, err
+	})
+}
+
+func (f F) Author(ctx context.Context, id uuid.UUID) (Author, error) {
+	var a Author
+	err := f.tx.QueryRow(ctx, "SELECT author_id, name, user_id, updated_by, updated_at FROM farm_authors WHERE farm_id = $1 AND author_id = $2", f.FarmID, id).
+		Scan(&a.AuthorID, &a.Name, &a.UserID, &a.UpdatedBy, &a.UpdatedAt)
+	return a, notFound(err)
+}
+
+// PutAuthor names a profile id, or renames it, and links it to an account or not.
+func (f F) PutAuthor(ctx context.Context, a Author) error {
+	_, err := f.tx.Exec(ctx, `INSERT INTO farm_authors (farm_id, author_id, name, user_id, updated_by) VALUES ($1, $2, $3, $4, $5)
+		ON CONFLICT (farm_id, author_id) DO UPDATE SET name = EXCLUDED.name, user_id = EXCLUDED.user_id, updated_by = EXCLUDED.updated_by, updated_at = now()`,
+		f.FarmID, a.AuthorID, a.Name, a.UserID, a.UpdatedBy)
 	return err
 }
 

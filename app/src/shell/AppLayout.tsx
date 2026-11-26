@@ -5,6 +5,7 @@ import { NavLink, Outlet } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { useCan, useFarm, useFarmStore } from '@/data/farm-context';
+import { useSyncStatus } from '@/data/sync-context';
 import { useRecordableTypes } from '@/features/events/RecordEventPage';
 import { useReminderNotifications } from '@/features/reminders/notifications';
 import { useLabels } from '@/lib/labels';
@@ -32,6 +33,31 @@ export function useSecondaryLinks(): { to: string; label: string }[] {
 }
 
 /**
+ * The farm's sync state in the header, only for a farm on a server: synced, waiting (offline or
+ * not sent yet), or entries the server refused that need a look.
+ */
+function SyncBadge() {
+  const { t } = useTranslation();
+  const { syncServer, pending, rejected } = useFarm();
+  const status = useSyncStatus();
+  if (!syncServer) return null;
+  const [text, tone, to] = rejected.length
+    ? [t('sync.badge.review', { count: rejected.length }), 'text-amber-800 dark:text-amber-200', '/review']
+    : status.state === 'error'
+      ? [t('sync.badge.error'), 'text-destructive', '/settings']
+      : status.state === 'offline'
+        ? [pending ? t('sync.badge.offlinePending', { count: pending }) : t('sync.badge.offline'), 'text-muted-foreground', '/settings']
+        : pending || status.state === 'syncing'
+          ? [t('sync.badge.syncing'), 'text-muted-foreground', '/settings']
+          : [t('sync.badge.synced'), 'text-muted-foreground', '/settings'];
+  return (
+    <NavLink to={to} className={cn('shrink-0 text-xs font-medium underline-offset-2 hover:underline', tone)} aria-live="polite">
+      {text}
+    </NavLink>
+  );
+}
+
+/**
  * App shell. Phones get a bottom tab bar with "Record" in thumb reach; wider screens a
  * top bar. The header always shows who is recording, so a shared phone never records
  * under the wrong name.
@@ -49,7 +75,10 @@ export function AppLayout() {
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-[var(--safe-top)] z-10 border-b bg-background">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-2">
-          <span className="truncate text-lg font-semibold">{farm?.name ?? t('app.name')}</span>
+          <span className="flex min-w-0 items-baseline gap-2">
+            <span className="truncate text-lg font-semibold">{farm?.name ?? t('app.name')}</span>
+            <SyncBadge />
+          </span>
           {currentUser ? (
             canSwitch ? (
               <Button variant="outline" className="h-11 shrink-0" onClick={() => store.signOut()} aria-label={t('users.switchNamed', { name: currentUser.name })}>

@@ -133,10 +133,26 @@ type AuditPage struct {
 	NextBefore *int64       `json:"next_before,omitempty"`
 }
 
+// Author defines model for Author.
+type Author struct {
+	AuthorId  openapi_types.UUID `json:"author_id"`
+	Name      string             `json:"name"`
+	UpdatedAt time.Time          `json:"updated_at"`
+	UpdatedBy openapi_types.UUID `json:"updated_by"`
+
+	// UserId The account this profile was linked to.
+	UserId *openapi_types.UUID `json:"user_id,omitempty"`
+}
+
 // CreateFarmRequest defines model for CreateFarmRequest.
 type CreateFarmRequest struct {
 	Id   openapi_types.UUID `json:"id"`
 	Name string             `json:"name"`
+
+	// Settings What every device of the farm needs (ADR 0010): country, holding number, the register
+	// cover's address and holder. Given by GET /v1/farms/{farmId} (not in the list of /v1/me).
+	// At most 16 KB.
+	Settings *FarmSettings `json:"settings,omitempty"`
 }
 
 // CreateInvitationRequest defines model for CreateInvitationRequest.
@@ -229,6 +245,11 @@ type Farm struct {
 	CreatedAt time.Time          `json:"created_at"`
 	Id        openapi_types.UUID `json:"id"`
 	Name      string             `json:"name"`
+
+	// Settings What every device of the farm needs (ADR 0010): country, holding number, the register
+	// cover's address and holder. Given by GET /v1/farms/{farmId} (not in the list of /v1/me).
+	// At most 16 KB.
+	Settings *FarmSettings `json:"settings,omitempty"`
 }
 
 // FarmAccess defines model for FarmAccess.
@@ -262,6 +283,11 @@ type FarmModule struct {
 	UpdatedBy openapi_types.UUID `json:"updated_by"`
 	Version   string             `json:"version"`
 }
+
+// FarmSettings What every device of the farm needs (ADR 0010): country, holding number, the register
+// cover's address and holder. Given by GET /v1/farms/{farmId} (not in the list of /v1/me).
+// At most 16 KB.
+type FarmSettings = json.RawMessage
 
 // Invitation defines model for Invitation.
 type Invitation struct {
@@ -367,6 +393,14 @@ type PushResult struct {
 // PushResultStatus defines model for PushResult.Status.
 type PushResultStatus string
 
+// PutAuthorRequest defines model for PutAuthorRequest.
+type PutAuthorRequest struct {
+	Name string `json:"name"`
+
+	// UserId Link the profile to this member's account. Omit to leave it unlinked.
+	UserId *openapi_types.UUID `json:"user_id,omitempty"`
+}
+
 // ServerInfo defines model for ServerInfo.
 type ServerInfo struct {
 	SignIn  []ServerInfoSignIn `json:"sign_in"`
@@ -397,9 +431,14 @@ type SetMemberRequest struct {
 	ValidUntil *time.Time `json:"valid_until,omitempty"`
 }
 
-// UpdateFarmRequest defines model for UpdateFarmRequest.
+// UpdateFarmRequest Give the name, the settings or both. Settings replace the previous ones.
 type UpdateFarmRequest struct {
-	Name string `json:"name"`
+	Name *string `json:"name,omitempty"`
+
+	// Settings What every device of the farm needs (ADR 0010): country, holding number, the register
+	// cover's address and holder. Given by GET /v1/farms/{farmId} (not in the list of /v1/me).
+	// At most 16 KB.
+	Settings *FarmSettings `json:"settings,omitempty"`
 }
 
 // UpdateMeRequest defines model for UpdateMeRequest.
@@ -454,6 +493,9 @@ type PostV1FarmsJSONRequestBody = CreateFarmRequest
 
 // PatchV1FarmsFarmIdJSONRequestBody defines body for PatchV1FarmsFarmId for application/json ContentType.
 type PatchV1FarmsFarmIdJSONRequestBody = UpdateFarmRequest
+
+// PutV1FarmsFarmIdAuthorsAuthorIdJSONRequestBody defines body for PutV1FarmsFarmIdAuthorsAuthorId for application/json ContentType.
+type PutV1FarmsFarmIdAuthorsAuthorIdJSONRequestBody = PutAuthorRequest
 
 // PostV1FarmsFarmIdEventsJSONRequestBody defines body for PostV1FarmsFarmIdEvents for application/json ContentType.
 type PostV1FarmsFarmIdEventsJSONRequestBody = PushRequest

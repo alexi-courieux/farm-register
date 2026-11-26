@@ -5,6 +5,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -53,6 +54,9 @@ type Options struct {
 	Logger  *slog.Logger
 	// Now replaces the clock in tests.
 	Now func() time.Time
+	// SignInLimit replaces the sign-in requests allowed per client address in 15 minutes (30),
+	// for the end-to-end test server where every client is localhost.
+	SignInLimit int
 }
 
 func New(o Options) (*Server, error) {
@@ -62,7 +66,7 @@ func New(o Options) (*Server, error) {
 	}
 	s := &Server{
 		cfg: o.Config, store: o.Store, mailer: o.Mailer, files: o.Storage, log: o.Logger, core: core,
-		limiter:    newLimiter(30, 15*time.Minute),
+		limiter:    newLimiter(cmp.Or(o.SignInLimit, 30), 15*time.Minute),
 		registries: map[[32]byte]*schema.Registry{},
 	}
 	clock := o.Now
@@ -102,6 +106,8 @@ func (s *Server) Handler(web http.Handler) http.Handler {
 	}
 	farm("GET /v1/farms/{farmId}", "", s.getFarm)
 	farm("PATCH /v1/farms/{farmId}", "farm.settings", s.patchFarm)
+	farm("GET /v1/farms/{farmId}/authors", "register.read", s.listAuthors)
+	farm("PUT /v1/farms/{farmId}/authors/{authorId}", "members.manage", s.putAuthor)
 	farm("GET /v1/farms/{farmId}/members", "register.read", s.listMembers)
 	farm("PUT /v1/farms/{farmId}/members/{userId}", "members.manage", s.setMember)
 	farm("DELETE /v1/farms/{farmId}/members/{userId}", "members.manage", s.removeMember)
@@ -157,6 +163,10 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 	}
 	if errors.Is(err, store.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "not_found", "Not found")
+		return
+	}
+	if errors.Is(err, context.Canceled) && r.Context().Err() != nil {
+		// The client went away (an app closed mid-sync): nothing to answer, nothing wrong here.
 		return
 	}
 	s.log.Error("request failed", "method", r.Method, "path", r.URL.Path, "err", err)
