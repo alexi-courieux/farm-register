@@ -71,13 +71,16 @@ func run(log *slog.Logger, args []string) error {
 
 	var mailer mail.Mailer = mail.None{}
 	switch {
+	case cfg.DevMailLog:
+		log.Warn("FARM_DEV_MAIL_LOG is on: emails, sign-in codes included, go to this log instead of being sent")
+		if cfg.SMTPURL != "" {
+			log.Warn("FARM_SMTP_URL is ignored while FARM_DEV_MAIL_LOG is on: no email is sent")
+		}
+		mailer = mail.Log{Logger: log}
 	case cfg.SMTPURL != "":
 		if mailer, err = mail.NewSMTP(cfg.SMTPURL, cfg.MailFrom); err != nil {
 			return err
 		}
-	case cfg.DevMailLog:
-		log.Warn("FARM_DEV_MAIL_LOG is on: emails, sign-in codes included, go to this log instead of being sent")
-		mailer = mail.Log{Logger: log}
 	default:
 		log.Warn("no FARM_SMTP_URL: this server can't send sign-in codes")
 	}

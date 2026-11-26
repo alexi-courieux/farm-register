@@ -34,7 +34,7 @@ type Config struct {
 	// MailFrom is the sender address (FARM_MAIL_FROM).
 	MailFrom string
 	// DevMailLog prints emails, sign-in codes included, to the log instead of sending them
-	// (FARM_DEV_MAIL_LOG=true). For development only.
+	// (FARM_DEV_MAIL_LOG=true), even if SMTPURL is set. For development only.
 	DevMailLog bool
 	// TrustProxy takes the client address from X-Forwarded-For, behind a reverse proxy (FARM_TRUST_PROXY=true).
 	TrustProxy bool
@@ -68,9 +68,6 @@ func FromEnv() (Config, error) {
 	}
 	if c.TrustProxy, err = boolEnv("FARM_TRUST_PROXY"); err != nil {
 		problems = append(problems, err.Error())
-	}
-	if c.DevMailLog && c.SMTPURL != "" {
-		problems = append(problems, "set FARM_SMTP_URL or FARM_DEV_MAIL_LOG, not both (with both, it isn't clear where sign-in codes go)")
 	}
 	if c.SMTPURL != "" {
 		if u, err := url.Parse(c.SMTPURL); err != nil || (u.Scheme != "smtp" && u.Scheme != "smtps") || u.Host == "" {
