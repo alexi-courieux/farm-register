@@ -469,20 +469,6 @@
     "notFound": "Aucun animal avec ce numéro : {{query}}",
     "tapOne": "Plusieurs animaux correspondent à {{query}} : touchez le bon."
   },
-  "readTag": {
-    "button": "Scanner la boucle",
-    "reading": "Lecture de la boucle…",
-    "read": "Numéro lu : {{number}}. Vérifiez-le avant de choisir l'animal.",
-    "others": "Ou peut-être :",
-    "nothing": "Aucun numéro lu. Tenez la boucle à plat dans le cadre, bien éclairée, ou tapez le numéro.",
-    "failed": "Impossible de lire la boucle. Tapez le numéro.",
-    "scanTitle": "Scanner la boucle",
-    "hint": "Tenez la boucle à plat dans le cadre, chiffres à l'endroit.",
-    "seen": "Lecture… {{number}}",
-    "noCamera": "Impossible d'ouvrir la caméra. Prenez une photo, ou tapez le numéro.",
-    "lamp": "Lampe",
-    "photoInstead": "Prendre une photo"
-  },
   "reasons": {
     "typo": "Erreur de saisie",
     "wrongAnimal": "Mauvais animal",

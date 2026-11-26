@@ -1,6 +1,6 @@
 # 0008. Read printed ear tags on the device with Tesseract
 
-- Status: Accepted
+- Status: Withdrawn (2026-11-26, see the end)
 - Date: 2026-11-26
 
 ## Context
@@ -25,3 +25,11 @@ Use **Tesseract** through `tesseract.js` 7.0.0 (Apache-2.0), its WebAssembly cor
 - The single SIMD core needs WebAssembly SIMD (Chrome / Android WebView 91+, Safari 16.4+). On older WebViews, reading a tag fails with a message; typing still works.
 - **Accuracy on real tags is barely measured:** three photos of French goat tags: the photo path ranks the right ID first on a three-tag picture ("FR / 999 999 / 12361") and on a small, worn, 17°-tilted tag ("FR / 655 191 / 12007"), but second on a close-up of one tag (a 9 read as 7 wins one vote), which is why the live scan collects many frames. The e2e test `app/e2e/phase4-read-tag.spec.ts` scans a drawn tag through a fake camera and reads a tilted close-up photo. The field test must try real tags (dirty, curved, in a barn) and their timing on mid-range phones.
 - Only Latin digits and `FR` are read. Another country's tags need its prefix added to the allowed characters (from its module's identifier formats).
+
+## Withdrawn (2026-11-26)
+Built (commits `5fcb2d7` to `102259d` on `mvp`), tried on a Galaxy S24+ with real tags, then **removed from the app**: it was not reliable enough on simple cases. On three real photos, a clean close-up of one tag still ranked a misread first, and every fix for one tag (thresholds, sizes, levelling) made another read worse. The live scan worked technically but could not make up for single-frame misreads. A wrong number that looks right is worse than no number, so finding an animal stays typing and stick readers. The code is in Git history if this comes back.
+
+What was learned, for a next attempt:
+- Tesseract is a document reader: it reads the big, thick work number poorly at full size, misses a lone "FR", and needs heavy preprocessing (adaptive threshold, removing the tag's edges, levelling) before it reads anything on a yellow tag.
+- tesseract.js encodes a canvas with `toBlob`, which Chrome runs in idle time: with camera video playing, each read waited about 4 s. Give it raw pixels (a PGM).
+- A next attempt would need an engine trained for scene text or digits (an OSI-licensed model, or a store-only ML Kit build with its own ADR), and a set of real tag photos to measure against before building UI.

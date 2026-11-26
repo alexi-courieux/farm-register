@@ -11,4 +11,4 @@ Short records of decisions contributors will later ask "why is it like this?" ab
 | [0005](0005-permission-model.md) | Permission model | Accepted |
 | [0006](0006-event-schemas-and-corrections.md) | Event schemas, codegen and corrections | Accepted |
 | [0007](0007-native-app-storage.md) | Native apps keep the web storage for v0.1.0 | Accepted |
-| [0008](0008-tag-ocr-tesseract.md) | Read printed ear tags on the device with Tesseract | Accepted |
+| [0008](0008-tag-ocr-tesseract.md) | Read printed ear tags on the device with Tesseract | Withdrawn |

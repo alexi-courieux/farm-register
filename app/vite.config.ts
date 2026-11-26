@@ -2,13 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { existsSync, readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
-import { gunzipSync } from 'node:zlib';
 import { fileURLToPath, URL } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
 
@@ -20,35 +16,6 @@ import { defineConfig } from 'vitest/config';
 const certDir = fileURLToPath(new URL('./.certs/', import.meta.url));
 const https = existsSync(`${certDir}server.key`) ? { key: readFileSync(`${certDir}server.key`), cert: readFileSync(`${certDir}server.crt`) } : undefined;
 
-/**
- * Tag OCR (ADR 0008): Tesseract's worker, one WebAssembly core (SIMD, LSTM only) and the English
- * data, served under ocr/ at fixed names so the app works offline and fetches nothing from a CDN.
- * The data is stored uncompressed: a static server may label a .gz file as gzip-encoded.
- */
-function ocrAssets(): Plugin {
-  const require = createRequire(import.meta.url);
-  const core = dirname(require.resolve('tesseract.js-core/package.json', { paths: [dirname(require.resolve('tesseract.js'))] }));
-  const files: Record<string, () => Buffer> = {
-    'ocr/worker.min.js': () => readFileSync(require.resolve('tesseract.js/dist/worker.min.js')),
-    'ocr/tesseract-core-simd-lstm.wasm.js': () => readFileSync(`${core}/tesseract-core-simd-lstm.wasm.js`),
-    'ocr/eng.traineddata': () => gunzipSync(readFileSync(require.resolve('@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz'))),
-  };
-  return {
-    name: 'ocr-assets',
-    configureServer(server) {
-      server.middlewares.use((req, res, next) => {
-        const file = files[(req.url ?? '').split('?')[0]?.slice(1) ?? ''];
-        if (!file) return next();
-        res.setHeader('Content-Type', req.url?.endsWith('.js') ? 'text/javascript' : 'application/octet-stream');
-        res.end(file());
-      });
-    },
-    generateBundle() {
-      for (const [fileName, read] of Object.entries(files)) this.emitFile({ type: 'asset', fileName, source: read() });
-    },
-  };
-}
-
 export default defineConfig(({ mode, isPreview }) => ({
   // Listen on the local network too, to try the app on a phone (same Wi-Fi). The preview
   // reuses these settings: it stays plain HTTP (the e2e tests) unless in mode "phone".
@@ -56,7 +23,6 @@ export default defineConfig(({ mode, isPreview }) => ({
   plugins: [
     react(),
     tailwindcss(),
-    ocrAssets(),
     // Offline after the first visit: the app shell and the SQLite WebAssembly file are precached.
     VitePWA({
       registerType: 'autoUpdate',
@@ -82,11 +48,8 @@ export default defineConfig(({ mode, isPreview }) => ({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,wasm,png}'],
-        // Tag OCR (7 MB) is cached the first time it is used, not with the app shell.
-        globIgnores: ['ocr/**'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         navigateFallback: '/index.html',
-        runtimeCaching: [{ urlPattern: ({ url }) => url.pathname.startsWith('/ocr/'), handler: 'CacheFirst', options: { cacheName: 'ocr' } }],
       },
     }),
   ],
