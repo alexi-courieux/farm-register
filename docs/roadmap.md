@@ -218,7 +218,7 @@ Notes from building it:
 
 **Status:** in progress (branch `mvp`). Done so far:
 - **Android app** (Capacitor 8, `app/android/`): the debug APK builds and runs on a Pixel 9 emulator and on a real phone (Galaxy S24+, Android, French locale, installed over Wi-Fi debugging); `pnpm android:smoke` drives it over CDP (setup, register a goat, kill and restart, data kept, backup opens the share sheet) and passes on both. How to build: `docs/android.md`.
-- **Storage:** the native apps keep the web storage (sql.js in the WebView) for v0.1.0; the native SQLite plugin waits for a measured need ([ADR 0007](adr/0007-native-app-storage.md)). Measure start-up and save time on the field-test herd.
+- **Storage:** the native apps keep the web storage (sql.js in the WebView) for v0.1.0; the native SQLite plugin waits for a measured need ([ADR 0007](adr/0007-native-app-storage.md)). Measured with `pnpm android:bench` on a generated year (200 does, 2,590 events): cold start 1.0 s, save 0.3 s; 1,000 does (12,244 events): 1.3 s and 0.45 s. No need for native SQLite; to confirm on a mid-range phone in the field test.
 - Reminders become **local notifications** at 8:00 on their due day. Photos from forms use the camera (Android asks the first time).
 - **Icons:** PWA (any, maskable, Apple touch) and Android adaptive launcher icons from one mark (`pnpm --filter @farm-register/app icons`).
 - Edge to edge on Android 15+: no `viewport-fit=cover`, so Capacitor keeps the WebView clear of the system bars.

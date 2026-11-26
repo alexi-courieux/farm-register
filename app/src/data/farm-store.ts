@@ -28,6 +28,19 @@ import { migrate } from './migrations.ts';
 import type { SqlDriver } from './sql.ts';
 import { toLocalIso } from './time.ts';
 
+/**
+ * Times a step with the User Timing API (`farm:<name>` entries): visible in the browser's
+ * performance panel, and read by the device benchmark (`pnpm android:bench`).
+ */
+function measure<T>(name: string, fn: () => T): T {
+  const start = performance.now();
+  const done = () => void performance.measure(`farm:${name}`, { start });
+  const result = fn();
+  if (result instanceof Promise) return result.finally(done) as T;
+  done();
+  return result;
+}
+
 export interface Farm {
   id: string;
   name: string;
@@ -184,7 +197,7 @@ export class FarmStore {
   async init(): Promise<void> {
     try {
       const saved = await this.options.files.get(DB_KEY);
-      this.db = await this.options.openDb(saved instanceof Uint8Array ? saved : undefined);
+      this.db = await measure('open', () => this.options.openDb(saved instanceof Uint8Array ? saved : undefined));
       const applied = migrate(this.sql, () => this.nowIso());
       this.deviceId = this.setting('device_id') ?? uuidv7(this.now().getTime());
       if (!this.setting('device_id')) this.setSetting('device_id', this.deviceId);
@@ -204,7 +217,7 @@ export class FarmStore {
   }
 
   private async persist(): Promise<void> {
-    await this.options.files.put(DB_KEY, this.sql.export());
+    await measure('persist', () => this.options.files.put(DB_KEY, this.sql.export()));
   }
 
   /** Reloads everything from SQLite and rebuilds the projection. */
@@ -219,7 +232,7 @@ export class FarmStore {
     const manifests = this.options.modules.filter((m) => enabledModules.includes(m.id));
     const registry = createRegistry(manifests);
     this.validator = createValidator(registry);
-    const events = this.sql.all<EventRow>('SELECT * FROM events WHERE farm_id = ? ORDER BY seq', [farm.id]).map(rowToEvent);
+    const events = measure('load_events', () => this.sql.all<EventRow>('SELECT * FROM events WHERE farm_id = ? ORDER BY seq', [farm.id]).map(rowToEvent));
     const users = this.sql
       .all<{ id: string; name: string; role: string; pin_hash: string | null; disabled_at: string | null }>('SELECT * FROM local_users WHERE farm_id = ? ORDER BY created_at', [farm.id])
       .map((u) => ({ id: u.id, name: u.name, role: u.role, hasPin: !!u.pin_hash, ...(u.disabled_at ? { disabled_at: u.disabled_at } : {}) }));
@@ -233,7 +246,7 @@ export class FarmStore {
     const doneReminders = JSON.parse(this.setting('reminders_done') ?? '[]') as string[];
     const imports = JSON.parse(this.setting('imports') ?? '[]') as ImportBatch[];
     const lastExports = JSON.parse(this.setting('last_exports') ?? '{}') as Record<string, string>;
-    this.set({ status: 'ready', farm, doneReminders, imports, lastExports, enabledModules, modules: registry.modules, registry, events, users, currentUser, projection: project(events, registry) });
+    this.set({ status: 'ready', farm, doneReminders, imports, lastExports, enabledModules, modules: registry.modules, registry, events, users, currentUser, projection: measure('project', () => project(events, registry)) });
   }
 
   /** Rebuilds the projection from the log (the "rebuild" action in settings). */
@@ -415,6 +428,7 @@ export class FarmStore {
 
     const errors: DraftIssue[] = [];
     const warnings: DraftIssue[] = [];
+    const validateStart = performance.now();
     for (const [i, e] of events.entries()) {
       const auth = authorizeEvent(e, { role: currentUser.role }, registry, { getEvent });
       if (!auth.ok) return { ok: false, reason: 'forbidden', errors: [{ code: auth.reason, message: `Not allowed (${auth.scope ?? auth.reason})` }] };
@@ -432,6 +446,7 @@ export class FarmStore {
         for (const o of birth['offspring'] as { id: string }[]) if (dam) batchSpecies.set(o.id, dam);
       }
     }
+    performance.measure('farm:validate', { start: validateStart });
     if (errors.length) return { ok: false, reason: 'invalid', errors };
     if (options.dryRun) return { ok: true, events, warnings };
 
@@ -445,7 +460,7 @@ export class FarmStore {
     });
     await this.persist();
     const all = [...log, ...events];
-    this.set({ events: all, projection: project(all, registry) });
+    this.set({ events: all, projection: measure('project', () => project(all, registry)) });
     return { ok: true, events, warnings };
   }
 

@@ -57,11 +57,15 @@ const restoreLanguage = (p) =>
     if (value === null) localStorage.removeItem(key);
     else localStorage.setItem(key, value);
   }, [LANGUAGE_KEY, savedLanguage]);
-if (savedLanguage !== 'en') {
-  await page.evaluate((key) => localStorage.setItem(key, 'en'), LANGUAGE_KEY);
-  await page.reload();
-  await page.getByRole('heading', { level: 1 }).first().waitFor({ timeout: 60_000 });
+// Called after each launch: the WebView writes localStorage lazily, so a force-stop can lose it.
+async function useEnglish(p) {
+  await p.getByRole('heading', { level: 1 }).first().waitFor({ timeout: 60_000 });
+  if ((await p.evaluate((key) => localStorage.getItem(key), LANGUAGE_KEY)) === 'en') return;
+  await p.evaluate((key) => localStorage.setItem(key, 'en'), LANGUAGE_KEY);
+  await p.reload();
+  await p.getByRole('heading', { level: 1 }).first().waitFor({ timeout: 60_000 });
 }
+await useEnglish(page);
 try {
   if (await page.getByLabel('Farm name').count()) {
     await step('set up the farm', async () => {
@@ -83,6 +87,7 @@ try {
   await browser.close();
 
   ({ browser, page } = await launch());
+  await useEnglish(page);
   await step('still there after the app was killed and restarted', async () => {
     const find = page.getByRole('searchbox', { name: 'Find an animal' });
     await find.fill(id, { timeout: 60_000 });

@@ -19,3 +19,13 @@ Phase 4 wraps the web app in Capacitor for Android and iOS. The roadmap planned 
 - One storage code path for web, Android and iOS, already covered by the unit and e2e tests.
 - The whole database file is written on each save. Fine for a few thousand events; to measure in the Phase 4 field test (start-up time and save time on a 200-animal herd with a year of records).
 - iOS WebKit has had storage limits and eviction in Safari, but not for data of an installed app. To check on a real iPhone before release.
+
+## Measurements (2026-11-26)
+`pnpm android:bench` (`app/e2e-android/bench.mjs`) restores a generated year on a goat farm (`herd.ts`: mating, scans, kidding, tags, sales, weighings, vaccinations, treatments, deaths) and times the debug build on a Galaxy S24+ (Android, Wi-Fi debugging). Medians; "store" is the `farm:*` User Timing marks in `FarmStore`.
+
+| Herd | Events | Cold start: tap to farm screen | of which store (open, load, project) | Save: tap to animal shown | of which validate, persist, project |
+|---|---|---|---|---|---|
+| 200 does (545 animals over the year) | 2,590 | 1.04 s | 26 + 51 + 27 ms | 276 ms | 7 + 17 + 15 ms |
+| 1,000 does (2,667 animals) | 12,244 | 1.34 s | 28 + 174 + 170 ms | 449 ms | 7 + 46 + 116 ms |
+
+The database file (2.3 MiB of WebView storage at 200 does, 3.4 MiB at 1,000) is not the bottleneck: writing it on each save takes 17–46 ms. **No measured need for native SQLite**: the decision stands. What grows first is the full re-projection after each save (linear in the log); if a herd gets there, projecting only the subjects of the new events is the change to make, not the storage. The field test still has to confirm this on mid-range phones, which are slower than the S24+.
