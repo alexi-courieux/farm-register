@@ -228,7 +228,7 @@ Notes from building it:
 - **iOS:** needs a Mac with Xcode (`npx cap add ios`).
 - **BLE reader mode and camera OCR:** need the reader models farmers use (1–2 to test) and a real phone. Keyboard mode already works in the Android app (the reader pairs as a keyboard).
 - **Release signing and store tracks:** need a Play Console account (and Apple developer account), then `release-mobile.yml` (CI is off for now). The app id `org.farmregister.app` is a placeholder until then.
-- **Field test with 1–3 farms**, then **tag v0.1.0**: the maintainer's call.
+- **Field test with 1–3 farms**, then **tag v0.1.0**: the maintainer's call. Interview guide (two visits: install and baseline, then a debrief with the PDF register, phone speed, value and price): [`docs/research/2026-11-26-guide-test-terrain.md`](research/2026-11-26-guide-test-terrain.md).
 
 - Capacitor Android/iOS projects, camera (photo attachments, OCR), Bluetooth (RFID reader BLE mode, test with 1–2 common reader models), `@capacitor/local-notifications`, icons, `release-mobile.yml`, internal testing tracks.
 - Field test with 1–3 farms, starting from their real herd imported in Phase 3.
