@@ -809,5 +809,8 @@
     "stillInvalid": "This entry is still incomplete or wrong. Record it again from the animal's page.",
     "fields": "To check: {{fields}}",
     "dismissConfirm": "Dismiss this entry? It will not be in the register."
+  },
+  "plugins": {
+    "codeMissing": "This page's code is missing from the app."
   }
 }

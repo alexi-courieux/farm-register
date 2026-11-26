@@ -42,7 +42,8 @@ function applyOp(data: Record<string, unknown>, op: ProjectionOp, event: FarmEve
       if (typeof v !== 'number' || Number.isNaN(v)) return;
       const current = data[op.field];
       if (typeof current !== 'number') data[op.field] = v;
-      else if (op.op === 'sum') data[op.field] = current + v;
+      // Rounded to 9 decimals: 2.5 + 3.1 + 2.8 is 8.4, not 8.399999999999999.
+      else if (op.op === 'sum') data[op.field] = Math.round((current + v) * 1e9) / 1e9;
       else data[op.field] = op.op === 'min' ? Math.min(current, v) : Math.max(current, v);
       return;
     }

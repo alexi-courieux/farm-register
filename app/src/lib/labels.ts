@@ -13,7 +13,8 @@ export interface Labels {
   breed(species: string, breed: string | undefined): string;
   eventType(type: string): string;
   field(type: string, field: string): string;
-  enumValue(field: string, value: string): string;
+  /** With `type`, a module's own value labels come first (`enum.<field>.<value>` in its strings). */
+  enumValue(field: string, value: string, type?: string): string;
   module(moduleId: string, key: string): string;
   user(id: string): string;
   date(value: string | undefined): string;
@@ -47,7 +48,11 @@ export function useLabels(): Labels {
         const ns = namespaceOf(type);
         return ns === 'core' ? t(`fields.${field}`, { defaultValue: field }) : t(`field.${field}`, { ns: moduleNamespace(ns), defaultValue: t(`fields.${field}`, { defaultValue: field }) });
       },
-      enumValue: (field, value) => t(`enum.${field}.${value}`, { defaultValue: value }),
+      enumValue: (field, value, type) => {
+        const ns = type ? namespaceOf(type) : 'core';
+        const core = t(`enum.${field}.${value}`, { defaultValue: value });
+        return ns === 'core' ? core : t(`enum.${field}.${value}`, { ns: moduleNamespace(ns), defaultValue: core });
+      },
       module: (moduleId, key) => t(key, { ns: moduleNamespace(moduleId), defaultValue: key }),
       user: (id) => authorNames[id] ?? t('common.unknownUser'),
       weight: (value) => kg.format(value),

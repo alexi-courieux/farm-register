@@ -102,6 +102,23 @@ export interface FieldRequirement {
   source?: string;
 }
 
+/**
+ * A check against the current state of the event's animals (contract addition of Phase 7,
+ * ADR 0003): the entry is flagged when its date is on or before the date found at `path` in an
+ * animal's state, e.g. milk recorded while `withdrawal.milk_until` hasn't passed. Animals only:
+ * a group's members aren't known to the validator.
+ */
+export interface StateCheck {
+  eventType: string;
+  /** A date (YYYY-MM-DD) in the animal's state, e.g. `withdrawal.milk_until`. */
+  untilDate: string;
+  severity: 'error' | 'warning';
+  /** i18n key of the module, may use `{{date}}`. */
+  message: I18nKey;
+  /** Only when the payload field holds one of these values (e.g. milk that goes to the tank). */
+  when?: { field: string; in: readonly JsonPrimitive[] };
+}
+
 /** Where a projection reads a value: a dot path into the event (`payload.volume_l`, `occurred_at`), or a literal. */
 export type ValueRef = { path: string } | { literal: JsonValue };
 
@@ -175,9 +192,21 @@ export interface RecordTableTab {
   columns: readonly RecordField[];
 }
 
+/**
+ * A navigation tab whose page is the module's own code, run sandboxed in an iframe and talking
+ * to the app only through the RPC API (rpc.ts) with the manifest's `permissions` (Phase 7).
+ */
+export interface CodeTab {
+  id: string;
+  title: I18nKey;
+  /** The code entry of the plugin package that draws the page. */
+  entry: string;
+}
+
 export interface Contributions {
   animalPanels?: readonly AnimalPanel[];
   navTabs?: readonly RecordTableTab[];
+  codeTabs?: readonly CodeTab[];
 }
 
 /**
@@ -276,6 +305,7 @@ export interface ModuleManifest {
   species?: readonly SpeciesDefinition[];
   identifiers?: readonly IdentifierFormat[];
   requirements?: readonly FieldRequirement[];
+  stateChecks?: readonly StateCheck[];
   projections?: readonly DeclarativeProjection[];
   reminders?: readonly ReminderRule[];
   exports?: readonly ExportDefinition[];

@@ -314,6 +314,8 @@ Notes from building it:
 
 ## Phase 7: `dairy` module, the first production module (1–2 weekends)
 
+**Status:** built (on `master`), decisions in [ADR 0003](adr/0003-module-contract-v1.md). Turn it on in Settings ("Dairy"). Milk recorded per animal or group and milking (litres, destination), start of lactation, drying off from the core; panels "Milk" and "Lactation" on the animal page, a "Milk" table; milk sent to the tank during a milk withdrawal is flagged (`stateChecks`, new in the contract). The **"Lactation curve" tab is the module's own code in a sandboxed iframe** (opaque origin, no network, one MessagePort; every call checked by `app/src/shell/plugins/host.ts`), drawn with the new MIT `packages/plugin-ui`. Tests: core dairy projections and the withdrawal check, host refusals (no permission, other namespaces, contacts, a viewer appending), and a Playwright test that records milk and reads the curve inside the sandbox. The contract stays at `apiVersion` 0 until it is frozen (Phase 7b or now).
+
 - Events `dairy.milk_recorded` (per animal or per group, per milking) and `dairy.lactation_started/ended`. All of them use the `production.write` scope.
 - Projections: lactation curve, daily and period totals, plus drying-off from the core.
 - Cross-module rule: block or flag milk from animals with an active milk withdrawal (reads core `treatment` projections through declared permissions).

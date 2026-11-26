@@ -66,7 +66,7 @@ export function FieldInput({ eventType, field, value, onChange, error, hiddenVal
     return (
       <ChoiceButtons
         legend={label}
-        options={schema.enum.filter((v) => !hiddenValues.includes(v) && !(name === 'sex' && v === 'unknown' && str !== 'unknown')).map((v) => ({ value: v, label: labels.enumValue(name, v) }))}
+        options={schema.enum.filter((v) => !hiddenValues.includes(v) && !(name === 'sex' && v === 'unknown' && str !== 'unknown')).map((v) => ({ value: v, label: labels.enumValue(name, v, eventType) }))}
         value={str}
         onChange={set}
         required={field.required}
@@ -89,7 +89,7 @@ export function FieldInput({ eventType, field, value, onChange, error, hiddenVal
           .filter((v) => !hiddenValues.includes(v))
           .map((v) => (
             <option key={v} value={v}>
-              {labels.enumValue(name, v)}
+              {labels.enumValue(name, v, eventType)}
             </option>
           ))}
       </NativeSelect>
@@ -103,7 +103,7 @@ export function FieldInput({ eventType, field, value, onChange, error, hiddenVal
         {options.map((v) => (
           <label key={v} className="flex min-h-11 items-center gap-3">
             <input type="checkbox" className="size-5 accent-primary" checked={selected.includes(v)} onChange={(e) => onChange(e.target.checked ? [...selected, v] : selected.filter((x) => x !== v))} />
-            {labels.enumValue(name, v)}
+            {labels.enumValue(name, v, eventType)}
           </label>
         ))}
         {error ? <p className="text-sm text-destructive">{error}</p> : null}

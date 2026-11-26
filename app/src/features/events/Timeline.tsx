@@ -41,11 +41,11 @@ export function useSummary(): (e: FarmEvent) => string {
 
 function formatValue(type: string, k: string, v: unknown, labels: Labels): string {
   if (typeof v === 'boolean') return v ? labels.field(type, k) : '';
-  if (Array.isArray(v)) return v.map((x) => labels.enumValue(k, String(x))).join(', ');
+  if (Array.isArray(v)) return v.map((x) => labels.enumValue(k, String(x), type)).join(', ');
   if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return `${labels.field(type, k)}: ${labels.date(v)}`;
   if (k === 'weight_kg' && typeof v === 'number') return labels.weight(v);
   const s = String(v);
-  const label = labels.enumValue(k, s);
+  const label = labels.enumValue(k, s, type);
   return label !== s ? label : `${labels.field(type, k)}: ${s}`;
 }
 

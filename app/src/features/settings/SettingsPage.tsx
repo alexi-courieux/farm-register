@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useCan, useFarm, useFarmStore } from '@/data/farm-context';
-import { BUILT_IN_MODULES, COUNTRY_MODULES, SPECIES_MODULES } from '@/data/modules';
+import { BUILT_IN_MODULES, COUNTRY_MODULES, PRODUCTION_MODULES, SPECIES_MODULES } from '@/data/modules';
 import { moduleNamespace } from '@/i18n/modules';
 import { LanguageSwitch } from '@/shell/LanguageSwitch';
 import { FarmsSection, ProfileAccountButton, SyncSection } from '@/features/sync/SyncSection';
@@ -88,7 +88,7 @@ export function SettingsPage() {
       {manage ? (
         <Section title={t('settings.modules')}>
           <p className="text-sm text-muted-foreground">{t('settings.modulesHelp')}</p>
-          {[...SPECIES_MODULES, ...COUNTRY_MODULES]
+          {[...SPECIES_MODULES, ...COUNTRY_MODULES, ...PRODUCTION_MODULES]
             .filter((id) => BUILT_IN_MODULES.some((m) => m.id === id))
             .map((id) => (
               <CheckboxRow key={id} label={moduleName(id)} checked={enabledModules.includes(id)} onChange={(on) => void toggle(id, on)} />

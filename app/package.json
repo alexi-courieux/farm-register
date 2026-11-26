@@ -28,6 +28,7 @@
     "@capacitor/share": "^8.0.3",
     "@farm-register/core": "workspace:^",
     "@farm-register/module-cattle": "workspace:^",
+    "@farm-register/module-dairy": "workspace:^",
     "@farm-register/module-fr": "workspace:^",
     "@farm-register/module-goat": "workspace:^",
     "@farm-register/module-sdk": "workspace:^",

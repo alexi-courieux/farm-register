@@ -1,0 +1,19 @@
+{
+  "name": "@farm-register/plugin-ui",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Look-and-feel for Farm Register plugin code running in its sandbox: design tokens and a few small components. MIT licensed: must never import AGPL code from the core.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "devDependencies": {
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

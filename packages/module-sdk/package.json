@@ -6,7 +6,8 @@
   "license": "MIT",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./rpc-client": "./src/rpc-client.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

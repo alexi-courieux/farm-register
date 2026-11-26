@@ -27,7 +27,7 @@ export function useSecondaryLinks(): { to: string; label: string }[] {
     { to: '/groups', label: t('nav.groups') },
     { to: '/contacts', label: t('nav.contacts') },
     ...(canExport ? [{ to: '/exports', label: t('nav.exports') }] : []),
-    ...modules.flatMap((m) => (m.contributions?.navTabs ?? []).map((tab) => ({ to: `/m/${m.id}/${tab.id}`, label: labels.module(m.id, tab.title) }))),
+    ...modules.flatMap((m) => [...(m.contributions?.navTabs ?? []), ...(m.contributions?.codeTabs ?? [])].map((tab) => ({ to: `/m/${m.id}/${tab.id}`, label: labels.module(m.id, tab.title) }))),
     { to: '/settings', label: t('nav.settings') },
   ];
 }

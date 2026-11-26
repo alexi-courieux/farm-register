@@ -13,6 +13,8 @@ export interface ValidationIssue {
   message: string;
   /** JSON pointer into the event, when it points at a field. */
   path?: string;
+  /** Values for the message (e.g. a date), and the module whose strings hold `code`. */
+  params?: Readonly<Record<string, string>>;
 }
 
 export interface ValidationResult {
@@ -27,6 +29,8 @@ export interface ValidationContext {
   getEvent?: (id: string) => FarmEvent | undefined;
   /** Species of an animal, if known. */
   getAnimalSpecies?: (id: string) => string | undefined;
+  /** An animal's current projected state, for module state checks. */
+  getAnimal?: (id: string) => unknown;
 }
 
 export interface EventValidator {
@@ -114,6 +118,17 @@ export function createValidator(registry: Registry): EventValidator {
 
     if (errors.length) return done();
     errors.push(...checkDomain(event, registry, ctx, validatePayload));
+    const day = event.occurred_at.slice(0, 10);
+    for (const check of registry.stateChecks(event.type)) {
+      if (check.when && !check.when.in.includes(getPath(event.payload, check.when.field) as never)) continue;
+      for (const s of event.subjects) {
+        if (s.kind !== 'animal') continue;
+        const until = getPath(ctx.getAnimal?.(s.id), check.untilDate);
+        if (typeof until === 'string' && day <= until.slice(0, 10)) {
+          (check.severity === 'error' ? errors : warnings).push({ code: check.message, message: `${s.id}: ${check.untilDate} is ${until}`, path: '/subjects', params: { date: until, moduleId: check.moduleId } });
+        }
+      }
+    }
     return done();
   };
 

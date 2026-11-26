@@ -545,7 +545,7 @@ export class FarmStore {
     for (const [i, e] of events.entries()) {
       const auth = authorizeEvent(e, membershipOf(currentUser), registry, { getEvent });
       if (!auth.ok) return { ok: false, reason: 'forbidden', errors: [{ code: auth.reason, message: `Not allowed (${auth.scope ?? auth.reason})` }] };
-      const result = this.validator.validate(e, { getEvent, getAnimalSpecies });
+      const result = this.validator.validate(e, { getEvent, getAnimalSpecies, getAnimal: (id) => projection?.subjects.get(id) });
       errors.push(...result.errors.map((x) => ({ ...x, message: `#${i} ${x.message}`, index: i })));
       warnings.push(...result.warnings.map((x) => ({ ...x, index: i })));
       if (e.type === 'core.subject_registered' && typeof e.payload['species'] === 'string') {

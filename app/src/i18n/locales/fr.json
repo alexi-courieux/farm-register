@@ -809,5 +809,8 @@
     "stillInvalid": "Cette saisie est toujours incomplète ou erronée. Saisissez-la à nouveau depuis la fiche de l'animal.",
     "fields": "À vérifier : {{fields}}",
     "dismissConfirm": "Écarter cette saisie ? Elle ne sera pas dans le registre."
+  },
+  "plugins": {
+    "codeMissing": "Le code de cette page manque dans l'application."
   }
 }

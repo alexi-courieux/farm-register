@@ -1,14 +1,49 @@
 // SPDX-FileCopyrightText: Farm Register contributors
 // SPDX-License-Identifier: AGPL-3.0-only
 
-/** A module's navigation tab: a table of its records of one kind (declarative; code pages arrive in Phase 7). */
+/** A module's navigation tab: a table of its records of one kind, or a page drawn by its sandboxed code. */
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { Notice, PageHeader } from '@/components/form';
 import { useFarm } from '@/data/farm-context';
 import { animalTitle } from '@/features/animals/display';
 import { formatRecordValue } from '@/features/animals/AnimalDetailPage';
+import { loadPluginCode } from '@/data/plugin-code';
 import { useLabels } from '@/lib/labels';
+import { PluginFrame } from './plugins/PluginFrame';
+
+/** A code tab: loads the module's plugin code and runs it in its sandbox. */
+function CodeTabPage({ moduleId, tabId }: { moduleId: string; tabId: string }) {
+  const { t } = useTranslation();
+  const { modules } = useFarm();
+  const labels = useLabels();
+  const manifest = modules.find((m) => m.id === moduleId);
+  const tab = manifest?.contributions?.codeTabs?.find((x) => x.id === tabId);
+  const [code, setCode] = useState<string | null>();
+  useEffect(() => {
+    if (!tab) return;
+    let gone = false;
+    loadPluginCode(moduleId, tab.entry)
+      .then((c) => {
+        if (!gone) setCode(c ?? null);
+      })
+      .catch(() => {
+        if (!gone) setCode(null);
+      });
+    return () => {
+      gone = true;
+    };
+  }, [moduleId, tab]);
+  if (!manifest || !tab) return <Notice tone="error">{t('notFound.title')}</Notice>;
+  const title = labels.module(moduleId, tab.title);
+  return (
+    <section>
+      <PageHeader title={title} />
+      {code === undefined ? <p className="text-muted-foreground">{t('app.loading')}</p> : code === null ? <Notice tone="error">{t('plugins.codeMissing')}</Notice> : <PluginFrame manifest={manifest} entry={tab.entry} code={code} title={title} />}
+    </section>
+  );
+}
 
 export function ModuleTabPage() {
   const { moduleId = '', tabId = '' } = useParams();
@@ -16,6 +51,7 @@ export function ModuleTabPage() {
   const { modules, projection, registry } = useFarm();
   const labels = useLabels();
   const tab = modules.find((m) => m.id === moduleId)?.contributions?.navTabs?.find((x) => x.id === tabId);
+  if (!tab && modules.find((m) => m.id === moduleId)?.contributions?.codeTabs?.some((x) => x.id === tabId)) return <CodeTabPage moduleId={moduleId} tabId={tabId} />;
   if (!tab) return <Notice tone="error">{t('notFound.title')}</Notice>;
   const records = [...(projection?.records.values() ?? [])].filter((r) => r.module_id === moduleId && r.kind === tab.record.kind);
 

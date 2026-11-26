@@ -76,7 +76,9 @@ export function AnimalDetailPage() {
   );
   const originScope = origin && registry ? requiredScope(origin, registry) : undefined;
   const canCorrectOrigin = !!origin && !!originScope?.ok && can(originScope.scope);
-  const quick = QUICK.filter((type) => recordable.includes(type) && (type !== 'core.birth' || a.sex === 'female'));
+  // Core entries first, then modules' entries about an animal (milk recording...).
+  const moduleTypes = recordable.filter((type) => !type.startsWith('core.') && registry?.eventType(type)?.subjects.kinds['animal']);
+  const quick = [...QUICK.filter((type) => recordable.includes(type) && (type !== 'core.birth' || a.sex === 'female')), ...moduleTypes];
 
   return (
     <div className="space-y-4">

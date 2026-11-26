@@ -1,0 +1,24 @@
+{
+  "name": "@farm-register/module-dairy",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Built-in Farm Register module: dairy (milk recording).",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./ui/curve": "./ui/curve.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@farm-register/module-sdk": "workspace:*",
+    "@farm-register/plugin-ui": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

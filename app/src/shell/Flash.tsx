@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
 import { Notice } from '@/components/form';
 import { useFarm } from '@/data/farm-context';
+import { moduleNamespace } from '@/i18n/modules';
 import { useLabels } from '@/lib/labels';
 
 export interface FlashState {
@@ -22,8 +23,10 @@ export function Flash() {
   if (!flash) return null;
   // Warnings come from module requirements; their code is the module's message key.
   const warningText = (w: ValidationIssue) => {
-    const m = modules.find((x) => Object.values(x.i18n ?? {}).some((strings) => w.code in strings));
-    return m ? labels.module(m.id, w.code) : w.message;
+    const m = w.params?.['moduleId'] ?? modules.find((x) => Object.values(x.i18n ?? {}).some((strings) => w.code in strings))?.id;
+    if (!m) return w.message;
+    const params = w.params?.['date'] ? { ...w.params, date: labels.date(w.params['date']) } : w.params;
+    return params ? t(w.code, { ns: moduleNamespace(m), defaultValue: w.message, ...params }) : labels.module(m, w.code);
   };
   return (
     <div className="mb-4 space-y-2">

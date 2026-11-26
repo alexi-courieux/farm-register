@@ -6,6 +6,7 @@ import {
   type DeclarativeProjection,
   type ExportDefinition,
   type FieldRequirement,
+  type StateCheck,
   type IdentifierFormat,
   type JsonSchema,
   type ModuleManifest,
@@ -44,6 +45,7 @@ export interface Registry {
   eventType(type: string): EventTypeInfo | undefined;
   eventTypes(): readonly EventTypeInfo[];
   requirements(eventType: string): readonly FieldRequirement[];
+  stateChecks(eventType: string): readonly (StateCheck & { moduleId: string })[];
 }
 
 export interface RegistryOptions {
@@ -155,6 +157,7 @@ export function createRegistry(manifests: readonly ModuleManifest[], options: Re
   const species: (SpeciesDefinition & { moduleId: string })[] = [];
   const identifierFormats: IdentifierFormat[] = [];
   const requirements: FieldRequirement[] = [];
+  const stateChecks: (StateCheck & { moduleId: string })[] = [];
   const projections: (DeclarativeProjection & { moduleId: string })[] = [];
   const reminders: (ReminderRule & { moduleId: string })[] = [];
   const exports: (ExportDefinition & { moduleId: string })[] = [];
@@ -195,6 +198,7 @@ export function createRegistry(manifests: readonly ModuleManifest[], options: Re
 
     identifierFormats.push(...(m.identifiers ?? []));
     requirements.push(...(m.requirements ?? []));
+    stateChecks.push(...(m.stateChecks ?? []).map((c) => ({ ...c, moduleId: m.id })));
 
     for (const p of m.projections ?? []) {
       for (const type of p.on) {
@@ -234,6 +238,9 @@ export function createRegistry(manifests: readonly ModuleManifest[], options: Re
     for (const r of m.requirements ?? []) {
       if (!eventTypes.has(r.eventType)) problems.push(`${m.id}: requirement on unknown event type ${r.eventType}`);
     }
+    for (const c of m.stateChecks ?? []) {
+      if (!eventTypes.has(c.eventType)) problems.push(`${m.id}: state check on unknown event type ${c.eventType}`);
+    }
   }
   for (const f of identifierFormats) {
     if (!isValidRegExp(f.pattern)) {
@@ -254,5 +261,6 @@ export function createRegistry(manifests: readonly ModuleManifest[], options: Re
     eventType: (type) => eventTypes.get(type),
     eventTypes: () => [...eventTypes.values()],
     requirements: (eventType) => requirements.filter((r) => r.eventType === eventType),
+    stateChecks: (eventType) => stateChecks.filter((c) => c.eventType === eventType),
   };
 }

@@ -7,6 +7,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
+import { pluginScripts } from './plugin-scripts.ts';
 
 /**
  * HTTPS with the local certificates from scripts/phone-certs.mjs, if they exist: phones on the
@@ -22,6 +23,7 @@ export default defineConfig(({ mode, isPreview }) => ({
   server: { host: true, https: isPreview && mode !== 'phone' ? undefined : https },
   plugins: [
     react(),
+    pluginScripts(),
     tailwindcss(),
     // Offline after the first visit: the app shell and the SQLite WebAssembly file are precached.
     VitePWA({
