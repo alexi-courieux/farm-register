@@ -103,7 +103,7 @@
     "registerAnimal": "Register an animal",
     "recordEvent": "Record an event",
     "find": "Find an animal",
-    "findPlaceholder": "Work number, ear tag, or read the tag",
+    "findPlaceholder": "Work number or ear tag",
     "findButton": "Find"
   },
   "animals": {

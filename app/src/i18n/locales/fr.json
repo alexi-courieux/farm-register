@@ -103,7 +103,7 @@
     "registerAnimal": "Enregistrer un animal",
     "recordEvent": "Noter un événement",
     "find": "Trouver un animal",
-    "findPlaceholder": "N° de travail, boucle, ou lire la puce",
+    "findPlaceholder": "N° de travail ou boucle",
     "findButton": "Trouver"
   },
   "animals": {
