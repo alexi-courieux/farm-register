@@ -10,7 +10,7 @@ The Android app (`app/android/`, Capacitor 8) wraps the same web build as the PW
 ## Build, install, check
 ```sh
 cd app
-pnpm android:apk                  # vite build, cap sync android, gradlew assembleDebug
+pnpm android:apk                  # vite build, cap sync android, gradlew assembleDebug (via scripts/gradlew.mjs)
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 pnpm android:smoke                # drives the app on the device/emulator over CDP
 ```
