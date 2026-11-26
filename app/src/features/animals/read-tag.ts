@@ -68,6 +68,22 @@ function stopWhenIdle() {
 export type TagImage = ImageBitmap | HTMLCanvasElement;
 
 /**
+ * The black and white image as a grey-level PGM file, for Tesseract. Given a canvas, tesseract.js
+ * encodes it with `toBlob`, which Chrome runs in idle time: with the camera video playing there
+ * is none, and each frame waited about 4 s on a phone (Galaxy S24+). A PGM is just the pixels.
+ */
+function toPgm(canvas: HTMLCanvasElement): Blob {
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) throw new Error('No 2D canvas');
+  const { data, width, height } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const header = new TextEncoder().encode(`P5\n${width} ${height}\n255\n`);
+  const bytes = new Uint8Array(header.length + width * height);
+  bytes.set(header);
+  for (let i = 0; i < width * height; i++) bytes[header.length + i] = data[i * 4] ?? 255;
+  return new Blob([bytes], { type: 'image/x-portable-graymap' });
+}
+
+/**
  * The image, scaled to `maxSide`, turned by `quarterTurns` × 90°, blurred a little (specks, JPEG
  * noise) and made black and white with a local threshold (Tesseract's global one fails on yellow
  * tags), without the shapes too big or too small to be characters (they hide the text lines from
@@ -131,11 +147,12 @@ export async function readTagImage(
     for (const side of sides) {
       start = performance.now();
       const image = prepare(source, quarterTurns, side);
+      const pgm = toPgm(image);
       performance.measure('ocr:prepare', { start, detail: { turns: quarterTurns, width: image.width, height: image.height } });
       for (const mode of MODES) {
         start = performance.now();
         await w.setParameters({ tessedit_pageseg_mode: mode as PSM });
-        const { data } = await w.recognize(image, {}, { blocks: true });
+        const { data } = await w.recognize(pgm, {}, { blocks: true });
         const read: OcrWord[] = (data.blocks ?? []).flatMap((b) =>
           b.paragraphs.flatMap((p) => p.lines.flatMap((l) => l.words.map((x) => ({ text: x.text, height: ((x.bbox.y1 - x.bbox.y0) * 1000) / image.height, confidence: x.confidence })))),
         );
