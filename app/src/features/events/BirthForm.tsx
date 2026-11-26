@@ -1,7 +1,10 @@
 // SPDX-FileCopyrightText: Farm Register contributors
 // SPDX-License-Identifier: AGPL-3.0-only
 
-/** One kidding or calving: the mother, then one row per newborn (twins and triplets are common in goats). */
+/**
+ * One kidding or calving: the parents first (they give the newborns' species and breed), then
+ * the day, then one row per newborn (twins and triplets are common in goats).
+ */
 import { uuidv7, type ValidationIssue } from '@farm-register/core';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -15,14 +18,18 @@ import { moduleNamespace } from '@/i18n/modules';
 import { useLabels } from '@/lib/labels';
 import { useIssueText } from '@/shell/forms/EventForm';
 import { AnimalSelect } from '@/shell/forms/pickers';
+import { suggestedBreed } from '../animals/registration';
 
 interface Row {
   sex: string;
   weight: string;
   name: string;
+  breed: string;
+  /** The breed came from the parents: it follows them until picked by hand. */
+  breedAuto: boolean;
   stillborn: boolean;
 }
-const emptyRow = (): Row => ({ sex: '', weight: '', name: '', stillborn: false });
+const emptyRow = (breed = ''): Row => ({ sex: '', weight: '', name: '', breed, breedAuto: true, stillborn: false });
 
 export function BirthForm({ damId = '', onDone }: { damId?: string; onDone: (r: Extract<AppendResult, { ok: true }>) => void }) {
   const { t } = useTranslation();
@@ -30,11 +37,20 @@ export function BirthForm({ damId = '', onDone }: { damId?: string; onDone: (r: 
   const { projection, registry } = useFarm();
   const labels = useLabels();
   const issueText = useIssueText();
+  const breedOf = (id: string) => {
+    const s = projection?.subjects.get(id);
+    return s?.kind === 'animal' ? s.breed : undefined;
+  };
+  const breedFor = (motherId: string, sireId: string) => {
+    const d = projection?.subjects.get(motherId);
+    const breeds = registry?.species.find((s) => s.id === (d?.kind === 'animal' ? d.species : undefined))?.breeds ?? [];
+    return suggestedBreed(breedOf(motherId), breedOf(sireId), breeds) ?? '';
+  };
   const [date, setDate] = useState(today());
   const [dam, setDam] = useState(damId);
   const [sire, setSire] = useState('');
   const [ease, setEase] = useState('');
-  const [rows, setRows] = useState<Row[]>([emptyRow()]);
+  const [rows, setRows] = useState<Row[]>(() => [emptyRow(breedFor(damId, ''))]);
   const [errors, setErrors] = useState<ValidationIssue[]>([]);
   const [busy, setBusy] = useState(false);
 
@@ -45,6 +61,18 @@ export function BirthForm({ damId = '', onDone }: { damId?: string; onDone: (r: 
   const newbornLabel = (n: number) =>
     speciesDef?.newborn ? t(speciesDef.newborn, { ns: moduleNamespace(speciesDef.moduleId), n, defaultValue: t('record.newborn', { n }) }) : t('record.newborn', { n });
   const update = (i: number, patch: Partial<Row>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  /** The mother's breed, or crossbred with a father of another breed; a breed picked by hand is kept. */
+  const pickParents = (patch: { dam?: string; sire?: string }) => {
+    const nextDam = patch.dam ?? dam;
+    const nextSire = patch.sire ?? sire;
+    if (patch.dam !== undefined) setDam(patch.dam);
+    if (patch.sire !== undefined) setSire(patch.sire);
+    const breed = breedFor(nextDam, nextSire);
+    const next = projection?.subjects.get(nextDam);
+    // Another species: breeds picked by hand don't apply any more.
+    const otherSpecies = next?.kind === 'animal' && next.species !== species;
+    setRows((rs) => rs.map((r) => (r.breedAuto || otherSpecies ? { ...r, breed, breedAuto: true } : r)));
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -54,6 +82,7 @@ export function BirthForm({ damId = '', onDone }: { damId?: string; onDone: (r: 
       sex: r.sex || 'unknown',
       ...(r.weight ? { weight_kg: Number(r.weight.replace(',', '.')) } : {}),
       ...(r.name.trim() ? { name: r.name.trim() } : {}),
+      ...(r.breed ? { breed: r.breed } : {}),
       ...(r.stillborn ? { stillborn: true } : {}),
     }));
     const result = await store.appendEvents([
@@ -72,14 +101,14 @@ export function BirthForm({ damId = '', onDone }: { damId?: string; onDone: (r: 
   return (
     <form onSubmit={submit} className="space-y-5" noValidate>
       {errors.length ? <Notice tone="error">{errors.map(issueText).join(' ')}</Notice> : null}
-      <Field label={t('common.date')} htmlFor="birth-date" required>
-        <Input id="birth-date" type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} className="h-11 text-base" />
-      </Field>
       <Field label={t('record.dam')} htmlFor="birth-dam" required>
-        <AnimalSelect id="birth-dam" value={dam} onChange={setDam} filter={{ sex: 'female' }} required />
+        <AnimalSelect id="birth-dam" value={dam} onChange={(v) => pickParents({ dam: v })} filter={{ sex: 'female' }} required />
       </Field>
       <Field label={labels.field('core.birth', 'sire_id')} htmlFor="birth-sire">
-        <AnimalSelect id="birth-sire" value={sire} onChange={setSire} filter={{ sex: 'male', species, includeExited: true }} />
+        <AnimalSelect id="birth-sire" value={sire} onChange={(v) => pickParents({ sire: v })} filter={{ sex: 'male', species, includeExited: true }} />
+      </Field>
+      <Field label={t('common.date')} htmlFor="birth-date" required>
+        <Input id="birth-date" type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} className="h-11 text-base" />
       </Field>
       <Field label={labels.field('core.birth', 'ease')} htmlFor="birth-ease">
         <NativeSelect id="birth-ease" value={ease} onChange={(e) => setEase(e.target.value)}>
@@ -105,6 +134,16 @@ export function BirthForm({ damId = '', onDone }: { damId?: string; onDone: (r: 
           <Field label={labels.field('core.birth', 'weight_kg')} htmlFor={`kid-${i}-weight`}>
             <Input id={`kid-${i}-weight`} inputMode="decimal" value={r.weight} onChange={(e) => update(i, { weight: e.target.value })} className="h-11 text-base" />
           </Field>
+          <Field label={labels.field('core.birth', 'breed')} htmlFor={`kid-${i}-breed`}>
+            <NativeSelect id={`kid-${i}-breed`} value={r.breed} onChange={(e) => update(i, { breed: e.target.value, breedAuto: !e.target.value })} disabled={!speciesDef?.breeds.length}>
+              <option value="">{t('common.choose')}</option>
+              {(speciesDef?.breeds ?? []).map((b) => (
+                <option key={b.id} value={b.id}>
+                  {labels.breed(species ?? '', b.id)}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
           <Field label={labels.field('core.birth', 'name')} htmlFor={`kid-${i}-name`}>
             <Input id={`kid-${i}-name`} value={r.name} onChange={(e) => update(i, { name: e.target.value })} className="h-11 text-base" />
           </Field>
@@ -119,7 +158,7 @@ export function BirthForm({ damId = '', onDone }: { damId?: string; onDone: (r: 
           ) : null}
         </fieldset>
       ))}
-      <Button type="button" variant="outline" className="h-11" onClick={() => setRows([...rows, emptyRow()])}>
+      <Button type="button" variant="outline" className="h-11" onClick={() => setRows([...rows, emptyRow(breedFor(dam, sire))])}>
         {t('record.addOffspring')}
       </Button>
       <div>
