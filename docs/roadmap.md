@@ -217,7 +217,7 @@ Notes from building it:
 ## Phase 4: Mobile packaging, field test, v0.1.0 (1–2 weekends)
 
 **Status:** in progress (branch `mvp`). Done so far:
-- **Android app** (Capacitor 8, `app/android/`): the debug APK builds and runs on a Pixel 9 emulator; `pnpm android:smoke` drives it over CDP (setup, register a goat, kill and restart, data kept). How to build: `docs/android.md`.
+- **Android app** (Capacitor 8, `app/android/`): the debug APK builds and runs on a Pixel 9 emulator and on a real phone (Galaxy S24+, Android, French locale, installed over Wi-Fi debugging); `pnpm android:smoke` drives it over CDP (setup, register a goat, kill and restart, data kept, backup opens the share sheet) and passes on both. How to build: `docs/android.md`.
 - **Storage:** the native apps keep the web storage (sql.js in the WebView) for v0.1.0; the native SQLite plugin waits for a measured need ([ADR 0007](adr/0007-native-app-storage.md)). Measure start-up and save time on the field-test herd.
 - Reminders become **local notifications** at 8:00 on their due day. Photos from forms use the camera (Android asks the first time).
 - **Icons:** PWA (any, maskable, Apple touch) and Android adaptive launcher icons from one mark (`pnpm --filter @farm-register/app icons`).
