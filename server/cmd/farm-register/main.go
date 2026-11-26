@@ -7,6 +7,7 @@
 //	farm-register            migrate the database, then serve
 //	farm-register migrate    only migrate the database
 //	farm-register version
+//	farm-register healthcheck   exit 0 if the local server answers /healthz (for Docker)
 package main
 
 import (
@@ -14,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -41,6 +43,9 @@ func run(log *slog.Logger, args []string) error {
 		fmt.Println(api.Version)
 		return nil
 	}
+	if len(args) > 0 && args[0] == "healthcheck" {
+		return healthcheck()
+	}
 	cfg, err := config.FromEnv()
 	if err != nil {
 		return err
@@ -61,7 +66,7 @@ func run(log *slog.Logger, args []string) error {
 		return nil
 	}
 	if len(args) > 0 {
-		return fmt.Errorf("unknown command %q (use migrate or version)", args[0])
+		return fmt.Errorf("unknown command %q (use migrate, version or healthcheck)", args[0])
 	}
 
 	var mailer mail.Mailer = mail.None{}
@@ -107,5 +112,27 @@ func run(log *slog.Logger, args []string) error {
 		return err
 	}
 	log.Info("stopped")
+	return nil
+}
+
+// healthcheck asks the server on FARM_LISTEN's port for /healthz. The image has no shell or curl.
+func healthcheck() error {
+	listen := os.Getenv("FARM_LISTEN")
+	if listen == "" {
+		listen = ":8080"
+	}
+	_, port, err := net.SplitHostPort(listen)
+	if err != nil {
+		return err
+	}
+	client := http.Client{Timeout: 3 * time.Second}
+	res, err := client.Get("http://127.0.0.1:" + port + "/healthz")
+	if err != nil {
+		return err
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return fmt.Errorf("healthz answered %d", res.StatusCode)
+	}
 	return nil
 }

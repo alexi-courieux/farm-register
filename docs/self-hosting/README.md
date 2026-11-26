@@ -1,0 +1,96 @@
+# Self-hosting Farm Register
+
+The server is one program with the web app built in, plus PostgreSQL. The hosted service runs the same image; nothing is held back from self-hosted farms. It runs on a small VPS or a Raspberry Pi class machine (amd64 or arm64). The image is about 30 MB.
+
+> **Status: pre-release (roadmap Phase 5).** The server works and is tested, but the apps don't sync with it yet (Phase 6). Try it, but don't rely on it for a farm's records yet.
+
+## Install with Docker Compose
+
+You need Docker with Compose, and an SMTP account to send sign-in codes (your email provider, or a transactional mail service).
+
+```sh
+git clone <this repository> farm-register && cd farm-register
+cp deploy/.env.example deploy/.env
+# edit deploy/.env: POSTGRES_PASSWORD, FARM_PUBLIC_URL, FARM_SMTP_URL, FARM_MAIL_FROM
+docker compose -f deploy/docker-compose.yml up -d --build
+```
+
+Open `http://<server>:8080`. Check it's up: `curl http://localhost:8080/healthz`.
+
+**The first account** to sign in becomes the server's first user (with `FARM_SIGNUP=invite`, the default, only the first account and invited people can sign up). Sign in from the app with your email address, then put your farm on the server and invite the others.
+
+**Trying it without a mail server:** set `FARM_DEV_MAIL_LOG=true` in `deploy/.env`; sign-in codes then appear in `docker compose -f deploy/docker-compose.yml logs server`. Never leave it on for a real server: anyone who can read the logs can sign in as anyone.
+
+## Settings
+
+All settings are environment variables (in `deploy/.env` with Compose).
+
+| Variable | Default | |
+|---|---|---|
+| `FARM_DATABASE_URL` | (required) | PostgreSQL URL. Set by the compose file. |
+| `FARM_PUBLIC_URL` | | The address people open, used in invitation emails. |
+| `FARM_SIGNUP` | `invite` | `invite`: the first account and invited people only. `open`: anyone. |
+| `FARM_SMTP_URL` | | `smtp://user:password@host:587` (STARTTLS) or `smtps://...:465`. Without it, nobody can sign in. |
+| `FARM_MAIL_FROM` | | Sender address, required with `FARM_SMTP_URL`. |
+| `FARM_DEV_MAIL_LOG` | `false` | Print emails to the log instead of sending them. Development only. |
+| `FARM_TRUST_PROXY` | `false` | Take the client address from `X-Forwarded-For` (behind a reverse proxy). |
+| `FARM_MAX_ATTACHMENT_MB` | `20` | Largest photo or PDF one upload may be. |
+| `FARM_LISTEN` | `:8080` | Address the server listens on, inside the container. |
+| `FARM_DATA_DIR` | `/data` | Where attachments are stored (a volume in the compose file). |
+
+## HTTPS
+
+Put a reverse proxy in front for HTTPS: sign-in codes and farm data must not cross the internet in clear, and Android blocks plain HTTP by default. With [Caddy](https://caddyserver.com/), which gets certificates by itself:
+
+```
+farm.example.org {
+    reverse_proxy localhost:8080
+}
+```
+
+Then set `FARM_TRUST_PROXY=true` and `FARM_PUBLIC_URL=https://farm.example.org`, and keep port 8080 closed to the outside (`FARM_PORT=127.0.0.1:8080` in `deploy/.env`).
+
+## Backups
+
+Two things hold a farm's data: the database and the attachments volume. Back up both, and keep a copy off the machine.
+
+```sh
+docker compose -f deploy/docker-compose.yml exec -T db pg_dump -U farm_register -Fc farm_register > farm-register-$(date +%F).dump
+docker run --rm -v farm-register_files:/data -v "$PWD":/backup alpine tar czf /backup/files-$(date +%F).tgz -C /data .
+```
+
+To restore: start the stack on an empty database, stop the server, `pg_restore -U farm_register -d farm_register --clean` the dump, untar the files into the volume, and start the server again.
+
+Each farm can also export its own event log (`GET /v1/farms/{id}/export.ndjson`), and the app makes full backups with attachments. Those are a farm's own copy, not a server backup.
+
+## Upgrades
+
+```sh
+git pull
+docker compose -f deploy/docker-compose.yml up -d --build
+```
+
+The server migrates the database when it starts. Migrations only add tables and columns; take a backup before upgrading anyway. To run them on their own: `docker compose ... run --rm server migrate`.
+
+## Using your own PostgreSQL
+
+PostgreSQL 16 or later. Point `FARM_DATABASE_URL` at an empty database. The first migration creates a role, `farm_register_app`, that every farm's queries run as, so row-level security keeps each farm's data apart ([ADR 0009](../adr/0009-sync-server.md)). The database user therefore needs the `CREATEROLE` privilege, or an administrator creates that role first:
+
+```sql
+CREATE ROLE farm_register_app NOLOGIN;
+GRANT farm_register_app TO <your database user>;
+```
+
+## What removing someone's access does, and doesn't
+
+When a farm owner removes a member, or shuts out a device:
+- the server refuses that person's (or device's) requests for the farm at once, including events they recorded offline and haven't synced yet;
+- their app deletes its copy of the farm the next time it connects.
+
+But **data already on a phone that never connects again can't be taken back.** Someone who keeps their phone offline keeps what was on it. That is true of any offline app, and the reason access should be given carefully, with an expiry for short visits (a vet's visit, a season's helper).
+
+Members who lose access because their membership **expired** (rather than being removed) can still send events they recorded while they had access, so a vet's notes from the visit aren't lost. They can't read the farm any more.
+
+## What's still to come
+
+Passkeys and single sign-on (OIDC), S3-compatible storage for attachments, and a ready-made image on GitHub's registry are planned for the rest of Phase 5; syncing from the apps comes in Phase 6. See [`docs/roadmap.md`](../roadmap.md).
