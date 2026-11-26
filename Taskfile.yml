@@ -42,6 +42,11 @@ tasks:
     cmds:
       - pnpm codegen
 
+  server:check:
+    desc: Check the Go server (gofmt, vet, tests; database tests need Docker)
+    cmds:
+      - pnpm server:check
+
   build:
     desc: Build every package
     cmds:

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:farm-register:schema:core:drying_off",
+  "title": "DryingOffPayload",
+  "description": "Females dried off (end of lactation).",
+  "x-event-type": "core.drying_off",
+  "x-schema-version": 1,
+  "x-subjects": {
+    "kinds": {
+      "animal": {
+        "min": 1
+      }
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {}
+}

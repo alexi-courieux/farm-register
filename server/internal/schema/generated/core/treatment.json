@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:farm-register:schema:core:treatment",
+  "title": "TreatmentPayload",
+  "description": "A veterinary medicine given to animals. Withdrawal periods are stored as end dates.",
+  "x-event-type": "core.treatment",
+  "x-schema-version": 1,
+  "x-subjects": {
+    "kinds": {
+      "animal": {
+        "min": 1
+      }
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "product_name"
+  ],
+  "properties": {
+    "product_name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "product_ref": {
+      "$ref": "urn:farm-register:schema:defs#/$defs/product_ref"
+    },
+    "dose": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "dose_unit": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20
+    },
+    "route": {
+      "type": "string",
+      "enum": [
+        "oral",
+        "injection_im",
+        "injection_sc",
+        "injection_iv",
+        "intramammary",
+        "intrauterine",
+        "topical",
+        "other"
+      ]
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "administered_by": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "prescription_id": {
+      "$ref": "urn:farm-register:schema:defs#/$defs/uuid",
+      "description": "ID of the core.prescription event."
+    },
+    "duration_days": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 365
+    },
+    "meat_withdrawal_until": {
+      "$ref": "urn:farm-register:schema:defs#/$defs/date"
+    },
+    "milk_withdrawal_until": {
+      "$ref": "urn:farm-register:schema:defs#/$defs/date"
+    }
+  }
+}

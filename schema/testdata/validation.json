@@ -1,0 +1,146 @@
+{
+  "$comment": "Validation cases shared by packages/core (Vitest, with the built-in modules) and server/internal/schema (Go). Each case's event is `base` with its top-level fields replaced. expect.codes: the sorted, unique error codes. Only rules both sides apply belong here (ADR 0009); module rules such as species, identifier formats and field requirements are app-only for now.",
+  "base": {
+    "id": "00000000-0000-7000-8000-000000000100",
+    "farm_id": "0190f000-0000-7000-8000-00000000f000",
+    "type": "core.weighing",
+    "schema_version": 1,
+    "occurred_at": "2025-06-01T10:00:00Z",
+    "recorded_at": "2025-06-01T10:05:00Z",
+    "device_id": "test-device",
+    "author": "owner-1",
+    "subjects": [{ "kind": "animal", "id": "00000000-0000-7000-8000-000000000001" }],
+    "payload": { "weight_kg": 50 }
+  },
+  "log": [
+    {
+      "id": "00000000-0000-7000-8000-000000000050",
+      "farm_id": "0190f000-0000-7000-8000-00000000f000",
+      "type": "core.birth",
+      "schema_version": 1,
+      "occurred_at": "2025-05-01T10:00:00Z",
+      "recorded_at": "2025-05-01T10:00:00Z",
+      "device_id": "test-device",
+      "author": "owner-1",
+      "subjects": [
+        { "kind": "animal", "id": "00000000-0000-7000-8000-000000000001" },
+        { "kind": "animal", "id": "00000000-0000-7000-8000-000000000002" }
+      ],
+      "payload": { "dam_id": "00000000-0000-7000-8000-000000000001", "offspring": [{ "id": "00000000-0000-7000-8000-000000000002", "sex": "male" }] }
+    },
+    {
+      "id": "00000000-0000-7000-8000-000000000051",
+      "farm_id": "0190f000-0000-7000-8000-00000000f000",
+      "type": "core.void",
+      "schema_version": 1,
+      "occurred_at": "2025-05-02T10:00:00Z",
+      "recorded_at": "2025-05-02T10:00:00Z",
+      "device_id": "test-device",
+      "author": "owner-1",
+      "subjects": [{ "kind": "animal", "id": "00000000-0000-7000-8000-000000000001" }],
+      "payload": { "target_event_id": "00000000-0000-7000-8000-000000000050", "reason": "Typing error" }
+    }
+  ],
+  "cases": [
+    { "name": "a valid weighing", "event": {}, "expect": { "ok": true, "codes": [] } },
+    { "name": "a time zone offset", "event": { "occurred_at": "2025-06-01T12:00:00+02:00" }, "expect": { "ok": true, "codes": [] } },
+    { "name": "an attachment", "event": { "attachments": [{ "id": "00000000-0000-7000-8000-000000000300", "media_type": "image/jpeg", "size_bytes": 1200 }] }, "expect": { "ok": true, "codes": [] } },
+    { "name": "a missing author", "event": { "author": "" }, "expect": { "ok": false, "codes": ["invalid_envelope"] } },
+    { "name": "an upper-case id", "event": { "id": "00000000-0000-7000-8000-00000000010A" }, "expect": { "ok": false, "codes": ["invalid_envelope"] } },
+    { "name": "a date without a time", "event": { "occurred_at": "2025-06-01" }, "expect": { "ok": false, "codes": ["invalid_envelope"] } },
+    { "name": "a field the envelope doesn't have", "event": { "animal_ids": [] }, "expect": { "ok": false, "codes": ["invalid_envelope"] } },
+    { "name": "a type without a namespace", "event": { "type": "weighing" }, "expect": { "ok": false, "codes": ["invalid_envelope"] } },
+    { "name": "an unknown event type", "event": { "type": "dairy.milk_recorded" }, "expect": { "ok": false, "codes": ["unknown_event_type"] } },
+    { "name": "a newer schema version", "event": { "schema_version": 2 }, "expect": { "ok": false, "codes": ["newer_schema_version"] } },
+    { "name": "a payload of the wrong type", "event": { "payload": { "weight_kg": "fifty" } }, "expect": { "ok": false, "codes": ["invalid_payload"] } },
+    { "name": "a payload field the schema doesn't have", "event": { "payload": { "weight_kg": 50, "colour": "brown" } }, "expect": { "ok": false, "codes": ["invalid_payload"] } },
+    { "name": "no subject", "event": { "subjects": [] }, "expect": { "ok": false, "codes": ["too_few_subjects"] } },
+    { "name": "a subject kind the event doesn't accept", "event": { "subjects": [{ "kind": "lot", "id": "00000000-0000-7000-8000-000000000001" }] }, "expect": { "ok": false, "codes": ["subject_kind_not_allowed", "too_few_subjects"] } },
+    {
+      "name": "the same animal twice",
+      "event": { "subjects": [{ "kind": "animal", "id": "00000000-0000-7000-8000-000000000001" }, { "kind": "animal", "id": "00000000-0000-7000-8000-000000000001" }] },
+      "expect": { "ok": false, "codes": ["duplicate_subject", "too_many_subjects"] }
+    },
+    {
+      "name": "a contact without a name",
+      "event": { "type": "core.party_registered", "subjects": [{ "kind": "party", "id": "00000000-0000-7000-8000-000000000400" }], "payload": { "roles": ["buyer"] } },
+      "expect": { "ok": false, "codes": ["invalid_payload"] }
+    },
+    {
+      "name": "a birth of twins",
+      "event": {
+        "type": "core.birth",
+        "subjects": [
+          { "kind": "animal", "id": "00000000-0000-7000-8000-000000000001" },
+          { "kind": "animal", "id": "00000000-0000-7000-8000-000000000003" },
+          { "kind": "animal", "id": "00000000-0000-7000-8000-000000000004" }
+        ],
+        "payload": { "dam_id": "00000000-0000-7000-8000-000000000001", "offspring": [{ "id": "00000000-0000-7000-8000-000000000003", "sex": "female" }, { "id": "00000000-0000-7000-8000-000000000004", "sex": "male", "stillborn": true }] }
+      },
+      "expect": { "ok": true, "codes": [] }
+    },
+    {
+      "name": "a birth that leaves out a newborn",
+      "event": {
+        "type": "core.birth",
+        "subjects": [
+          { "kind": "animal", "id": "00000000-0000-7000-8000-000000000001" },
+          { "kind": "animal", "id": "00000000-0000-7000-8000-000000000003" }
+        ],
+        "payload": { "dam_id": "00000000-0000-7000-8000-000000000001", "offspring": [{ "id": "00000000-0000-7000-8000-000000000003", "sex": "female" }, { "id": "00000000-0000-7000-8000-000000000004", "sex": "male" }] }
+      },
+      "expect": { "ok": false, "codes": ["birth_subjects_mismatch"] }
+    },
+    {
+      "name": "a void of an event in the log",
+      "event": { "type": "core.void", "payload": { "target_event_id": "00000000-0000-7000-8000-000000000050", "reason": "Typing error" } },
+      "expect": { "ok": true, "codes": [] }
+    },
+    {
+      "name": "a void of an event that isn't in the log",
+      "event": { "type": "core.void", "payload": { "target_event_id": "00000000-0000-7000-8000-000000000099", "reason": "Typing error" } },
+      "expect": { "ok": false, "codes": ["target_not_found"] }
+    },
+    {
+      "name": "a correction of a void",
+      "event": { "type": "core.correction", "payload": { "target_event_id": "00000000-0000-7000-8000-000000000051", "reason": "Wrong one", "changes": { "occurred_at": "2025-05-03T10:00:00Z" } } },
+      "expect": { "ok": false, "codes": ["cannot_correct_correction"] }
+    },
+    {
+      "name": "a correction whose new payload is invalid",
+      "event": { "type": "core.correction", "payload": { "target_event_id": "00000000-0000-7000-8000-000000000050", "reason": "Wrong sex", "changes": { "payload": { "dam_id": "00000000-0000-7000-8000-000000000001", "offspring": [{ "id": "00000000-0000-7000-8000-000000000002", "sex": "goat" }] } } } },
+      "expect": { "ok": false, "codes": ["invalid_payload"] }
+    },
+    {
+      "name": "a birth correction that adds a newborn",
+      "event": {
+        "type": "core.correction",
+        "payload": {
+          "target_event_id": "00000000-0000-7000-8000-000000000050",
+          "reason": "A newborn came later",
+          "changes": {
+            "payload": { "dam_id": "00000000-0000-7000-8000-000000000001", "offspring": [{ "id": "00000000-0000-7000-8000-000000000002", "sex": "male" }, { "id": "00000000-0000-7000-8000-000000000005", "sex": "female" }] },
+            "subjects": [
+              { "kind": "animal", "id": "00000000-0000-7000-8000-000000000001" },
+              { "kind": "animal", "id": "00000000-0000-7000-8000-000000000002" },
+              { "kind": "animal", "id": "00000000-0000-7000-8000-000000000005" }
+            ]
+          }
+        }
+      },
+      "expect": { "ok": true, "codes": [] }
+    },
+    {
+      "name": "a birth correction that forgets the new newborn's subject",
+      "event": {
+        "type": "core.correction",
+        "payload": {
+          "target_event_id": "00000000-0000-7000-8000-000000000050",
+          "reason": "A newborn came later",
+          "changes": { "payload": { "dam_id": "00000000-0000-7000-8000-000000000001", "offspring": [{ "id": "00000000-0000-7000-8000-000000000002", "sex": "male" }, { "id": "00000000-0000-7000-8000-000000000005", "sex": "female" }] } }
+        }
+      },
+      "expect": { "ok": false, "codes": ["birth_subjects_mismatch"] }
+    }
+  ]
+}

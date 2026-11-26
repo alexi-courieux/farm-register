@@ -8,7 +8,8 @@
 // Output is deterministic (LF, sorted) so CI can fail on drift. Never edit generated files.
 // Go types are added here once the server exists (Phase 5).
 
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compile } from 'json-schema-to-typescript';
@@ -125,3 +126,27 @@ mkdirSync(OUT, { recursive: true });
 writeFileSync(path.join(OUT, 'core-events.ts'), coreEventsTs.replace(/\r\n/g, '\n'));
 writeFileSync(path.join(OUT, 'schemas.ts'), schemasTs.replace(/\r\n/g, '\n'));
 console.log(`codegen: ${coreSchemas.length} core event types -> ${path.relative(ROOT, OUT).replaceAll('\\', '/')}/`);
+
+// --- Go server -------------------------------------------------------------------
+// The server embeds the very same schema files (ADR 0009), so it validates with one definition.
+const GO_OUT = path.join(ROOT, 'server/internal/schema/generated');
+rmSync(GO_OUT, { recursive: true, force: true });
+mkdirSync(path.join(GO_OUT, 'core'), { recursive: true });
+const copyJson = (rel, value) => writeFileSync(path.join(GO_OUT, rel), JSON.stringify(value, null, 2) + '\n');
+copyJson('defs.json', defs);
+copyJson('envelope.json', envelope);
+copyJson('permissions.json', permissions);
+for (const s of coreSchemas) copyJson(`core/${s['x-event-type'].slice('core.'.length)}.json`, s);
+
+// API types from the OpenAPI spec (types only: handlers are written by hand).
+const openapi = path.join(SCHEMA, 'api/openapi.yaml');
+if (existsSync(openapi)) {
+  const goApiOut = path.join(ROOT, 'server/internal/api/generated');
+  mkdirSync(goApiOut, { recursive: true });
+  const target = path.join(goApiOut, 'types.go');
+  const result = spawnSync('go', ['tool', 'oapi-codegen', '-generate', 'types', '-package', 'apitypes', '-o', target, openapi], { cwd: path.join(ROOT, 'server'), stdio: 'inherit' });
+  if (result.error || result.status !== 0) throw new Error('codegen: oapi-codegen failed (is Go installed?)');
+  const goHeader = '// SPDX-FileCopyrightText: Farm Register contributors\n// SPDX-License-Identifier: AGPL-3.0-only\n\n';
+  writeFileSync(target, goHeader + readFileSync(target, 'utf8').replace(/\r\n/g, '\n'));
+}
+console.log(`codegen: schemas -> ${path.relative(ROOT, GO_OUT).replaceAll('\\', '/')}/`);

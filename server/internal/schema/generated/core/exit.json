@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:farm-register:schema:core:exit",
+  "title": "ExitPayload",
+  "description": "Animals leave the register for good: sale, slaughter, death.",
+  "x-event-type": "core.exit",
+  "x-schema-version": 1,
+  "x-subjects": {
+    "kinds": {
+      "animal": {
+        "min": 1
+      }
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "cause"
+  ],
+  "properties": {
+    "cause": {
+      "type": "string",
+      "enum": [
+        "sale",
+        "slaughter",
+        "death",
+        "euthanasia",
+        "lost",
+        "other"
+      ]
+    },
+    "party_id": {
+      "$ref": "urn:farm-register:schema:defs#/$defs/uuid",
+      "description": "Buyer or slaughterhouse."
+    },
+    "carcass_party_id": {
+      "$ref": "urn:farm-register:schema:defs#/$defs/uuid",
+      "description": "Rendering service collecting the carcass."
+    },
+    "holding_number": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 50
+    },
+    "transporter_party_id": {
+      "$ref": "urn:farm-register:schema:defs#/$defs/uuid"
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "document_number": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "description": "Number of the movement document or, for a death, of the rendering voucher (bon d'enlèvement)."
+    }
+  }
+}

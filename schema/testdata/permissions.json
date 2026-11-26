@@ -1,0 +1,122 @@
+{
+  "$comment": "Permission cases shared by packages/core (Vitest) and server/internal/permissions (Go), so both apply the same rules (ADR 0005, ADR 0009). examples: events by name. matrix: whether each default role may record each example. cases: one member, one event, the expected authorization. log: events that corrections and voids may target.",
+  "examples": {
+    "register": { "type": "core.subject_registered", "occurred_at": "2025-06-01T10:00:00Z", "payload": { "species": "goat", "sex": "female" } },
+    "birth": { "type": "core.birth", "occurred_at": "2025-06-01T10:00:00Z", "payload": { "dam_id": "00000000-0000-7000-8000-000000000001", "offspring": [{ "id": "00000000-0000-7000-8000-000000000002", "sex": "male" }] } },
+    "weighing": { "type": "core.weighing", "occurred_at": "2025-06-01T10:00:00Z", "payload": { "weight_kg": 50 } },
+    "treatment": { "type": "core.treatment", "occurred_at": "2025-06-01T10:00:00Z", "payload": { "product_name": "X" } },
+    "prescription": { "type": "core.prescription", "occurred_at": "2025-06-01T10:00:00Z", "payload": { "prescriber_name": "Dr Vet", "issued_on": "2025-06-01", "items": [{ "product_name": "X" }] } },
+    "movement": { "type": "core.movement", "occurred_at": "2025-06-01T10:00:00Z", "payload": { "direction": "out", "reason": "pasture" } },
+    "death": { "type": "core.exit", "occurred_at": "2025-06-01T10:00:00Z", "payload": { "cause": "death" } },
+    "sale": { "type": "core.exit", "occurred_at": "2025-06-01T10:00:00Z", "payload": { "cause": "sale" } }
+  },
+  "matrix": {
+    "owner": { "register": true, "birth": true, "weighing": true, "treatment": true, "prescription": true, "movement": true, "death": true, "sale": true },
+    "employee": { "register": true, "birth": true, "weighing": true, "treatment": true, "prescription": true, "movement": true, "death": true, "sale": false },
+    "vet": { "register": false, "birth": false, "weighing": false, "treatment": true, "prescription": true, "movement": false, "death": false, "sale": false },
+    "viewer": { "register": false, "birth": false, "weighing": false, "treatment": false, "prescription": false, "movement": false, "death": false, "sale": false }
+  },
+  "log": {
+    "00000000-0000-7000-8000-000000000050": { "type": "core.treatment", "payload": { "product_name": "X" } },
+    "00000000-0000-7000-8000-000000000051": { "type": "core.exit", "payload": { "cause": "sale" } },
+    "00000000-0000-7000-8000-000000000052": { "type": "core.void", "payload": { "target_event_id": "00000000-0000-7000-8000-000000000050", "reason": "Typing error" } }
+  },
+  "cases": [
+    {
+      "name": "a vet's treatment on the first day of the visit",
+      "member": { "role": "vet", "valid_from": "2025-06-01T00:00:00Z", "valid_until": "2025-06-08T00:00:00Z" },
+      "event": { "type": "core.treatment", "occurred_at": "2025-06-01T00:00:00Z", "payload": { "product_name": "X" } },
+      "expect": { "ok": true, "scope": "health.write" }
+    },
+    {
+      "name": "a vet's treatment after the visit, synced later",
+      "member": { "role": "vet", "valid_from": "2025-06-01T00:00:00Z", "valid_until": "2025-06-08T00:00:00Z" },
+      "event": { "type": "core.treatment", "occurred_at": "2025-06-08T00:00:00Z", "payload": { "product_name": "X" } },
+      "expect": { "ok": false, "reason": "inactive_membership", "scope": "health.write" }
+    },
+    {
+      "name": "a vet's treatment before the visit",
+      "member": { "role": "vet", "valid_from": "2025-06-01T00:00:00Z", "valid_until": "2025-06-08T00:00:00Z" },
+      "event": { "type": "core.treatment", "occurred_at": "2025-05-31T23:59:59Z", "payload": { "product_name": "X" } },
+      "expect": { "ok": false, "reason": "inactive_membership", "scope": "health.write" }
+    },
+    {
+      "name": "an employee's weighing just before access was revoked",
+      "member": { "role": "employee", "revoked_at": "2025-06-01T12:00:00Z" },
+      "event": { "type": "core.weighing", "occurred_at": "2025-06-01T11:59:59Z", "payload": { "weight_kg": 50 } },
+      "expect": { "ok": true, "scope": "register.write" }
+    },
+    {
+      "name": "an employee's weighing when access was revoked",
+      "member": { "role": "employee", "revoked_at": "2025-06-01T12:00:00Z" },
+      "event": { "type": "core.weighing", "occurred_at": "2025-06-01T12:00:00Z", "payload": { "weight_kg": 50 } },
+      "expect": { "ok": false, "reason": "inactive_membership", "scope": "register.write" }
+    },
+    {
+      "name": "a time with an offset is compared as an instant",
+      "member": { "role": "vet", "valid_until": "2025-06-08T00:00:00Z" },
+      "event": { "type": "core.treatment", "occurred_at": "2025-06-08T01:30:00+02:00", "payload": { "product_name": "X" } },
+      "expect": { "ok": true, "scope": "health.write" }
+    },
+    {
+      "name": "custom scopes replace the role's",
+      "member": { "role": "employee", "scopes": ["register.read", "sales.write"] },
+      "event": { "type": "core.exit", "occurred_at": "2025-06-01T10:00:00Z", "payload": { "cause": "sale" } },
+      "expect": { "ok": true, "scope": "sales.write" }
+    },
+    {
+      "name": "custom scopes without the default one",
+      "member": { "role": "employee", "scopes": ["register.read", "sales.write"] },
+      "event": { "type": "core.weighing", "occurred_at": "2025-06-01T10:00:00Z", "payload": { "weight_kg": 50 } },
+      "expect": { "ok": false, "reason": "missing_scope", "scope": "register.write" }
+    },
+    {
+      "name": "an unknown role has no scopes",
+      "member": { "role": "neighbour" },
+      "event": { "type": "core.weighing", "occurred_at": "2025-06-01T10:00:00Z", "payload": { "weight_kg": 50 } },
+      "expect": { "ok": false, "reason": "missing_scope", "scope": "register.write" }
+    },
+    {
+      "name": "no membership",
+      "member": null,
+      "event": { "type": "core.weighing", "occurred_at": "2025-06-01T10:00:00Z", "payload": { "weight_kg": 50 } },
+      "expect": { "ok": false, "reason": "not_a_member", "scope": "register.write" }
+    },
+    {
+      "name": "an unknown event type",
+      "member": { "role": "owner" },
+      "event": { "type": "dairy.milk_recorded", "occurred_at": "2025-06-01T10:00:00Z", "payload": {} },
+      "expect": { "ok": false, "reason": "unknown_event_type" }
+    },
+    {
+      "name": "a vet may void a treatment",
+      "member": { "role": "vet" },
+      "event": { "type": "core.void", "occurred_at": "2025-06-02T10:00:00Z", "payload": { "target_event_id": "00000000-0000-7000-8000-000000000050", "reason": "Typing error" } },
+      "expect": { "ok": true, "scope": "health.write" }
+    },
+    {
+      "name": "a vet may not correct a sale",
+      "member": { "role": "vet" },
+      "event": { "type": "core.correction", "occurred_at": "2025-06-02T10:00:00Z", "payload": { "target_event_id": "00000000-0000-7000-8000-000000000051", "reason": "Wrong date", "changes": { "occurred_at": "2025-05-30T10:00:00Z" } } },
+      "expect": { "ok": false, "reason": "missing_scope", "scope": "sales.write" }
+    },
+    {
+      "name": "an employee may not void a sale",
+      "member": { "role": "employee" },
+      "event": { "type": "core.void", "occurred_at": "2025-06-02T10:00:00Z", "payload": { "target_event_id": "00000000-0000-7000-8000-000000000051", "reason": "Typing error" } },
+      "expect": { "ok": false, "reason": "missing_scope", "scope": "sales.write" }
+    },
+    {
+      "name": "correcting a void needs the scope of what it voided",
+      "member": { "role": "vet" },
+      "event": { "type": "core.correction", "occurred_at": "2025-06-02T10:00:00Z", "payload": { "target_event_id": "00000000-0000-7000-8000-000000000052", "reason": "Wrong one", "changes": { "payload": { "reason": "x" } } } },
+      "expect": { "ok": true, "scope": "health.write" }
+    },
+    {
+      "name": "a void of an event that isn't in the log",
+      "member": { "role": "owner" },
+      "event": { "type": "core.void", "occurred_at": "2025-06-02T10:00:00Z", "payload": { "target_event_id": "00000000-0000-7000-8000-000000000099", "reason": "Typing error" } },
+      "expect": { "ok": false, "reason": "target_not_found" }
+    }
+  ]
+}

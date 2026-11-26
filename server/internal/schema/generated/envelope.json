@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:farm-register:schema:envelope",
+  "title": "EventEnvelope",
+  "description": "Every event, core or module. The payload is validated separately against the schema of the event type.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "farm_id",
+    "type",
+    "schema_version",
+    "occurred_at",
+    "recorded_at",
+    "device_id",
+    "author",
+    "subjects",
+    "payload"
+  ],
+  "properties": {
+    "id": {
+      "$ref": "urn:farm-register:schema:defs#/$defs/uuid"
+    },
+    "farm_id": {
+      "$ref": "urn:farm-register:schema:defs#/$defs/uuid"
+    },
+    "type": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$",
+      "description": "Namespaced event type: <module>.<event>, e.g. core.birth or dairy.milk_recorded."
+    },
+    "schema_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "occurred_at": {
+      "$ref": "urn:farm-register:schema:defs#/$defs/date_time",
+      "description": "When it happened in the field. Projections order events by occurred_at, then id."
+    },
+    "recorded_at": {
+      "$ref": "urn:farm-register:schema:defs#/$defs/date_time",
+      "description": "Device time when the event was recorded."
+    },
+    "device_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "author": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "description": "ID of the user or local profile who recorded the event."
+    },
+    "subjects": {
+      "type": "array",
+      "description": "What the event is about: animals, groups, parties, lots... Batch events list several subjects.",
+      "items": {
+        "title": "SubjectRef",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "id"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "id": {
+            "$ref": "urn:farm-register:schema:defs#/$defs/uuid"
+          }
+        }
+      }
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "attachments": {
+      "type": "array",
+      "items": {
+        "title": "AttachmentRef",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "media_type"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "urn:farm-register:schema:defs#/$defs/uuid"
+          },
+          "media_type": {
+            "type": "string",
+            "pattern": "^[a-z]+/[a-z0-9.+-]+$"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    }
+  }
+}

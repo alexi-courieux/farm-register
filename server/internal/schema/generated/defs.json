@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:farm-register:schema:defs",
+  "title": "Shared definitions",
+  "description": "Definitions shared by the envelope and core event payloads. Referenced as urn:farm-register:schema:defs#/$defs/<name>.",
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "description": "Lowercase UUID. Event and subject IDs are UUIDv7, generated on the device."
+    },
+    "date": {
+      "type": "string",
+      "format": "date",
+      "description": "ISO 8601 calendar date (YYYY-MM-DD)."
+    },
+    "date_time": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO 8601 date and time with a time zone offset."
+    },
+    "sex": {
+      "type": "string",
+      "enum": [
+        "female",
+        "male",
+        "unknown"
+      ]
+    },
+    "product_ref": {
+      "title": "ProductRef",
+      "type": "object",
+      "description": "Link to a stock item and lot, so an optional stock module can deduct it. All fields optional except quantity and unit.",
+      "additionalProperties": false,
+      "required": [
+        "quantity",
+        "unit"
+      ],
+      "properties": {
+        "item_id": {
+          "$ref": "urn:farm-register:schema:defs#/$defs/uuid"
+        },
+        "lot_number": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "quantity": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        }
+      }
+    },
+    "address": {
+      "title": "Address",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "line1": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "line2": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "postal_code": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "city": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "country": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}$",
+          "description": "ISO 3166-1 alpha-2 code."
+        }
+      }
+    }
+  }
+}

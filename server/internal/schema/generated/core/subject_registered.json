@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:farm-register:schema:core:subject_registered",
+  "title": "SubjectRegisteredPayload",
+  "description": "Registers an animal or a group. Animals need species and sex; groups need a name.",
+  "x-event-type": "core.subject_registered",
+  "x-schema-version": 1,
+  "x-subjects": {
+    "kinds": {
+      "animal": {
+        "max": 1
+      },
+      "group": {
+        "max": 1
+      }
+    },
+    "min": 1,
+    "max": 1
+  },
+  "x-required-for-kind": {
+    "animal": [
+      "species",
+      "sex"
+    ],
+    "group": [
+      "name"
+    ]
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "species": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "Species id, provided by a species module (goat, cattle...)."
+    },
+    "sex": {
+      "$ref": "urn:farm-register:schema:defs#/$defs/sex"
+    },
+    "birth_date": {
+      "$ref": "urn:farm-register:schema:defs#/$defs/date"
+    },
+    "breed": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "dam_id": {
+      "$ref": "urn:farm-register:schema:defs#/$defs/uuid"
+    },
+    "sire_id": {
+      "$ref": "urn:farm-register:schema:defs#/$defs/uuid"
+    },
+    "origin": {
+      "type": "string",
+      "enum": [
+        "born_on_farm",
+        "purchased",
+        "initial_inventory",
+        "other"
+      ]
+    },
+    "attributes": {
+      "type": "object",
+      "description": "Module-specific attributes, keyed \"<module>.<field>\".",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$"
+      },
+      "additionalProperties": true
+    }
+  }
+}
