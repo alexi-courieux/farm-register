@@ -1,0 +1,802 @@
+# SPDX-FileCopyrightText: Farm Register contributors
+# SPDX-License-Identifier: AGPL-3.0-only
+
+openapi: 3.0.3
+info:
+  title: Farm Register sync API
+  version: 0.1.0
+  description: |
+    The server of the SaaS and of self-hosted farms (ADR 0009). Every farm request is
+    authorised by the signed-in person's membership of that farm; the farm id in the path is
+    checked against it, never trusted. Events are validated against the same JSON Schemas as
+    the app (schema/events/), and permissions follow ADR 0005.
+
+    Errors have the body `{"error": {"code", "message"}}`. Codes a client acts on:
+    `unauthenticated` (401: sign in again), `farm_access_revoked` (403: wipe this farm's
+    local data), `farm_access_expired` (403: read access ended; events dated inside the
+    membership period can still be pushed), `forbidden`, `not_found`, `conflict`,
+    `invalid_request`, `rate_limited`.
+servers:
+  - url: /
+security:
+  - deviceToken: []
+tags:
+  - name: auth
+  - name: farms
+  - name: members
+  - name: events
+  - name: modules
+  - name: attachments
+
+paths:
+  /healthz:
+    get:
+      summary: Liveness and database check
+      security: []
+      responses:
+        '200': { description: OK }
+        '503': { description: The database is unreachable }
+
+  /v1/info:
+    get:
+      summary: What this server offers (sign-up mode, sign-in methods)
+      security: []
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { $ref: '#/components/schemas/ServerInfo' } } }
+
+  /v1/auth/email/start:
+    post:
+      tags: [auth]
+      summary: Send a sign-in code by email
+      description: Always answers 202 with a login id, whether or not the address has an account, so the endpoint doesn't reveal who has one.
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/EmailStartRequest' } } }
+      responses:
+        '202':
+          description: A code was sent if the address may sign in
+          content: { application/json: { schema: { $ref: '#/components/schemas/EmailStartResponse' } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+
+  /v1/auth/email/verify:
+    post:
+      tags: [auth]
+      summary: Exchange the emailed code for a device token
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/EmailVerifyRequest' } } }
+      responses:
+        '200':
+          description: Signed in
+          content: { application/json: { schema: { $ref: '#/components/schemas/Session' } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+
+  /v1/auth/logout:
+    post:
+      tags: [auth]
+      summary: Sign this device out (revokes its token)
+      responses:
+        '204': { description: Signed out }
+
+  /v1/me:
+    get:
+      tags: [auth]
+      summary: The signed-in person and the farms they can open now
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { $ref: '#/components/schemas/Me' } } }
+        '401': { $ref: '#/components/responses/Error' }
+    patch:
+      tags: [auth]
+      summary: Change the display name
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/UpdateMeRequest' } } }
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { $ref: '#/components/schemas/User' } } }
+
+  /v1/me/devices:
+    get:
+      tags: [auth]
+      summary: The devices this person is signed in on
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Device' } }
+
+  /v1/me/devices/{deviceId}:
+    parameters:
+      - { $ref: '#/components/parameters/DeviceId' }
+    delete:
+      tags: [auth]
+      summary: Sign a device out for good (a lost phone)
+      responses:
+        '204': { description: Signed out }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /v1/farms:
+    post:
+      tags: [farms]
+      summary: Put a farm on the server
+      description: The id is the farm id the app has used since the farm was set up. The caller becomes its owner.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CreateFarmRequest' } } }
+      responses:
+        '201':
+          description: Created
+          content: { application/json: { schema: { $ref: '#/components/schemas/FarmAccess' } } }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /v1/farms/{farmId}:
+    parameters:
+      - { $ref: '#/components/parameters/FarmId' }
+    get:
+      tags: [farms]
+      summary: The farm and the caller's access to it
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { $ref: '#/components/schemas/FarmAccess' } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+    patch:
+      tags: [farms]
+      summary: Rename the farm (farm.settings)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/UpdateFarmRequest' } } }
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { $ref: '#/components/schemas/Farm' } } }
+
+  /v1/farms/{farmId}/members:
+    parameters:
+      - { $ref: '#/components/parameters/FarmId' }
+    get:
+      tags: [members]
+      summary: Every membership period of the farm (register.read)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/MembershipPeriod' } }
+
+  /v1/farms/{farmId}/members/{userId}:
+    parameters:
+      - { $ref: '#/components/parameters/FarmId' }
+      - { $ref: '#/components/parameters/UserId' }
+    put:
+      tags: [members]
+      summary: Change a member's role, scopes or validity (members.manage)
+      description: The change starts now (or at valid_from if later); the current period ends there, so earlier events keep being judged with the access their author had.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SetMemberRequest' } } }
+      responses:
+        '200':
+          description: The new period
+          content: { application/json: { schema: { $ref: '#/components/schemas/MembershipPeriod' } } }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [members]
+      summary: Remove a member (members.manage)
+      description: Their tokens no longer reach the farm, their unsynced events are refused, and their devices wipe the farm at their next connection.
+      responses:
+        '204': { description: Removed }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /v1/farms/{farmId}/invitations:
+    parameters:
+      - { $ref: '#/components/parameters/FarmId' }
+    get:
+      tags: [members]
+      summary: Invitations of the farm (members.manage)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Invitation' } }
+    post:
+      tags: [members]
+      summary: Invite someone (members.manage)
+      description: Returns the invitation token once. It is also emailed when an address is given and the server can send mail.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CreateInvitationRequest' } } }
+      responses:
+        '201':
+          description: Created
+          content: { application/json: { schema: { $ref: '#/components/schemas/CreatedInvitation' } } }
+
+  /v1/farms/{farmId}/invitations/{invitationId}:
+    parameters:
+      - { $ref: '#/components/parameters/FarmId' }
+      - name: invitationId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    delete:
+      tags: [members]
+      summary: Withdraw an invitation that hasn't been accepted (members.manage)
+      responses:
+        '204': { description: Withdrawn }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /v1/invitations/accept:
+    post:
+      tags: [members]
+      summary: Join a farm with an invitation token
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AcceptInvitationRequest' } } }
+      responses:
+        '200':
+          description: Joined
+          content: { application/json: { schema: { $ref: '#/components/schemas/FarmAccess' } } }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /v1/farms/{farmId}/devices:
+    parameters:
+      - { $ref: '#/components/parameters/FarmId' }
+    get:
+      tags: [members]
+      summary: Devices of the farm's people (members.manage)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/FarmDevice' } }
+
+  /v1/farms/{farmId}/devices/{deviceId}/block:
+    parameters:
+      - { $ref: '#/components/parameters/FarmId' }
+      - { $ref: '#/components/parameters/DeviceId' }
+    put:
+      tags: [members]
+      summary: Shut a device out of this farm, whoever is signed in on it (members.manage)
+      responses:
+        '204': { description: Blocked; the device wipes the farm at its next connection }
+    delete:
+      tags: [members]
+      summary: Let a blocked device in again (members.manage)
+      responses:
+        '204': { description: Unblocked }
+
+  /v1/farms/{farmId}/audit:
+    parameters:
+      - { $ref: '#/components/parameters/FarmId' }
+      - name: before
+        in: query
+        description: Entries older than this id (from next_before). Omit for the newest.
+        schema: { type: integer, format: int64 }
+      - { $ref: '#/components/parameters/Limit' }
+    get:
+      tags: [members]
+      summary: Changes of access and settings, newest first (members.manage)
+      description: Who recorded each event is in the event itself (author, device_id).
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { $ref: '#/components/schemas/AuditPage' } } }
+
+  /v1/farms/{farmId}/events:
+    parameters:
+      - { $ref: '#/components/parameters/FarmId' }
+    post:
+      tags: [events]
+      summary: Push events recorded on a device
+      description: |
+        Every event must be authored by the signed-in person. Each event gets its own result:
+        accepted, duplicate (already there with the same content: a retried push) or rejected
+        with a reason. A rejection never fails the rest of the batch. Push events in the order
+        they were recorded, so a correction comes after what it corrects.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PushRequest' } } }
+      responses:
+        '200':
+          description: One result per event, in order
+          content: { application/json: { schema: { $ref: '#/components/schemas/PushResponse' } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+    get:
+      tags: [events]
+      summary: Pull the farm's events after a cursor (register.read)
+      parameters:
+        - name: since
+          in: query
+          description: The last seq the device has (0 for everything).
+          schema: { type: integer, format: int64, minimum: 0, default: 0 }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { $ref: '#/components/schemas/PullResponse' } } }
+
+  /v1/farms/{farmId}/export.ndjson:
+    parameters:
+      - { $ref: '#/components/parameters/FarmId' }
+    get:
+      tags: [events]
+      summary: The whole event log, one event per line (exports.run)
+      responses:
+        '200':
+          description: OK
+          content: { application/x-ndjson: { schema: { type: string } } }
+
+  /v1/farms/{farmId}/import.ndjson:
+    parameters:
+      - { $ref: '#/components/parameters/FarmId' }
+    post:
+      tags: [events]
+      summary: Load an event log, one event per line (farm.settings)
+      description: |
+        For moving a farm between servers. Events are validated like a push but keep their
+        authors as they are (the owner vouches for the log), and events already on the server
+        are skipped.
+      requestBody:
+        required: true
+        content: { application/x-ndjson: { schema: { type: string } } }
+      responses:
+        '200':
+          description: One result per line
+          content: { application/json: { schema: { $ref: '#/components/schemas/PushResponse' } } }
+
+  /v1/farms/{farmId}/modules:
+    parameters:
+      - { $ref: '#/components/parameters/FarmId' }
+    get:
+      tags: [modules]
+      summary: Modules registered on the farm (register.read)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/FarmModule' } }
+
+  /v1/farms/{farmId}/modules/{moduleId}:
+    parameters:
+      - { $ref: '#/components/parameters/FarmId' }
+      - name: moduleId
+        in: path
+        required: true
+        schema: { type: string, pattern: '^[a-z][a-z0-9_]*$' }
+    put:
+      tags: [modules]
+      summary: Register, update, enable or disable a module (farm.settings)
+      description: Only the declarative manifest is sent (event schemas, scopes, subject rules); the server never runs module code. Disabling a module keeps its events.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ModuleRegistration' } } }
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { $ref: '#/components/schemas/FarmModule' } } }
+        '400': { $ref: '#/components/responses/Error' }
+
+  /v1/farms/{farmId}/attachments/{attachmentId}:
+    parameters:
+      - { $ref: '#/components/parameters/FarmId' }
+      - name: attachmentId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    put:
+      tags: [attachments]
+      summary: Upload a file an event refers to (any write scope)
+      description: Attachments are immutable like events. The same id with the same bytes is accepted again; other bytes are a conflict.
+      requestBody:
+        required: true
+        content: { '*/*': { schema: { type: string, format: binary } } }
+      responses:
+        '201':
+          description: Stored
+          content: { application/json: { schema: { $ref: '#/components/schemas/Attachment' } } }
+        '200':
+          description: Already stored with the same bytes
+          content: { application/json: { schema: { $ref: '#/components/schemas/Attachment' } } }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+    get:
+      tags: [attachments]
+      summary: Download a file (register.read)
+      responses:
+        '200':
+          description: The file
+          content: { '*/*': { schema: { type: string, format: binary } } }
+        '404': { $ref: '#/components/responses/Error' }
+
+components:
+  securitySchemes:
+    deviceToken:
+      type: http
+      scheme: bearer
+      description: The device token from /v1/auth/email/verify. One per person per device.
+
+  parameters:
+    FarmId:
+      name: farmId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    UserId:
+      name: userId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    DeviceId:
+      name: deviceId
+      in: path
+      required: true
+      description: The server's id of the signed-in device.
+      schema: { type: string, format: uuid }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 1000, default: 500 }
+
+  responses:
+    Error:
+      description: An error
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorBody' } } }
+
+  schemas:
+    ErrorBody:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+
+    ServerInfo:
+      type: object
+      required: [version, signup, sign_in]
+      properties:
+        version: { type: string }
+        signup: { type: string, enum: [open, invite] }
+        sign_in:
+          type: array
+          items: { type: string, enum: [email_code] }
+
+    User:
+      type: object
+      required: [id, email, display_name]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string }
+        display_name: { type: string }
+
+    UpdateMeRequest:
+      type: object
+      required: [display_name]
+      properties:
+        display_name: { type: string, maxLength: 100 }
+
+    DeviceInfo:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string, minLength: 1, maxLength: 100, description: The device_id the app puts on its events. }
+        name: { type: string, maxLength: 100 }
+        platform: { type: string, maxLength: 50 }
+
+    Device:
+      type: object
+      required: [id, client_device_id, name, platform, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        client_device_id: { type: string }
+        name: { type: string }
+        platform: { type: string }
+        created_at: { type: string, format: date-time }
+        last_seen_at: { type: string, format: date-time }
+        revoked_at: { type: string, format: date-time }
+
+    FarmDevice:
+      allOf:
+        - $ref: '#/components/schemas/Device'
+        - type: object
+          required: [user_id, blocked]
+          properties:
+            user_id: { type: string, format: uuid }
+            blocked: { type: boolean }
+
+    EmailStartRequest:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, maxLength: 254 }
+        language: { type: string, enum: [en, fr], description: Language of the email. }
+        invitation: { type: string, description: 'An invitation token, so someone invited by link can create an account on a server where sign-up is by invitation.' }
+
+    EmailStartResponse:
+      type: object
+      required: [login_id]
+      properties:
+        login_id: { type: string, format: uuid }
+
+    EmailVerifyRequest:
+      type: object
+      required: [login_id, code, device]
+      properties:
+        login_id: { type: string, format: uuid }
+        code: { type: string }
+        device: { $ref: '#/components/schemas/DeviceInfo' }
+        display_name: { type: string, maxLength: 100, description: Used when this sign-in creates the account. }
+        invitation: { type: string, description: The invitation token sent to /v1/auth/email/start, if any. }
+
+    Session:
+      type: object
+      required: [token, user, device]
+      properties:
+        token: { type: string, description: Shown once. Send it as a bearer token. }
+        user: { $ref: '#/components/schemas/User' }
+        device: { $ref: '#/components/schemas/Device' }
+
+    Farm:
+      type: object
+      required: [id, name, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        created_at: { type: string, format: date-time }
+
+    FarmAccess:
+      type: object
+      required: [farm, role, scopes]
+      properties:
+        farm: { $ref: '#/components/schemas/Farm' }
+        role: { type: string }
+        scopes:
+          type: array
+          items: { type: string }
+        valid_from: { type: string, format: date-time }
+        valid_until: { type: string, format: date-time }
+
+    Me:
+      type: object
+      required: [user, farms]
+      properties:
+        user: { $ref: '#/components/schemas/User' }
+        farms:
+          type: array
+          items: { $ref: '#/components/schemas/FarmAccess' }
+
+    CreateFarmRequest:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, minLength: 1, maxLength: 200 }
+
+    UpdateFarmRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+
+    MembershipPeriod:
+      type: object
+      required: [id, user_id, email, display_name, role, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        email: { type: string }
+        display_name: { type: string }
+        role: { type: string }
+        scopes:
+          type: array
+          items: { type: string }
+          description: Replaces the role's scopes when present.
+        valid_from: { type: string, format: date-time }
+        valid_until: { type: string, format: date-time }
+        revoked_at: { type: string, format: date-time }
+        invited_by: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+
+    SetMemberRequest:
+      type: object
+      required: [role]
+      properties:
+        role: { type: string }
+        scopes:
+          type: array
+          items: { type: string }
+        valid_from: { type: string, format: date-time }
+        valid_until: { type: string, format: date-time }
+
+    CreateInvitationRequest:
+      type: object
+      required: [role]
+      properties:
+        email: { type: string, maxLength: 254, description: Only this address may accept it. Omit for an invitation link anyone can use once. }
+        role: { type: string }
+        scopes:
+          type: array
+          items: { type: string }
+        valid_from: { type: string, format: date-time }
+        valid_until: { type: string, format: date-time }
+        expires_in_days: { type: integer, minimum: 1, maximum: 30, default: 7 }
+        language: { type: string, enum: [en, fr] }
+
+    Invitation:
+      type: object
+      required: [id, role, created_by, created_at, expires_at]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string }
+        role: { type: string }
+        scopes:
+          type: array
+          items: { type: string }
+        valid_from: { type: string, format: date-time }
+        valid_until: { type: string, format: date-time }
+        created_by: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: string, format: date-time }
+        accepted_by: { type: string, format: uuid }
+        accepted_at: { type: string, format: date-time }
+        revoked_at: { type: string, format: date-time }
+
+    CreatedInvitation:
+      type: object
+      required: [invitation, token]
+      properties:
+        invitation: { $ref: '#/components/schemas/Invitation' }
+        token: { type: string, description: Shown once. }
+
+    AcceptInvitationRequest:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string }
+
+    AuditEntry:
+      type: object
+      required: [id, at, action, target, details]
+      properties:
+        id: { type: integer, format: int64 }
+        at: { type: string, format: date-time }
+        actor: { type: string, format: uuid }
+        action: { type: string }
+        target: { type: string }
+        details:
+          type: object
+          x-go-type: json.RawMessage
+          x-go-type-import: { path: encoding/json }
+
+    AuditPage:
+      type: object
+      required: [entries]
+      properties:
+        entries:
+          type: array
+          items: { $ref: '#/components/schemas/AuditEntry' }
+        next_before: { type: integer, format: int64 }
+
+    Event:
+      type: object
+      description: An event envelope (schema/events/envelope.json).
+      x-go-type: json.RawMessage
+      x-go-type-import: { path: encoding/json }
+
+    PushRequest:
+      type: object
+      required: [events]
+      properties:
+        events:
+          type: array
+          maxItems: 500
+          items: { $ref: '#/components/schemas/Event' }
+
+    Issue:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        path: { type: string }
+
+    PushResult:
+      type: object
+      required: [status]
+      properties:
+        id: { type: string, description: The event id, when it could be read. }
+        status: { type: string, enum: [accepted, duplicate, rejected] }
+        seq: { type: integer, format: int64 }
+        reason:
+          type: string
+          description: |
+            Why it was rejected: invalid (see issues), id_conflict (the id is taken by other
+            content), wrong_farm, author_mismatch, or a permission reason (not_a_member,
+            inactive_membership, missing_scope, unknown_event_type, target_not_found).
+        scope: { type: string, description: The scope the event needed, for a permission rejection. }
+        issues:
+          type: array
+          items: { $ref: '#/components/schemas/Issue' }
+
+    PushResponse:
+      type: object
+      required: [results, last_seq]
+      properties:
+        results:
+          type: array
+          items: { $ref: '#/components/schemas/PushResult' }
+        last_seq: { type: integer, format: int64 }
+
+    PulledEvent:
+      type: object
+      required: [seq, event]
+      properties:
+        seq: { type: integer, format: int64 }
+        event: { $ref: '#/components/schemas/Event' }
+
+    PullResponse:
+      type: object
+      required: [events, last_seq, more]
+      properties:
+        events:
+          type: array
+          items: { $ref: '#/components/schemas/PulledEvent' }
+        last_seq: { type: integer, format: int64, description: The cursor to send as since next time. }
+        more: { type: boolean, description: More events are waiting. }
+
+    ModuleRegistration:
+      type: object
+      required: [version, manifest]
+      properties:
+        version: { type: string }
+        enabled: { type: boolean, default: true }
+        manifest:
+          type: object
+          description: The module's declarative manifest (id, apiVersion, dependsOn, scopes, events...).
+          x-go-type: json.RawMessage
+          x-go-type-import: { path: encoding/json }
+
+    FarmModule:
+      type: object
+      required: [module_id, version, enabled, manifest, updated_at, updated_by]
+      properties:
+        module_id: { type: string }
+        version: { type: string }
+        enabled: { type: boolean }
+        manifest:
+          type: object
+          x-go-type: json.RawMessage
+          x-go-type-import: { path: encoding/json }
+        updated_at: { type: string, format: date-time }
+        updated_by: { type: string, format: uuid }
+
+    Attachment:
+      type: object
+      required: [id, media_type, size_bytes, sha256, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        media_type: { type: string }
+        size_bytes: { type: integer, format: int64 }
+        sha256: { type: string }
+        created_at: { type: string, format: date-time }

@@ -107,6 +107,7 @@ type Registry struct {
 	Permissions Permissions
 	types       map[string]*EventType
 	envelope    *jsonschema.Schema
+	scopes      map[string]bool
 }
 
 var moduleID = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
@@ -189,6 +190,10 @@ func NewRegistry(modules []Module) (*Registry, error) {
 		}
 	}
 
+	r.scopes = map[string]bool{}
+	for s := range r.Permissions.Scopes {
+		r.scopes[s] = true
+	}
 	var problems []string
 	seen := map[string]bool{}
 	for _, m := range modules {
@@ -214,6 +219,7 @@ func NewRegistry(modules []Module) (*Registry, error) {
 				problems = append(problems, fmt.Sprintf("%s: scope %s must start with %s.", m.ID, s, m.ID))
 			}
 			scopes[s] = true
+			r.scopes[s] = true
 		}
 		for typ, def := range m.Events {
 			if !strings.HasPrefix(typ, m.ID+".") || !moduleID.MatchString(strings.TrimPrefix(typ, m.ID+".")) {
@@ -280,6 +286,9 @@ func containsInt(list []int, v int) bool {
 
 // EventType returns the event type, or nil if no enabled module provides it.
 func (r *Registry) EventType(typ string) *EventType { return r.types[typ] }
+
+// KnownScope reports whether a scope exists: a core one or one an enabled module declares.
+func (r *Registry) KnownScope(scope string) bool { return r.scopes[scope] }
 
 // Roles are the default scopes of each role.
 func (r *Registry) Roles() map[string][]string { return r.Permissions.Roles }

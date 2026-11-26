@@ -25,7 +25,7 @@ Each event is accepted, a duplicate (same id, same content: accepted again, so a
 
 **Accounts.** Sign in by email code: the server mails a short code (8 digits, 15 minutes, 5 tries), the device sends it back with its device id, and gets an opaque **device token** (random, stored as a SHA-256 hash). A code works in a native app without deep links. Passkeys (`go-webauthn`) and OIDC come later in Phase 5 and give the same device token. `FARM_SIGNUP=invite` (the self-host default) lets only the first account and invited people sign up; the SaaS sets `open`.
 
-**Tenant isolation, twice.** Every farm query goes through the `store` package with the farm id from the authenticated membership. PostgreSQL row-level security is the second line: farm tables `FORCE ROW LEVEL SECURITY`, and each farm transaction runs as the `farm_register_app` role with `app.farm_id` set. The migration creates that role, so the database user needs `CREATEROLE` (true for the Docker image and most managed PostgreSQL).
+**Tenant isolation, twice.** Every farm query goes through the `store` package with the farm id from the authenticated membership. PostgreSQL row-level security is the second line: every farm transaction switches to the `farm_register_app` role (`SET LOCAL ROLE`) with `app.farm_id` set, and that role only sees and writes rows of that farm, and can't update or delete events at all. Account-level queries (sign-in, the list of a person's farms) run as the database owner, outside any farm transaction. The migration creates that role, so the database user needs `CREATEROLE` (true for the Docker image and most managed PostgreSQL).
 
 **Attachments** are stored by id on local disk or S3-compatible storage, immutable like events (same id, other bytes: `409`).
 

@@ -1,0 +1,8 @@
+# The web app is copied here by the release build (deploy/Dockerfile).
+internal/web/dist/*
+!internal/web/dist/.gitkeep
+# Attachments of a local dev server
+/data/
+/farm-register
+/farm-register.exe
+

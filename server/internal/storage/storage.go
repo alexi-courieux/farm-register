@@ -1,0 +1,68 @@
+// SPDX-FileCopyrightText: Farm Register contributors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+// Package storage keeps attachment files (photos of prescriptions, passports, delivery notes).
+// Files are immutable and stored under their farm and id; the database holds their metadata.
+package storage
+
+import (
+	"context"
+	"errors"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+
+	"github.com/google/uuid"
+)
+
+// ErrNotFound is returned for a file that isn't stored.
+var ErrNotFound = errors.New("attachment not found")
+
+type Storage interface {
+	// Put stores the file if it isn't there yet. An existing file is left as it is.
+	Put(ctx context.Context, farmID, id uuid.UUID, r io.Reader) error
+	Open(ctx context.Context, farmID, id uuid.UUID) (io.ReadCloser, error)
+}
+
+// Disk stores files in a directory: <dir>/<farm id>/<attachment id>.
+type Disk struct{ Dir string }
+
+func (d Disk) path(farmID, id uuid.UUID) string {
+	return filepath.Join(d.Dir, farmID.String(), id.String())
+}
+
+func (d Disk) Put(_ context.Context, farmID, id uuid.UUID, r io.Reader) error {
+	final := d.path(farmID, id)
+	if _, err := os.Stat(final); err == nil {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(final), 0o750); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(final), ".upload-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := io.Copy(tmp, r); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), final)
+}
+
+func (d Disk) Open(_ context.Context, farmID, id uuid.UUID) (io.ReadCloser, error) {
+	f, err := os.Open(d.path(farmID, id))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, ErrNotFound
+	}
+	return f, err
+}
