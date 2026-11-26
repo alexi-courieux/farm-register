@@ -69,6 +69,9 @@ func FromEnv() (Config, error) {
 	if c.TrustProxy, err = boolEnv("FARM_TRUST_PROXY"); err != nil {
 		problems = append(problems, err.Error())
 	}
+	if c.DevMailLog && c.SMTPURL != "" {
+		problems = append(problems, "set FARM_SMTP_URL or FARM_DEV_MAIL_LOG, not both (with both, it isn't clear where sign-in codes go)")
+	}
 	if c.SMTPURL != "" {
 		if u, err := url.Parse(c.SMTPURL); err != nil || (u.Scheme != "smtp" && u.Scheme != "smtps") || u.Host == "" {
 			problems = append(problems, "FARM_SMTP_URL must look like smtp://user:password@host:587")

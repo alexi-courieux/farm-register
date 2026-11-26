@@ -19,7 +19,7 @@ Open `http://<server>:8080`. Check it's up: `curl http://localhost:8080/healthz`
 
 **The first account** to sign in becomes the server's first user (with `FARM_SIGNUP=invite`, the default, only the first account and invited people can sign up). Set `FARM_ADMIN_EMAIL` to your address so nobody else can take that first account before you. Sign in from the app with your email address, then put your farm on the server and invite the others.
 
-**Trying it without a mail server:** set `FARM_DEV_MAIL_LOG=true` in `deploy/.env`; sign-in codes then appear in `docker compose -f deploy/docker-compose.yml logs server`. Never leave it on for a real server: anyone who can read the logs can sign in as anyone.
+**Trying it without a mail server:** set `FARM_DEV_MAIL_LOG=true` in `deploy/.env` and comment out `FARM_SMTP_URL` (the server refuses to start with both); sign-in codes then appear in `docker compose -f deploy/docker-compose.yml logs server`. Never leave it on for a real server: anyone who can read the logs can sign in as anyone.
 
 ## Settings
 
@@ -33,7 +33,7 @@ All settings are environment variables (in `deploy/.env` with Compose).
 | `FARM_SIGNUP` | `invite` | `invite`: the first account and invited people only. `open`: anyone. |
 | `FARM_SMTP_URL` | | `smtp://user:password@host:587` (STARTTLS, required unless the mail server is on the same machine) or `smtps://...:465`. Without it, nobody can sign in. |
 | `FARM_MAIL_FROM` | | Sender address, required with `FARM_SMTP_URL`. |
-| `FARM_DEV_MAIL_LOG` | `false` | Print emails to the log instead of sending them. Development only. |
+| `FARM_DEV_MAIL_LOG` | `false` | Print emails to the log instead of sending them. Development only; not with `FARM_SMTP_URL`. |
 | `FARM_TRUST_PROXY` | `false` | Take the client address from `X-Forwarded-For` (behind a reverse proxy). |
 | `FARM_MAX_ATTACHMENT_MB` | `20` | Largest photo or PDF one upload may be. |
 | `FARM_LISTEN` | `:8080` | Address the server listens on, inside the container. |
