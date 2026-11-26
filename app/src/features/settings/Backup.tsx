@@ -67,7 +67,7 @@ export function BackupSection() {
           onClick={async () => {
             setBusy(true);
             try {
-              downloadFile(fileName(farm?.name, 'backup', today(), 'zip'), await store.exportBackup(), 'application/zip');
+              await downloadFile(fileName(farm?.name, 'backup', today(), 'zip'), await store.exportBackup(), 'application/zip');
             } finally {
               setBusy(false);
             }

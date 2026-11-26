@@ -222,6 +222,7 @@ Notes from building it:
 - Reminders become **local notifications** at 8:00 on their due day. Photos from forms use the camera (Android asks the first time).
 - **Icons:** PWA (any, maskable, Apple touch) and Android adaptive launcher icons from one mark (`pnpm --filter @farm-register/app icons`).
 - Edge to edge on Android 15+: no `viewport-fit=cover`, so Capacitor keeps the WebView clear of the system bars.
+- **Saving files in the app:** the WebView ignores browser downloads, so backups, the PDF register and CSV exports saved nothing on Android. In the native apps they now open the share sheet (save to Files or Drive, email, print), through `@capacitor/filesystem` and `@capacitor/share` (MIT). `pnpm android:smoke` checks that a backup opens it.
 
 **Still to do:**
 - **iOS:** needs a Mac with Xcode (`npx cap add ios`).

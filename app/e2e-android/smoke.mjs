@@ -4,7 +4,8 @@
 /**
  * Smoke test of the Android app on a device or emulator: drives its WebView with Playwright
  * over the Chrome DevTools protocol (debug builds allow it). It sets up a farm if needed,
- * registers a goat, restarts the app and checks the goat is still there.
+ * registers a goat, restarts the app and checks the goat is still there, then that a backup
+ * opens the share sheet (the WebView ignores browser downloads).
  *
  *   pnpm android:apk && adb install -r android/app/build/outputs/apk/debug/app-debug.apk
  *   node e2e-android/smoke.mjs
@@ -73,5 +74,15 @@ await step('still there after the app was killed and restarted', async () => {
   await find.fill(id, { timeout: 60_000 });
   await find.press('Enter');
   await page.getByText(id, { exact: true }).waitFor();
+});
+await step('a backup opens the share sheet', async () => {
+  adb('shell', 'run-as', APP, 'find', 'cache', '-name', "'*.zip'", '-delete');
+  await page.goto(new URL('/settings', page.url()).href);
+  await page.getByRole('button', { name: 'Download a full backup' }).click();
+  const shareSheetOpen = () => /topResumedActivity=.*Chooser/.test(adb('shell', 'dumpsys', 'activity', 'activities'));
+  for (let i = 0; i < 20 && !shareSheetOpen(); i++) await wait(500);
+  if (!/\.zip/.test(adb('shell', 'run-as', APP, 'ls', 'cache'))) throw new Error('No backup file written');
+  if (!shareSheetOpen()) throw new Error('The share sheet did not open');
+  adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
 });
 await browser.close();

@@ -14,10 +14,11 @@ pnpm android:apk                  # vite build, cap sync android, gradlew assemb
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 pnpm android:smoke                # drives the app on the device/emulator over CDP
 ```
-`android:smoke` sets up a farm if needed, registers a goat, kills and restarts the app, and checks the goat is still there. It needs a debug build (WebView debugging on) and one device or emulator in `adb devices`.
+`android:smoke` sets up a farm if needed, registers a goat, kills and restarts the app, checks the goat is still there, and checks that a backup opens the share sheet. It needs a debug build (WebView debugging on) and one device or emulator in `adb devices`.
 
 ## Notes
 - The app id `org.farmregister.app` is a placeholder until a Play Console account exists (`app/capacitor.config.json`). Changing it later means a new app in the store.
 - The page doesn't use `viewport-fit=cover`: Capacitor then keeps the WebView clear of the status and gesture bars (Android 15+ draws apps edge to edge).
+- Backups and exports open the share sheet instead of downloading: the WebView ignores browser downloads (`app/src/lib/download.ts`). The file is written to the app cache first, which the FileProvider (`res/xml/file_paths.xml`) exposes.
 - Reminders become phone notifications at 8:00 on their due day (`@capacitor/local-notifications`), scheduled on the phone only.
 - iOS (`npx cap add ios`) needs a Mac with Xcode; not set up yet.

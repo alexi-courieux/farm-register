@@ -62,13 +62,13 @@ export function ExportsPage() {
           footer: `${title} · ${farm?.name ?? ''}${farm?.holding_number ? ` · ${farm.holding_number}` : ''}`,
           emptyTable: t('exports.emptyTable'),
         });
-        downloadFile(fileName(farm?.name, def.id, to, 'pdf'), pdf, 'application/pdf');
+        await downloadFile(fileName(farm?.name, def.id, to, 'pdf'), pdf, 'application/pdf');
         setDownloaded(`${def.moduleId}/${def.id}`);
       } else {
         const table = built.find((x) => x.id === kind.section);
         if (!table) return;
         const rows = [table.headers, ...table.rows.map((r) => (r.voided ? [...r.cells.slice(0, -1), `${r.cells.at(-1) ?? ''} [${t('exports.voided')}]`] : r.cells))];
-        downloadFile(fileName(farm?.name, `${def.id}-${kind.section}`, to, 'csv'), toCsv(rows), 'text/csv');
+        await downloadFile(fileName(farm?.name, `${def.id}-${kind.section}`, to, 'csv'), toCsv(rows), 'text/csv');
       }
     } finally {
       setBusy(false);

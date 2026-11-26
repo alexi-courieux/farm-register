@@ -108,7 +108,7 @@ export function ImportPage() {
   const report = () => {
     if (!checked) return;
     const rows = checked.plan.rows.flatMap((r, n) => problemsOf(n).map((p) => [r.line, r.label, t(`import.severity.${p.severity}`), problemText(p)]));
-    downloadFile(`import-report-${today()}.csv`, toCsv([[t('import.line'), t('import.animal'), t('import.severityLabel'), t('import.problem')], ...rows]), 'text/csv');
+    void downloadFile(`import-report-${today()}.csv`, toCsv([[t('import.line'), t('import.animal'), t('import.severityLabel'), t('import.problem')], ...rows]), 'text/csv');
   };
 
   if (!can('register.write')) return <Notice tone="error">{t('common.notAllowed')}</Notice>;
