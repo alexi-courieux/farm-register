@@ -21,8 +21,8 @@ import (
 var ErrNotFound = errors.New("attachment not found")
 
 type Storage interface {
-	// Put stores the file if it isn't there yet. sha256 is its hex digest, already checked.
-	Put(ctx context.Context, farmID, id uuid.UUID, sha256 string, r io.Reader) error
+	// Put stores the file if it isn't there yet. sha256 is its hex digest and size its length, already checked.
+	Put(ctx context.Context, farmID, id uuid.UUID, sha256 string, r io.Reader, size int64) error
 	Open(ctx context.Context, farmID, id uuid.UUID, sha256 string) (io.ReadCloser, error)
 }
 
@@ -33,7 +33,7 @@ func (d Disk) path(farmID, id uuid.UUID, sha256 string) string {
 	return filepath.Join(d.Dir, farmID.String(), id.String()+"-"+sha256)
 }
 
-func (d Disk) Put(_ context.Context, farmID, id uuid.UUID, sha256 string, r io.Reader) error {
+func (d Disk) Put(_ context.Context, farmID, id uuid.UUID, sha256 string, r io.Reader, _ int64) error {
 	final := d.path(farmID, id, sha256)
 	if _, err := os.Stat(final); err == nil {
 		return nil

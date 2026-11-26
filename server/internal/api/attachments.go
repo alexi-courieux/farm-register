@@ -69,7 +69,7 @@ func (s *Server) putAttachment(w http.ResponseWriter, r *http.Request, a access)
 		if _, err := tmp.Seek(0, io.SeekStart); err != nil {
 			return err
 		}
-		if err := s.files.Put(r.Context(), a.farmID, id, digest, tmp); err != nil {
+		if err := s.files.Put(r.Context(), a.farmID, id, digest, tmp, size); err != nil {
 			return err
 		}
 		att := store.Attachment{ID: id, MediaType: mediaType, SizeBytes: size, SHA256: digest, UploadedBy: a.user.ID}

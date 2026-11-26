@@ -37,7 +37,12 @@ All settings are environment variables (in `deploy/.env` with Compose).
 | `FARM_TRUST_PROXY` | `false` | Take the client address from `X-Forwarded-For` (behind a reverse proxy). |
 | `FARM_MAX_ATTACHMENT_MB` | `20` | Largest photo or PDF one upload may be. |
 | `FARM_LISTEN` | `:8080` | Address the server listens on, inside the container. |
-| `FARM_DATA_DIR` | `/data` | Where attachments are stored (a volume in the compose file). |
+| `FARM_DATA_DIR` | `/data` | Where attachments are stored (a volume in the compose file), unless they go to S3. |
+| `FARM_S3_BUCKET` | | Store attachments in this S3-compatible bucket (AWS, Scaleway, OVH, MinIO, Garage...) instead of `FARM_DATA_DIR`. The server checks it can reach the bucket at start. |
+| `FARM_S3_ENDPOINT` | | The service's address, e.g. `https://s3.fr-par.scw.cloud`. Required with `FARM_S3_BUCKET`. |
+| `FARM_S3_REGION` | `us-east-1` | The bucket's region (`fr-par` at Scaleway, `gra` at OVH...). |
+| `FARM_S3_ACCESS_KEY`, `FARM_S3_SECRET_KEY` | | The bucket's credentials. Give them read and write on that bucket only. |
+| `FARM_S3_PATH_STYLE` | `false` | `true` for MinIO and most self-hosted services (the bucket goes in the path, not the host name). |
 
 ## HTTPS
 
@@ -100,4 +105,4 @@ The server keeps people's email addresses and names, the farm's records (which m
 
 ## What's still to come
 
-Passkeys and single sign-on (OIDC), S3-compatible storage for attachments, and a ready-made image on GitHub's registry are planned for the rest of Phase 5. See [`docs/roadmap.md`](../roadmap.md).
+Passkeys and single sign-on (OIDC) and a ready-made image on GitHub's registry are planned for the rest of Phase 5. See [`docs/roadmap.md`](../roadmap.md).

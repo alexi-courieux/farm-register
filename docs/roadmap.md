@@ -251,7 +251,9 @@ Notes from building it:
 
 **Security review (2026-11-26):** tenant isolation, sign-in codes, tokens and push checks held up. Fixed: imports and exports no longer hold a database connection while the client is slow; invitations are capped (30 a day per person, 50 open per farm); sign-in requests are counted the same whatever the address and codes are mailed in the background (no account enumeration); someone given `members.manage` can't act on owners or on people with more access; only full owners import; email addresses only for people who manage members; uploads streamed to disk; STARTTLS required; `FARM_ADMIN_EMAIL` for the first account. An expired member (a vet after the visit) may push events dated inside their old period for 30 days after it ends, then not at all (decided 2026-11-26).
 
-**Still to do:** passkeys (`go-webauthn`) and optional OIDC; S3/MinIO storage; the multi-arch GHCR release workflow and Go in CI (need pinned action SHAs; CI is off for now); module-declared rules (species, identifier formats, field requirements) stay app-only for now.
+**S3-compatible storage** (2026-11-27): `FARM_S3_*` settings; requests signed by the server itself (SigV4, standard library), tested against RustFS in Docker.
+
+**Still to do:** passkeys (`go-webauthn`) and optional OIDC; the multi-arch GHCR release workflow and Go in CI (need pinned action SHAs; CI is off for now); module-declared rules (species, identifier formats, field requirements) stay app-only for now.
 
 - Go with chi/stdlib, `pgx`, `goose`, `sqlc`.
 - Tables:

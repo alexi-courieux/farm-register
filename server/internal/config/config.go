@@ -38,6 +38,18 @@ type Config struct {
 	DevMailLog bool
 	// TrustProxy takes the client address from X-Forwarded-For, behind a reverse proxy (FARM_TRUST_PROXY=true).
 	TrustProxy bool
+	// S3 keeps attachments in an S3-compatible bucket instead of DataDir, when S3.Bucket is set.
+	S3 S3Config
+}
+
+// S3Config is an S3-compatible bucket for attachments (FARM_S3_*).
+type S3Config struct {
+	Endpoint  string // FARM_S3_ENDPOINT, e.g. https://s3.fr-par.scw.cloud
+	Region    string // FARM_S3_REGION (default us-east-1, what MinIO expects)
+	Bucket    string // FARM_S3_BUCKET
+	AccessKey string // FARM_S3_ACCESS_KEY
+	SecretKey string // FARM_S3_SECRET_KEY
+	PathStyle bool   // FARM_S3_PATH_STYLE=true for MinIO and most self-hosted services
 }
 
 func FromEnv() (Config, error) {
@@ -68,6 +80,24 @@ func FromEnv() (Config, error) {
 	}
 	if c.TrustProxy, err = boolEnv("FARM_TRUST_PROXY"); err != nil {
 		problems = append(problems, err.Error())
+	}
+	c.S3 = S3Config{
+		Endpoint:  os.Getenv("FARM_S3_ENDPOINT"),
+		Region:    envOr("FARM_S3_REGION", "us-east-1"),
+		Bucket:    os.Getenv("FARM_S3_BUCKET"),
+		AccessKey: os.Getenv("FARM_S3_ACCESS_KEY"),
+		SecretKey: os.Getenv("FARM_S3_SECRET_KEY"),
+	}
+	if c.S3.PathStyle, err = boolEnv("FARM_S3_PATH_STYLE"); err != nil {
+		problems = append(problems, err.Error())
+	}
+	if c.S3.Bucket != "" {
+		if u, err := url.Parse(c.S3.Endpoint); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+			problems = append(problems, "FARM_S3_ENDPOINT must look like https://s3.example.org")
+		}
+		if c.S3.AccessKey == "" || c.S3.SecretKey == "" {
+			problems = append(problems, "FARM_S3_ACCESS_KEY and FARM_S3_SECRET_KEY are required with FARM_S3_BUCKET")
+		}
 	}
 	if c.SMTPURL != "" {
 		if u, err := url.Parse(c.SMTPURL); err != nil || (u.Scheme != "smtp" && u.Scheme != "smtps") || u.Host == "" {

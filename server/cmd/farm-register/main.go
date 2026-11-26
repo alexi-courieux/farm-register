@@ -87,7 +87,19 @@ func run(log *slog.Logger, args []string) error {
 	if err := os.MkdirAll(cfg.DataDir, 0o750); err != nil {
 		return err
 	}
-	srv, err := api.New(api.Options{Config: cfg, Store: st, Mailer: mailer, Storage: storage.Disk{Dir: cfg.DataDir + "/attachments"}, Logger: log})
+	var files storage.Storage = storage.Disk{Dir: cfg.DataDir + "/attachments"}
+	if cfg.S3.Bucket != "" {
+		s3 := storage.S3{Endpoint: cfg.S3.Endpoint, Region: cfg.S3.Region, Bucket: cfg.S3.Bucket, AccessKey: cfg.S3.AccessKey, SecretKey: cfg.S3.SecretKey, PathStyle: cfg.S3.PathStyle}
+		checkCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+		err := s3.Check(checkCtx)
+		cancel()
+		if err != nil {
+			return err
+		}
+		files = s3
+		log.Info("attachments are stored in S3", "bucket", cfg.S3.Bucket)
+	}
+	srv, err := api.New(api.Options{Config: cfg, Store: st, Mailer: mailer, Storage: files, Logger: log})
 	if err != nil {
 		return err
 	}
