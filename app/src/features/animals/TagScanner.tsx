@@ -12,7 +12,7 @@ import { Flashlight, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
-import { readTagImage } from './read-tag';
+import { INK_LEVELS, readTagImage } from './read-tag';
 import { isNationalId, rankCandidates } from './tag-text';
 
 const TIME_LIMIT_MS = 20_000;
@@ -81,7 +81,9 @@ export function TagScanner({ formats, onDone, onPhoto, onCancel }: { formats: re
           crop.width = Math.round(area.w);
           crop.height = Math.round(area.h);
           crop.getContext('2d')?.drawImage(v, area.x, area.y, area.w, area.h, 0, 0, crop.width, crop.height);
-          const { readings } = await readTagImage(crop, formats, { sides: FRAME_SIDES });
+          // One ink level per frame, in turn: faint print and dark print both get read.
+          const ink = INK_LEVELS[frames.length % INK_LEVELS.length] ?? INK_LEVELS[0];
+          const { readings } = await readTagImage(crop, formats, { sides: FRAME_SIDES, inks: [ink] });
           if (run.stopped) return;
           frames.push(readings);
           const ranked = rankCandidates(frames.flat());

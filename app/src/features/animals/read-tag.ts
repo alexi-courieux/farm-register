@@ -26,6 +26,13 @@ const SIDES = [1600, 1000, 800, 600, 400];
  */
 const MODES = ['3', '12'] as const;
 
+/**
+ * How much darker than its surroundings a pixel must be to count as ink (`binarize`). Faint, worn
+ * print needs a low value; a low value also lets shadows and grime in. Each misreads different
+ * digits, so a photo is read with both and the readings vote; the live scan alternates per frame.
+ */
+export const INK_LEVELS = [0.15, 0.08] as const;
+
 const IDLE_MS = 60_000;
 
 let worker: Promise<Worker> | undefined;
@@ -89,9 +96,11 @@ function toPgm(canvas: HTMLCanvasElement): Blob {
  * tags), without the shapes too big or too small to be characters (they hide the text lines from
  * Tesseract), then levelled when the tag was held at an angle (tilted digits are misread).
  */
-function prepare(source: TagImage, quarterTurns: number, maxSide: number): HTMLCanvasElement {
-  // Small images (a picture sent by message, a crop) are enlarged too: up to 4 times.
-  const scale = Math.min(4, maxSide / Math.max(source.width, source.height));
+/** Small images (a picture sent by message, a crop) are enlarged too: up to 4 times. */
+const scaleFor = (source: TagImage, maxSide: number) => Math.min(4, maxSide / Math.max(source.width, source.height));
+
+function prepare(source: TagImage, quarterTurns: number, maxSide: number, ink: number): HTMLCanvasElement {
+  const scale = scaleFor(source, maxSide);
   const w = Math.round(source.width * scale);
   const h = Math.round(source.height * scale);
   const sideways = quarterTurns % 2 === 1;
@@ -106,10 +115,11 @@ function prepare(source: TagImage, quarterTurns: number, maxSide: number): HTMLC
   ctx.drawImage(source, -w / 2, -h / 2, w, h);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  binarize(pixels);
+  binarize(pixels, undefined, ink);
   removeBlobs(pixels);
   ctx.putImageData(pixels, 0, 0);
-  const skew = skewAngle(pixels);
+  // Tags hang from the ear at all angles.
+  const skew = skewAngle(pixels, 30);
   if (Math.abs(skew) < 1) return canvas;
   const level = document.createElement('canvas');
   level.width = canvas.width;
@@ -125,7 +135,8 @@ function prepare(source: TagImage, quarterTurns: number, maxSide: number): HTMLC
 }
 
 /**
- * Reads one image held `quarterTurns` × 90° from upright, at each size and page mode. Returns the
+ * Reads one image held `quarterTurns` × 90° from upright, at each size, ink level and page mode
+ * (sizes the image can't be enlarged to are skipped: they'd only repeat a reading). Returns the
  * numbers each reading proposes (`tagNumbersFromWords`), plus one list from all of them together,
  * for `rankCandidates`; and the words kept, for putting several turns together. Each step is
  * timed (`ocr:*` User Timing entries; the words read are in `ocr:recognize`'s detail, never
@@ -134,7 +145,7 @@ function prepare(source: TagImage, quarterTurns: number, maxSide: number): HTMLC
 export async function readTagImage(
   source: TagImage,
   formats: readonly IdentifierFormat[],
-  { quarterTurns = 0, sides = SIDES }: { quarterTurns?: number; sides?: readonly number[] } = {},
+  { quarterTurns = 0, sides = SIDES, inks = INK_LEVELS }: { quarterTurns?: number; sides?: readonly number[]; inks?: readonly number[] } = {},
 ): Promise<{ readings: string[][]; words: OcrWord[] }> {
   clearTimeout(idle);
   try {
@@ -144,22 +155,28 @@ export async function readTagImage(
     const readings: string[][] = [];
     // Word heights as a share of the image (per mille), so readings at all sizes compare.
     const words: OcrWord[] = [];
+    const scales = new Set<number>();
     for (const side of sides) {
-      start = performance.now();
-      const image = prepare(source, quarterTurns, side);
-      const pgm = toPgm(image);
-      performance.measure('ocr:prepare', { start, detail: { turns: quarterTurns, width: image.width, height: image.height } });
-      for (const mode of MODES) {
+      const scale = scaleFor(source, side);
+      if (scales.has(scale)) continue;
+      scales.add(scale);
+      for (const ink of inks) {
         start = performance.now();
-        await w.setParameters({ tessedit_pageseg_mode: mode as PSM });
-        const { data } = await w.recognize(pgm, {}, { blocks: true });
-        const read: OcrWord[] = (data.blocks ?? []).flatMap((b) =>
-          b.paragraphs.flatMap((p) => p.lines.flatMap((l) => l.words.map((x) => ({ text: x.text, height: ((x.bbox.y1 - x.bbox.y0) * 1000) / image.height, confidence: x.confidence })))),
-        );
-        performance.measure('ocr:recognize', { start, detail: { turns: quarterTurns, side, mode, words: read } });
-        const kept = tagWords(read, 1000);
-        readings.push(tagNumbersFromWords(kept, formats));
-        words.push(...kept);
+        const image = prepare(source, quarterTurns, side, ink);
+        const pgm = toPgm(image);
+        performance.measure('ocr:prepare', { start, detail: { turns: quarterTurns, ink, width: image.width, height: image.height } });
+        for (const mode of MODES) {
+          start = performance.now();
+          await w.setParameters({ tessedit_pageseg_mode: mode as PSM });
+          const { data } = await w.recognize(pgm, {}, { blocks: true });
+          const read: OcrWord[] = (data.blocks ?? []).flatMap((b) =>
+            b.paragraphs.flatMap((p) => p.lines.flatMap((l) => l.words.map((x) => ({ text: x.text, height: ((x.bbox.y1 - x.bbox.y0) * 1000) / image.height, confidence: x.confidence })))),
+          );
+          performance.measure('ocr:recognize', { start, detail: { turns: quarterTurns, side, ink, mode, words: read } });
+          const kept = tagWords(read, 1000);
+          readings.push(tagNumbersFromWords(kept, formats));
+          words.push(...kept);
+        }
       }
     }
     readings.push(tagNumbersFromWords(words, formats));
