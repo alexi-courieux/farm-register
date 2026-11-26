@@ -1,4 +1,4 @@
-package org.farmregister.app;
+package com.alexicourieux.farmregister.app;
 
 import com.getcapacitor.BridgeActivity;
 

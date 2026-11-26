@@ -14,13 +14,19 @@
 import { execFileSync } from 'node:child_process';
 import { chromium } from '@playwright/test';
 
-const APP = 'org.farmregister.app';
+const APP = 'com.alexicourieux.farmregister.app';
 const PORT = 9333;
 const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8' }).trim();
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function launch() {
   adb('shell', 'am', 'force-stop', APP);
+  // On a fresh install the app asks for notifications at start; the dialog pauses the WebView.
+  try {
+    adb('shell', 'pm', 'grant', APP, 'android.permission.POST_NOTIFICATIONS');
+  } catch {
+    // Android 12 and older have no such permission.
+  }
   adb('shell', 'am', 'start', '-n', `${APP}/.MainActivity`);
   let pid = '';
   for (let i = 0; i < 30 && !pid; i++) {

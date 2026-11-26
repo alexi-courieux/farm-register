@@ -1,5 +1,5 @@
 {
-  "appId": "org.farmregister.app",
+  "appId": "com.alexicourieux.farmregister.app",
   "appName": "Farm Register",
   "webDir": "dist",
   "plugins": {

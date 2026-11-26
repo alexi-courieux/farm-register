@@ -19,7 +19,7 @@ import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 
 const { values: args } = parseArgs({ options: { out: { type: 'string' }, does: { type: 'string', default: '200' }, runs: { type: 'string', default: '5' } } });
-const APP = 'org.farmregister.app';
+const APP = 'com.alexicourieux.farmregister.app';
 const PORT = 9333;
 const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8' }).trim();
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -47,6 +47,12 @@ if (args.out) {
 // 2. On the device.
 async function launch() {
   adb('shell', 'am', 'force-stop', APP);
+  // On a fresh install the app asks for notifications at start; the dialog pauses the WebView.
+  try {
+    adb('shell', 'pm', 'grant', APP, 'android.permission.POST_NOTIFICATIONS');
+  } catch {
+    // Android 12 and older have no such permission.
+  }
   const started = adb('shell', 'am', 'start', '-W', '-n', `${APP}/.MainActivity`);
   const totalTime = Number(/TotalTime: (\d+)/.exec(started)?.[1]);
   let pid = '';
@@ -151,4 +157,4 @@ log(row('tap Save to animal shown (wall)', saves, 'wall'));
 log(row('  validate', saves, 'validate'));
 log(row('  persist (write the database file)', saves, 'persist'));
 log(row('  project', saves, 'project'));
-log('\nThe app was left in English with the generated herd; `adb shell pm clear org.farmregister.app` resets it.');
+log('\nThe app was left in English with the generated herd; `adb shell pm clear com.alexicourieux.farmregister.app` resets it.');

@@ -21,7 +21,7 @@ pnpm android:smoke                # drives the app on the device/emulator over C
 Language: the WebView writes `localStorage` lazily, so a setting changed just before the app is killed (`am force-stop`) can be lost. The tests set the language again after each restart.
 
 ## Notes
-- The app id `org.farmregister.app` is a placeholder until a Play Console account exists (`app/capacitor.config.json`). Changing it later means a new app in the store.
+- The app id is `com.alexicourieux.farmregister.app` (`app/capacitor.config.json`, `android/app/build.gradle`, `MainActivity`'s package). It is final: changing it makes a new app on the phone and in the store, and moving data across needs a backup and restore (PINs are not in backups). The placeholder `org.farmregister.app` was used before 2026-11-26.
 - The page doesn't use `viewport-fit=cover`: Capacitor then keeps the WebView clear of the status and gesture bars (Android 15+ draws apps edge to edge).
 - Backups and exports open the share sheet instead of downloading: the WebView ignores browser downloads (`app/src/lib/download.ts`). The file is written to the app cache first, which the FileProvider (`res/xml/file_paths.xml`) exposes.
 - Reminders become phone notifications at 8:00 on their due day (`@capacitor/local-notifications`), scheduled on the phone only.

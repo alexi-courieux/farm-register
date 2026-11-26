@@ -105,7 +105,7 @@ Imprimer ensemble le registre (Plus › Registre et exports › « Télécharger
 
 ### Vitesse sur leur téléphone (5 min)
 10. L'appli vous a-t-elle paru **lente** à un moment ? Lequel (ouverture, enregistrement, recherche, export PDF) ?
-11. Mesure (avec `adb` en Wi-Fi, sans toucher aux données) : `adb shell am start -W -n org.farmregister.app/.MainActivity` trois fois après `am force-stop`, et chronométrer l'enregistrement d'un soin. Noter le nombre d'animaux (écran Troupeau) et de saisies (Plus › Réglages › Données).
+11. Mesure (avec `adb` en Wi-Fi, sans toucher aux données) : `adb shell am start -W -n com.alexicourieux.farmregister.app/.MainActivity` trois fois après `am force-stop`, et chronométrer l'enregistrement d'un soin. Noter le nombre d'animaux (écran Troupeau) et de saisies (Plus › Réglages › Données).
     **Ne jamais lancer `pnpm android:bench` ni `pnpm android:smoke` sur le téléphone d'un éleveur : ils effacent ou modifient ses données.**
 
 ### Valeur et prix (15 min)
