@@ -31,6 +31,30 @@ export interface ValidationContext {
   getAnimalSpecies?: (id: string) => string | undefined;
   /** An animal's current projected state, for module state checks. */
   getAnimal?: (id: string) => unknown;
+  /** The animals of a group present on the farm, for state checks on an entry about the group. */
+  getGroupMembers?: (groupId: string) => readonly string[];
+}
+
+/**
+ * Module state checks of an event (ADR 0003): each animal it is about, or each animal of the
+ * group it is about, whose date at `untilDate` is on or after the event's day. Exported so a form
+ * can warn before saving, with the same rule as the validator.
+ */
+export function stateCheckIssues(event: Pick<FarmEvent, 'type' | 'occurred_at' | 'subjects' | 'payload'>, registry: Registry, ctx: ValidationContext): { errors: ValidationIssue[]; warnings: ValidationIssue[] } {
+  const errors: ValidationIssue[] = [];
+  const warnings: ValidationIssue[] = [];
+  const day = event.occurred_at.slice(0, 10);
+  for (const check of registry.stateChecks(event.type)) {
+    if (check.when && !check.when.in.includes(getPath(event.payload, check.when.field) as never)) continue;
+    const animals = event.subjects.flatMap((s) => (s.kind === 'animal' ? [s.id] : s.kind === 'group' ? [...(ctx.getGroupMembers?.(s.id) ?? [])] : []));
+    for (const id of new Set(animals)) {
+      const until = getPath(ctx.getAnimal?.(id), check.untilDate);
+      if (typeof until === 'string' && day <= until.slice(0, 10)) {
+        (check.severity === 'error' ? errors : warnings).push({ code: check.message, message: `${id}: ${check.untilDate} is ${until}`, path: '/subjects', params: { date: until, moduleId: check.moduleId, animal: id } });
+      }
+    }
+  }
+  return { errors, warnings };
 }
 
 export interface EventValidator {
@@ -118,17 +142,9 @@ export function createValidator(registry: Registry): EventValidator {
 
     if (errors.length) return done();
     errors.push(...checkDomain(event, registry, ctx, validatePayload));
-    const day = event.occurred_at.slice(0, 10);
-    for (const check of registry.stateChecks(event.type)) {
-      if (check.when && !check.when.in.includes(getPath(event.payload, check.when.field) as never)) continue;
-      for (const s of event.subjects) {
-        if (s.kind !== 'animal') continue;
-        const until = getPath(ctx.getAnimal?.(s.id), check.untilDate);
-        if (typeof until === 'string' && day <= until.slice(0, 10)) {
-          (check.severity === 'error' ? errors : warnings).push({ code: check.message, message: `${s.id}: ${check.untilDate} is ${until}`, path: '/subjects', params: { date: until, moduleId: check.moduleId } });
-        }
-      }
-    }
+    const checked = stateCheckIssues(event, registry, ctx);
+    errors.push(...checked.errors);
+    warnings.push(...checked.warnings);
     return done();
   };
 

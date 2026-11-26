@@ -138,7 +138,7 @@ test('phase 2: a goat herd recorded offline', async ({ page, context }) => {
     await expect(page.getByText(/^Until /)).toBeVisible();
     await page.getByLabel('Photos and documents').setInputFiles({ name: 'prescription.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('fake jpeg') });
     await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.getByText(/Milk until/)).toBeVisible();
+    await expect(page.getByText(/No milk to the tank until/)).toBeVisible();
     await expect(page.getByRole('link', { name: 'Open prescription.jpg' })).toBeVisible();
   });
 

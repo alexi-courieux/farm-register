@@ -36,7 +36,8 @@ export interface RpcMethods {
   'subjects.get': { params: { ids: string[] }; result: SubjectSnapshot[] };
   'subjects.list': { params: { kind: string; limit?: number; after?: string }; result: SubjectSnapshot[] };
   'events.list': { params: { types: string[]; subjectId?: string; since?: string }; result: JsonValue[] };
-  'events.append': { params: { events: EventDraft[] }; result: { accepted: string[]; rejected: { index: number; reason: string }[] } };
+  /** At most 100 events at a time. Warnings (codes) are shown to the person by the app too. */
+  'events.append': { params: { events: EventDraft[] }; result: { accepted: string[]; rejected: { index: number; reason: string }[]; warnings?: string[] } };
   'records.query': { params: { kind: string; subject?: string; limit?: number }; result: RecordSnapshot[] };
   'ui.navigate': { params: { to: string }; result: null };
   'ui.toast': { params: { message: string; tone?: 'info' | 'success' | 'warning' | 'error' }; result: null };

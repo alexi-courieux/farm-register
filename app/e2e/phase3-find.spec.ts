@@ -94,7 +94,7 @@ test('phase 3: find animals and record a run of them', async ({ page }) => {
     await page.getByLabel('Product').fill('Oxytetracycline');
     await page.getByLabel('Milk withdrawal (days)').fill('7');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.getByText(/Milk until/).first()).toBeVisible();
+    await expect(page.getByText(/No milk to the tank until/).first()).toBeVisible();
 
     await openAnimal(page, 'Noisette');
     await page.getByRole('link', { name: 'Treatment' }).click();

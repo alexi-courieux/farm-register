@@ -105,8 +105,8 @@ export interface FieldRequirement {
 /**
  * A check against the current state of the event's animals (contract addition of Phase 7,
  * ADR 0003): the entry is flagged when its date is on or before the date found at `path` in an
- * animal's state, e.g. milk recorded while `withdrawal.milk_until` hasn't passed. Animals only:
- * a group's members aren't known to the validator.
+ * animal's state, e.g. milk recorded while `withdrawal.milk_until` hasn't passed. For an entry
+ * about a group, every animal of the group present on the farm is checked.
  */
 export interface StateCheck {
   eventType: string;
@@ -152,7 +152,10 @@ export interface DeclarativeProjection {
 
 /** How the app renders one payload field in an event form. */
 export interface FieldUi {
-  widget?: 'text' | 'textarea' | 'number' | 'date' | 'select' | 'checkbox' | 'animal' | 'party' | 'group' | 'hidden';
+  /** `toggle`: a short choice as big buttons (easier with gloves than a list). */
+  widget?: 'text' | 'textarea' | 'number' | 'date' | 'select' | 'toggle' | 'checkbox' | 'animal' | 'party' | 'group' | 'hidden';
+  /** Only shown when the entry is about this kind of subject (e.g. a head count for a group). */
+  subjectKind?: string;
   /** i18n key; defaults to `field.<name>` in the module's strings. */
   label?: I18nKey;
   help?: I18nKey;
@@ -165,13 +168,20 @@ export interface EventUiSchema {
   /** Field order; fields not listed come after, in schema order. */
   order?: readonly string[];
   fields?: Readonly<Record<string, FieldUi>>;
+  /** Fields emptied by "Save and next" (what changes from one animal to the next). */
+  clearOnNext?: readonly string[];
+  /** Fields prefilled from the last entry of this type for the same species. */
+  prefillFromLast?: readonly string[];
+  /** Offered on the page of animals of this sex only (milk on females). */
+  forSex?: 'female' | 'male';
 }
 
 /** A value shown from a module record. */
 export interface RecordField {
   field: string;
   label: I18nKey;
-  format?: 'text' | 'number' | 'date' | 'datetime';
+  /** `enum`: the value's label from the module's strings (`enum.<field>.<value>`). */
+  format?: 'text' | 'number' | 'date' | 'datetime' | 'enum';
 }
 
 /** A panel on the animal detail page, showing one of the module's records for that animal. */

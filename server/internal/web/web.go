@@ -38,6 +38,12 @@ func Handler() http.Handler {
 			r.URL.Path = "/"
 			name = "index.html"
 		}
+		h := w.Header()
+		// The app is never framed by another site (clickjacking), and frames nothing but its own
+		// sandboxed plugin pages (srcdoc), which therefore can't navigate away (ADR 0003).
+		h.Set("Content-Security-Policy", "frame-ancestors 'none'; frame-src 'none'; worker-src 'self'; object-src 'none'; base-uri 'self'")
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "no-referrer")
 		if name == "index.html" || name == "sw.js" || strings.HasSuffix(name, ".webmanifest") {
 			w.Header().Set("Cache-Control", "no-cache")
 		} else if strings.HasPrefix(name, "assets/") {

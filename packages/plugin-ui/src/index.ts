@@ -22,7 +22,7 @@ export function applyTheme(theme: Theme = 'light', doc: Document = document): vo
   --fr-secondary: ${t.secondary}; --fr-primary: ${t.primary}; --fr-primary-fg: ${t.primaryForeground};
   --fr-accent: ${t.accent}; --fr-danger: ${t.danger}; --fr-radius: 10px; color-scheme: ${theme}; }
 * { box-sizing: border-box; }
-body { margin: 0; padding: 16px; background: var(--fr-bg); color: var(--fr-fg);
+body { margin: 0; padding: 4px 0; background: var(--fr-bg); color: var(--fr-fg);
   font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 h1, h2, h3 { margin: 0 0 12px; line-height: 1.25; }
 h1 { font-size: 1.5rem; } h2 { font-size: 1.125rem; }
@@ -35,7 +35,7 @@ p { margin: 0 0 12px; }
 .fr-select { border: 1px solid var(--fr-border); background: var(--fr-bg); color: var(--fr-fg); }
 .fr-button { border: 0; background: var(--fr-primary); color: var(--fr-primary-fg); font-weight: 600; cursor: pointer; }
 .fr-chart { width: 100%; height: auto; display: block; }
-.fr-chart text { fill: var(--fr-muted); font-size: 12px; }
+.fr-chart text { fill: var(--fr-fg); font-size: 14px; }
 .fr-error { color: var(--fr-danger); }
 `;
   const style = doc.createElement('style');
@@ -73,8 +73,11 @@ export interface LineChartOptions {
   title: string;
   formatX?: (x: number) => string;
   formatY?: (y: number) => string;
+  /** Width and height in CSS pixels: pass the container's width so text keeps its size on a phone. */
   width?: number;
   height?: number;
+  /** Break the line where consecutive points are more than this far apart on x (missing days). */
+  gapOver?: number;
 }
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -90,7 +93,7 @@ function svg<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string,
 export function lineChart(points: readonly ChartPoint[], options: LineChartOptions): SVGSVGElement {
   const width = options.width ?? 640;
   const height = options.height ?? 280;
-  const pad = { left: 44, right: 12, top: 12, bottom: 28 };
+  const pad = { left: 48, right: 16, top: 12, bottom: 32 };
   const root = svg('svg', { viewBox: `0 0 ${width} ${height}`, class: 'fr-chart', role: 'img', 'aria-label': options.title });
   root.append(svg('title', {}, options.title));
   if (!points.length) return root;
@@ -108,8 +111,9 @@ export function lineChart(points: readonly ChartPoint[], options: LineChartOptio
     root.append(svg('text', { x: pad.left - 6, y: sy(y) + 4, 'text-anchor': 'end' }, fy(y)));
   }
   for (const x of x0 === x1 ? [x0] : [x0, x0 + (x1 - x0) / 2, x1]) root.append(svg('text', { x: sx(x), y: height - 8, 'text-anchor': 'middle' }, fx(x)));
-  const d = points.map((p, i) => `${i ? 'L' : 'M'}${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`).join(' ');
-  root.append(svg('path', { d, fill: 'none', stroke: 'var(--fr-accent)', 'stroke-width': 2.5, 'stroke-linejoin': 'round' }));
-  for (const p of points) root.append(svg('circle', { cx: sx(p.x), cy: sy(p.y), r: 3, fill: 'var(--fr-accent)' }));
+  const gap = options.gapOver;
+  const d = points.map((p, i) => `${i && !(gap !== undefined && p.x - (points[i - 1]?.x ?? p.x) > gap) ? 'L' : 'M'}${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`).join(' ');
+  root.append(svg('path', { d, fill: 'none', stroke: 'var(--fr-accent)', 'stroke-width': 3, 'stroke-linejoin': 'round' }));
+  for (const p of points) root.append(svg('circle', { cx: sx(p.x), cy: sy(p.y), r: 4, fill: 'var(--fr-accent)' }));
   return root;
 }

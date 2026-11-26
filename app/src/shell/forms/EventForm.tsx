@@ -5,17 +5,19 @@
  * Generic event form, generated from the event type's payload schema and UI hints.
  * Also used to correct an existing event (which records a core.correction).
  */
-import { effectiveEvents, normalizeIdentifier, uuidv7, type AttachmentRef, type FarmEvent, type SubjectRef, type ValidationIssue } from '@farm-register/core';
+import { effectiveEvents, normalizeIdentifier, stateCheckIssues, uuidv7, type AttachmentRef, type FarmEvent, type SubjectRef, type ValidationIssue } from '@farm-register/core';
 import { useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Field, Notice } from '@/components/form';
+import { ChoiceButtons, Field, Notice } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { useLabels } from '@/lib/labels';
 import { useCan, useFarm, useFarmStore } from '@/data/farm-context';
-import type { AppendResult } from '@/data/farm-store';
+import { groupMembers, type AppendResult } from '@/data/farm-store';
+import { moduleNamespace } from '@/i18n/modules';
+import { useWarningText } from '@/shell/Flash';
 import { addDays, daysBetween, occurredAtFor, today } from '@/data/time';
 import { AttachmentInput } from './AttachmentInput';
 import { CORE_UI } from './core-ui';
@@ -71,6 +73,7 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
   const { registry, modules, projection, events } = useFarm();
   const can = useCan();
   const issueText = useIssueText();
+  const warningText = useWarningText();
   const info = registry?.eventType(type);
 
   const ui: AppUiSchema | undefined = CORE_UI[type] ?? modules.find((m) => m.id === info?.moduleId)?.uiSchemas?.[type];
@@ -94,6 +97,9 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
   const [date, setDate] = useState(correcting ? correcting.occurred_at.slice(0, 10) : today());
   const [animalIds, setAnimalIds] = useState<string[]>(initialSubjects.filter((s) => s.kind === 'animal').map((s) => s.id));
   const [groupId, setGroupId] = useState(initialSubjects.find((s) => s.kind === 'group')?.id ?? '');
+  // An entry about one animal or one group (milk): pick which, then only that picker shows.
+  const eitherKind = !fixedSubjects && !!kinds['animal'] && !!kinds['group'] && info?.subjects.max === 1;
+  const [subjectKind, setSubjectKind] = useState<'animal' | 'group'>(initialSubjects.some((s) => s.kind === 'group') ? 'group' : 'animal');
   const speciesOf = (id: string | undefined) => {
     const s = id ? projection?.subjects.get(id) : undefined;
     return s?.kind === 'animal' ? s.species : undefined;
@@ -129,10 +135,28 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
     setPrefillDropped(true);
     setValues((v) => Object.fromEntries(Object.entries(v).filter(([k]) => !(k in prefilled.values) || v[k] !== prefilled.values[k])));
   }
-  /** "Save and next": how many were saved in a row, and the last animal's name. */
-  const [run, setRun] = useState<{ count: number; last: string }>();
+  /** "Save and next": how many were saved in a row, the last animal's name, and what to check about it. */
+  const [run, setRun] = useState<{ count: number; last: string; warnings: ValidationIssue[] }>();
   const [round, setRound] = useState(0);
   const labels = useLabels();
+
+  const currentSubjects: SubjectRef[] = eitherKind
+    ? subjectKind === 'group'
+      ? groupId ? [{ kind: 'group', id: groupId }] : []
+      : animalIds.map((id) => ({ kind: 'animal', id }))
+    : [...animalIds.map((id) => ({ kind: 'animal', id })), ...(groupId ? [{ kind: 'group', id: groupId }] : [])];
+  // Warned before saving, with the validator's own rule (milk of an animal under withdrawal).
+  const liveWarnings =
+    registry && info && !correcting
+      ? stateCheckIssues({ type, occurred_at: occurredAtFor(date), subjects: currentSubjects, payload: values as Record<string, unknown> }, registry, {
+          getAnimal: (id) => projection?.subjects.get(id),
+          getGroupMembers: (id) => groupMembers(projection, id),
+        }).warnings
+      : [];
+  const liveAnimals = liveWarnings.map((w) => {
+    const a = w.params?.['animal'] ? projection?.subjects.get(w.params['animal']) : undefined;
+    return a?.kind === 'animal' ? animalTitle(a, registry) : '';
+  });
 
   if (!info) return <Notice tone="error">{t('notFound.title')}</Notice>;
 
@@ -147,7 +171,7 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
     setConfirming(false);
     setBusy(true);
     try {
-      let subjects: SubjectRef[] = [...animalIds.map((id) => ({ kind: 'animal', id })), ...(groupId ? [{ kind: 'group', id: groupId }] : [])];
+      let subjects: SubjectRef[] = currentSubjects;
       const payload = toPayload(daysToDates(values, dayFields, date), info.schema as never);
       // IDs are stored as printed without spaces ("FR 123456 00001" -> "FR12345600001"), as on the registration page.
       if (type === 'core.identification') {
@@ -174,7 +198,7 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
       if (result.ok && next) {
         // Keep the date and the product; empty the animal and what changes from one animal to the next.
         const names = animalIds.map((id) => projection?.subjects.get(id)).map((a) => (a?.kind === 'animal' ? animalTitle(a, registry) : ''));
-        setRun((r) => ({ count: (r?.count ?? 0) + 1, last: names.filter(Boolean).join(', ') }));
+        setRun((r) => ({ count: (r?.count ?? 0) + 1, last: names.filter(Boolean).join(', '), warnings: result.warnings }));
         setAnimalIds([]);
         setValues((v) => Object.fromEntries(Object.entries(v).filter(([k]) => !ui?.clearOnNext?.includes(k))));
         setFiles([]);
@@ -200,13 +224,27 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
     <form onSubmit={submit} className="space-y-5" noValidate>
       {prefilled && !prefillDropped ? <Notice>{t('record.prefilled', { date: labels.date(prefilled.at), product: prefilled.product })}</Notice> : null}
       {run ? <Notice tone="success">{t('record.savedRun', { what: labels.eventType(type), name: run.last, count: run.count })}</Notice> : null}
+      {run?.warnings.length ? <Notice tone="warning">{t('record.warnings', { list: run.warnings.map(warningText).join(' ') })}</Notice> : null}
       {errors.length ? <Notice tone="error">{otherErrors.length ? otherErrors.map(issueText).join(' ') : t('common.fixErrors')}</Notice> : null}
 
       <Field label={t('common.date')} htmlFor="event-date" required>
         <Input id="event-date" type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} className="h-11 text-base" required />
       </Field>
 
-      {animalRule ? (
+      {eitherKind ? (
+        <ChoiceButtons
+          name="subject-kind"
+          legend={t('record.aboutWhat')}
+          value={subjectKind}
+          onChange={(v) => setSubjectKind(v === 'group' ? 'group' : 'animal')}
+          options={[
+            { value: 'animal', label: t('record.oneAnimal') },
+            { value: 'group', label: t('record.oneGroup') },
+          ]}
+        />
+      ) : null}
+
+      {animalRule && (!eitherKind || subjectKind === 'animal') ? (
         singleAnimal ? (
           <Field label={t('record.animal')} htmlFor="event-animal" required error={subjectError ? issueText(subjectError) : undefined}>
             <AnimalSelect key={round} focusOnMount={round > 0 || !initialAnimals.length} id="event-animal" value={animalIds[0] ?? ''} onChange={(v) => setAnimalIds(v ? [v] : [])} required filter={{ includeExited: !!correcting || type === 'core.movement' }} />
@@ -223,13 +261,25 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
         )
       ) : null}
 
-      {kinds['group'] && !fixedSubjects ? (
+      {kinds['group'] && !fixedSubjects && (!eitherKind || subjectKind === 'group') ? (
         <Field label={t('record.group')} htmlFor="event-group" required>
           <GroupSelect id="event-group" value={groupId} onChange={setGroupId} required />
         </Field>
       ) : null}
 
-      {fields.map((f) => (
+      {liveWarnings.length ? (
+        <Notice tone="warning">
+          {/* The module's "now" wording ("keep this milk out of the tank"), else its warning. */}
+          {t(`${liveWarnings[0]?.code ?? ''}_now`, {
+            ns: moduleNamespace(liveWarnings[0]?.params?.['moduleId'] ?? ''),
+            date: labels.date(liveWarnings[0]?.params?.['date']),
+            animals: [...new Set(liveAnimals.filter(Boolean))].join(', '),
+            defaultValue: liveWarnings.map(warningText).join(' '),
+          })}
+        </Notice>
+      ) : null}
+
+      {fields.filter((f) => !f.ui.subjectKind || f.ui.subjectKind === (eitherKind ? subjectKind : currentSubjects[0]?.kind)).map((f) => (
         <FieldInput key={f.name} eventType={type} field={f} value={values[f.name]} onChange={(v: FormValue) => setValues((prev) => ({ ...prev, [f.name]: v }))} error={fieldError(f.name)} hiddenValues={hidden[f.name]} values={values} eventDate={date} />
       ))}
 

@@ -12,7 +12,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { Notice } from '@/components/form';
-import { useFarm, useFarmStore } from '@/data/farm-context';
+import { useCan, useFarm, useFarmStore } from '@/data/farm-context';
+import { useWarningText } from '@/shell/Flash';
 import { animalTitle } from '@/features/animals/display';
 import { handleRpc, type HostContext } from './host';
 
@@ -20,7 +21,7 @@ import { handleRpc, type HostContext } from './host';
 function documentFor(code: string): string {
   const safe = code.replace(/<\/script/gi, '<\\/script');
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'">
 </head><body><script>${safe}</script></body></html>`;
 }
 
@@ -28,6 +29,8 @@ export function PluginFrame({ manifest, entry, code, title }: { manifest: Module
   const { i18n } = useTranslation();
   const store = useFarmStore();
   const snapshot = useFarm();
+  const can = useCan();
+  const warningText = useWarningText();
   const navigate = useNavigate();
   const frame = useRef<HTMLIFrameElement>(null);
   const [toast, setToast] = useState<{ message: string; tone: 'info' | 'success' | 'warning' | 'error' }>();
@@ -38,6 +41,8 @@ export function PluginFrame({ manifest, entry, code, title }: { manifest: Module
     ctxRef.current = {
       manifest,
       snapshot,
+      can,
+      warningText,
       append: (drafts) => store.appendEvents(drafts),
       toast: (message, tone) => setToast({ message, tone }),
       navigate: (to) => void navigate(to),
@@ -52,10 +57,21 @@ export function PluginFrame({ manifest, entry, code, title }: { manifest: Module
     const iframe = frame.current;
     if (!iframe) return;
     const channel = new MessageChannel();
+    // A few calls at a time: a plugin can't flood the app with work.
+    let inFlight = 0;
     channel.port1.addEventListener('message', async (e: MessageEvent<RpcRequest>) => {
       const ctx = ctxRef.current;
       if (!ctx || typeof e.data?.id !== 'number') return;
-      channel.port1.postMessage(await handleRpc(e.data, ctx));
+      if (inFlight >= 4) {
+        channel.port1.postMessage({ id: e.data.id, error: { code: 'busy', message: 'Too many calls at once' } });
+        return;
+      }
+      inFlight++;
+      try {
+        channel.port1.postMessage(await handleRpc(e.data, ctx));
+      } finally {
+        inFlight--;
+      }
     });
     channel.port1.start();
     const start = () => {
@@ -79,7 +95,7 @@ export function PluginFrame({ manifest, entry, code, title }: { manifest: Module
   return (
     <div className="space-y-3">
       {toast ? <Notice tone={toast.tone}>{toast.message}</Notice> : null}
-      <iframe ref={frame} title={title} sandbox="allow-scripts" srcDoc={documentFor(code)} className="w-full rounded-md border bg-background" style={{ height }} />
+      <iframe ref={frame} title={title} sandbox="allow-scripts" referrerPolicy="no-referrer" srcDoc={documentFor(code)} className="w-full rounded-md border bg-background" style={{ height }} />
     </div>
   );
 }

@@ -107,8 +107,8 @@
     "males": "Males",
     "groups": "Groups",
     "withdrawals": "Withdrawal periods running",
-    "meatUntil": "Meat until {{date}}",
-    "milkUntil": "Milk until {{date}}",
+    "meatUntil": "No meat until {{date}}",
+    "milkUntil": "No milk to the tank until {{date}}",
     "issues": "Entries to review",
     "registerAnimal": "Register an animal",
     "recordEvent": "Record an event",
@@ -227,7 +227,10 @@
     "savedRun_one": "{{what}} saved for {{name}}. Next animal ({{count}} saved so far).",
     "savedRun_other": "{{what}} saved for {{name}}. Next animal ({{count}} saved so far).",
     "until": "Until {{date}}",
-    "prefilled": "Same as on {{date}}: {{product}}. Change it if needed."
+    "prefilled": "Same as on {{date}}: {{product}}. Change it if needed.",
+    "aboutWhat": "About",
+    "oneAnimal": "One animal",
+    "oneGroup": "One group"
   },
   "settings": {
     "title": "Settings",
@@ -254,10 +257,12 @@
     "unknown_species": "This species is not enabled.",
     "missing_field": "Required.",
     "invalid_payload": "Please check this value.",
-    "too_few_subjects": "Choose the animals.",
+    "too_few_subjects": "Choose an animal or a group.",
     "birth_subjects_mismatch": "Check the mother and the newborns.",
     "forbidden": "You are not allowed to record this.",
-    "sire_mismatch": "The mother already gave birth that day with another father. Choose the same father, or leave it empty."
+    "sire_mismatch": "The mother already gave birth that day with another father. Choose the same father, or leave it empty.",
+    "too_many_subjects": "Choose fewer animals or groups for this entry.",
+    "subject_kind_not_allowed": "This entry can't be about this kind of subject."
   },
   "issues": {
     "target_not_found": "A correction refers to a missing entry",
@@ -811,6 +816,8 @@
     "dismissConfirm": "Dismiss this entry? It will not be in the register."
   },
   "plugins": {
-    "codeMissing": "This page's code is missing from the app."
+    "codeMissing": "This page's code is missing from the app.",
+    "animalOrGroup": "Animal or group",
+    "noRecords": "Nothing recorded yet."
   }
 }

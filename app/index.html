@@ -6,6 +6,8 @@
 
 <html lang="en">
   <head>
+    <!-- Frames: only sandboxed plugin pages (srcdoc), never another site; a plugin can't navigate its frame away (ADR 0003). -->
+    <meta http-equiv="Content-Security-Policy" content="frame-src 'none'; worker-src 'self'; object-src 'none'; base-uri 'self'" />
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />

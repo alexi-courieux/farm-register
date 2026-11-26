@@ -14,20 +14,25 @@ export interface FlashState {
   flash?: { message?: string; warnings?: ValidationIssue[] };
 }
 
-export function Flash() {
+/** A warning from a module (a requirement or a state check): its code is the module's message key. */
+export function useWarningText(): (w: ValidationIssue) => string {
   const { t } = useTranslation();
-  const location = useLocation();
   const { modules } = useFarm();
   const labels = useLabels();
-  const flash = (location.state as FlashState | null)?.flash;
-  if (!flash) return null;
-  // Warnings come from module requirements; their code is the module's message key.
-  const warningText = (w: ValidationIssue) => {
+  return (w) => {
     const m = w.params?.['moduleId'] ?? modules.find((x) => Object.values(x.i18n ?? {}).some((strings) => w.code in strings))?.id;
     if (!m) return w.message;
     const params = w.params?.['date'] ? { ...w.params, date: labels.date(w.params['date']) } : w.params;
     return params ? t(w.code, { ns: moduleNamespace(m), defaultValue: w.message, ...params }) : labels.module(m, w.code);
   };
+}
+
+export function Flash() {
+  const { t } = useTranslation();
+  const location = useLocation();
+  const warningText = useWarningText();
+  const flash = (location.state as FlashState | null)?.flash;
+  if (!flash) return null;
   return (
     <div className="mb-4 space-y-2">
       {flash.message ? <Notice tone="success">{flash.message}</Notice> : null}

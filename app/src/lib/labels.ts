@@ -18,6 +18,8 @@ export interface Labels {
   module(moduleId: string, key: string): string;
   user(id: string): string;
   date(value: string | undefined): string;
+  /** A number in the user's format: "12,5" in French. */
+  number(value: number): string;
   /** A weight in the user's number format: "42,5 kg" in French. */
   weight(kg: number): string;
 }
@@ -28,6 +30,7 @@ export function useLabels(): Labels {
   return useMemo(() => {
     const speciesModule = (species: string) => registry?.species.find((s) => s.id === species)?.moduleId;
     const fmt = new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: 'medium' });
+    const num = new Intl.NumberFormat(i18n.resolvedLanguage, { maximumFractionDigits: 2 });
     const kg = new Intl.NumberFormat(i18n.resolvedLanguage, { style: 'unit', unit: 'kilogram', maximumFractionDigits: 2 });
     return {
       species: (id) => {
@@ -56,6 +59,7 @@ export function useLabels(): Labels {
       module: (moduleId, key) => t(key, { ns: moduleNamespace(moduleId), defaultValue: key }),
       user: (id) => authorNames[id] ?? t('common.unknownUser'),
       weight: (value) => kg.format(value),
+      number: (value) => num.format(value),
       date: (value) => {
         if (!value) return '';
         const d = new Date(value.length === 10 ? `${value}T12:00:00` : value);

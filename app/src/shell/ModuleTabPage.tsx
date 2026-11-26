@@ -16,7 +16,7 @@ import { PluginFrame } from './plugins/PluginFrame';
 /** A code tab: loads the module's plugin code and runs it in its sandbox. */
 function CodeTabPage({ moduleId, tabId }: { moduleId: string; tabId: string }) {
   const { t } = useTranslation();
-  const { modules } = useFarm();
+  const { modules, farm, currentUser } = useFarm();
   const labels = useLabels();
   const manifest = modules.find((m) => m.id === moduleId);
   const tab = manifest?.contributions?.codeTabs?.find((x) => x.id === tabId);
@@ -40,7 +40,7 @@ function CodeTabPage({ moduleId, tabId }: { moduleId: string; tabId: string }) {
   return (
     <section>
       <PageHeader title={title} />
-      {code === undefined ? <p className="text-muted-foreground">{t('app.loading')}</p> : code === null ? <Notice tone="error">{t('plugins.codeMissing')}</Notice> : <PluginFrame manifest={manifest} entry={tab.entry} code={code} title={title} />}
+      {code === undefined ? <p className="text-muted-foreground">{t('app.loading')}</p> : code === null ? <Notice tone="error">{t('plugins.codeMissing')}</Notice> : <PluginFrame key={`${farm?.id}|${currentUser?.id}`} manifest={manifest} entry={tab.entry} code={code} title={title} />}
     </section>
   );
 }
@@ -53,16 +53,21 @@ export function ModuleTabPage() {
   const tab = modules.find((m) => m.id === moduleId)?.contributions?.navTabs?.find((x) => x.id === tabId);
   if (!tab && modules.find((m) => m.id === moduleId)?.contributions?.codeTabs?.some((x) => x.id === tabId)) return <CodeTabPage moduleId={moduleId} tabId={tabId} />;
   if (!tab) return <Notice tone="error">{t('notFound.title')}</Notice>;
-  const records = [...(projection?.records.values() ?? [])].filter((r) => r.module_id === moduleId && r.kind === tab.record.kind);
+  // Newest first, by the first date column (last milked...).
+  const dateColumn = tab.columns.find((c) => c.format === 'date' || c.format === 'datetime')?.field;
+  const records = [...(projection?.records.values() ?? [])]
+    .filter((r) => r.module_id === moduleId && r.kind === tab.record.kind)
+    .toSorted((x, y) => (dateColumn ? String(y.data[dateColumn] ?? '').localeCompare(String(x.data[dateColumn] ?? '')) : 0));
 
   return (
     <section>
       <PageHeader title={labels.module(moduleId, tab.title)} />
+      {!records.length ? <Notice>{t('plugins.noRecords')}</Notice> : null}
       <div className="overflow-x-auto rounded-md border">
         <table className="w-full text-sm">
           <thead className="bg-secondary text-left">
             <tr>
-              <th className="px-3 py-2">{t('record.animal')}</th>
+              <th className="px-3 py-2">{t('plugins.animalOrGroup')}</th>
               {tab.columns.map((c) => (
                 <th key={c.field} className="px-3 py-2">
                   {labels.module(moduleId, c.label)}
@@ -78,7 +83,7 @@ export function ModuleTabPage() {
                   <td className="px-3 py-2">{s?.kind === 'animal' ? <Link className="underline" to={`/animals/${s.id}`}>{animalTitle(s, registry)}</Link> : (s?.kind ? s.name : '–')}</td>
                   {tab.columns.map((c) => (
                     <td key={c.field} className="px-3 py-2">
-                      {formatRecordValue(r.data[c.field], c.format, labels)}
+                      {formatRecordValue(r.data[c.field], c.format, labels, { moduleId, name: c.field })}
                     </td>
                   ))}
                 </tr>

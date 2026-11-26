@@ -37,9 +37,11 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-export function formatRecordValue(value: unknown, format: RecordField['format'], labels: Labels): string {
+export function formatRecordValue(value: unknown, format: RecordField['format'], labels: Labels, field?: { moduleId: string; name: string }): string {
   if (value === undefined || value === null) return '–';
   if (format === 'date' || format === 'datetime') return labels.date(String(value));
+  if (format === 'number' && typeof value === 'number') return labels.number(value);
+  if (format === 'enum' && field) return labels.module(field.moduleId, `enum.${field.name}.${String(value)}`);
   return String(value);
 }
 
@@ -76,9 +78,12 @@ export function AnimalDetailPage() {
   );
   const originScope = origin && registry ? requiredScope(origin, registry) : undefined;
   const canCorrectOrigin = !!origin && !!originScope?.ok && can(originScope.scope);
-  // Core entries first, then modules' entries about an animal (milk recording...).
-  const moduleTypes = recordable.filter((type) => !type.startsWith('core.') && registry?.eventType(type)?.subjects.kinds['animal']);
-  const quick = [...QUICK.filter((type) => recordable.includes(type) && (type !== 'core.birth' || a.sex === 'female')), ...moduleTypes];
+  // Modules' entries about an animal (milk...) come first: they are why the module is on. Drying
+  // off is offered when a module follows lactations.
+  const forSex = (type: string) => modules.find((m) => m.id === registry?.eventType(type)?.moduleId)?.uiSchemas?.[type]?.forSex;
+  const moduleTypes = recordable.filter((type) => !type.startsWith('core.') && registry?.eventType(type)?.subjects.kinds['animal'] && (!forSex(type) || forSex(type) === a.sex));
+  const dryingOff = a.sex === 'female' && recordable.includes('core.drying_off') && modules.some((m) => m.reads?.includes('core.drying_off')) ? ['core.drying_off'] : [];
+  const quick = [...moduleTypes, ...dryingOff, ...QUICK.filter((type) => recordable.includes(type) && (type !== 'core.birth' || a.sex === 'female'))];
 
   return (
     <div className="space-y-4">
@@ -206,7 +211,7 @@ export function AnimalDetailPage() {
             <dl>
               {panel.fields.map((f) => (
                 <Row key={f.field} label={labels.module(moduleId, f.label)}>
-                  {formatRecordValue(record.data[f.field], f.format, labels)}
+                  {formatRecordValue(record.data[f.field], f.format, labels, { moduleId: record.module_id, name: f.field })}
                 </Row>
               ))}
             </dl>

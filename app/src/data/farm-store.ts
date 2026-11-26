@@ -175,6 +175,13 @@ async function hashPin(pin: string, salt: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** The animals of a group that are on the farm now (for module state checks on a group's entry). */
+export function groupMembers(projection: ProjectionState | undefined, groupId: string): string[] {
+  const out: string[] = [];
+  for (const s of projection?.subjects.values() ?? []) if (s.kind === 'animal' && s.status === 'present' && s.group_ids.includes(groupId)) out.push(s.id);
+  return out;
+}
+
 function rowToEvent(r: EventRow): FarmEvent {
   return {
     id: r.id,
@@ -545,7 +552,7 @@ export class FarmStore {
     for (const [i, e] of events.entries()) {
       const auth = authorizeEvent(e, membershipOf(currentUser), registry, { getEvent });
       if (!auth.ok) return { ok: false, reason: 'forbidden', errors: [{ code: auth.reason, message: `Not allowed (${auth.scope ?? auth.reason})` }] };
-      const result = this.validator.validate(e, { getEvent, getAnimalSpecies, getAnimal: (id) => projection?.subjects.get(id) });
+      const result = this.validator.validate(e, { getEvent, getAnimalSpecies, getAnimal: (id) => projection?.subjects.get(id), getGroupMembers: (id) => groupMembers(projection, id) });
       errors.push(...result.errors.map((x) => ({ ...x, message: `#${i} ${x.message}`, index: i })));
       warnings.push(...result.warnings.map((x) => ({ ...x, index: i })));
       if (e.type === 'core.subject_registered' && typeof e.payload['species'] === 'string') {

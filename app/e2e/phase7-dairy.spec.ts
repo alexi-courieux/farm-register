@@ -23,10 +23,12 @@ test('phase 7: record milk and see the lactation curve drawn by sandboxed plugin
     await page.getByLabel('Product').fill('Oxytetracycline');
     await page.getByLabel('Milk withdrawal (days)').fill('5');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await page.getByRole('link', { name: 'Milk recording' }).click();
-    await page.getByLabel('Milking').selectOption({ label: 'Morning' });
+    await page.getByRole('main').getByRole('link', { name: 'Milk', exact: true }).click();
+    await page.getByRole('radio', { name: 'Morning' }).check();
     await page.getByLabel('Milk (litres)').fill('2.5');
-    await page.getByLabel('Milk goes to').selectOption({ label: 'Tank (sold or processed)' });
+    await page.getByRole('radio', { name: 'Tank (sold or processed)' }).check();
+    // Warned before saving, as soon as the tank is chosen.
+    await expect(page.getByText(/keep this milk out of the tank/)).toBeVisible();
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText(/Milk withdrawal until .*must not go to the tank/)).toBeVisible();
     await expect(page.getByText('Last milking (L)')).toBeVisible();
@@ -36,12 +38,31 @@ test('phase 7: record milk and see the lactation curve drawn by sandboxed plugin
     await openAnimal(page, 'Blanchette');
     await go(page, 'Lactation curve');
     const frame = page.frameLocator('iframe[title="Lactation curve"]');
-    await expect(frame.getByRole('heading', { name: 'Lactation curve' })).toBeVisible();
     await expect(frame.getByRole('img', { name: /Milk per day, Whole herd/ })).toBeVisible();
-    await expect(frame.getByText('1 days recorded')).toBeVisible();
+    await expect(frame.getByText(/Last day: 2.5 L/)).toBeVisible();
     await frame.getByLabel('Show').selectOption({ label: 'Blanchette' });
     await expect(frame.getByRole('img', { name: /Milk per day, Blanchette/ })).toBeVisible();
     // The sandbox has an opaque origin: it can't reach the app's storage.
     expect(await page.locator('iframe[title="Lactation curve"]').getAttribute('sandbox')).toBe('allow-scripts');
+  });
+
+  await test.step("plugin code can't send data away: no request, no navigation, no leaving its frame", async () => {
+    // Requests blocked by the frame's policy may still be reported; what matters is that none reaches the server.
+    const leaks: string[] = [];
+    page.on('response', (r) => {
+      if (r.url().includes('leak')) leaks.push(r.url());
+    });
+    const sandbox = page.frames().find((f) => f.url().startsWith('about:srcdoc'));
+    expect(sandbox).toBeTruthy();
+    await sandbox!.evaluate(() => {
+      void fetch('http://localhost:4173/leak-fetch').catch(() => undefined);
+      const img = new Image();
+      img.src = 'http://localhost:4173/leak-img';
+      window.location.href = 'http://localhost:4173/leak-navigate';
+    }).catch(() => undefined);
+    await page.waitForTimeout(1000);
+    expect(leaks).toEqual([]);
+    // The blocked navigation leaves the frame on an error page, never on the other site.
+    expect(page.frames().some((f) => f.url().includes('leak'))).toBe(false);
   });
 });

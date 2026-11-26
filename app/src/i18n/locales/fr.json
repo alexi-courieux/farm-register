@@ -107,8 +107,8 @@
     "males": "Mâles",
     "groups": "Lots",
     "withdrawals": "Délais d'attente en cours",
-    "meatUntil": "Viande jusqu'au {{date}}",
-    "milkUntil": "Lait jusqu'au {{date}}",
+    "meatUntil": "Attente viande jusqu'au {{date}}",
+    "milkUntil": "Attente lait jusqu'au {{date}}",
     "issues": "Saisies à vérifier",
     "registerAnimal": "Enregistrer un animal",
     "recordEvent": "Noter un événement",
@@ -227,7 +227,10 @@
     "savedRun_one": "Enregistré pour {{name}} : {{what}}. Animal suivant ({{count}} fait).",
     "savedRun_other": "Enregistré pour {{name}} : {{what}}. Animal suivant ({{count}} faits).",
     "until": "Jusqu'au {{date}}",
-    "prefilled": "Comme le {{date}} : {{product}}. Modifiez si besoin."
+    "prefilled": "Comme le {{date}} : {{product}}. Modifiez si besoin.",
+    "aboutWhat": "Concerne",
+    "oneAnimal": "Un animal",
+    "oneGroup": "Un lot"
   },
   "settings": {
     "title": "Réglages",
@@ -254,10 +257,12 @@
     "unknown_species": "Cette espèce n'est pas activée.",
     "missing_field": "Obligatoire.",
     "invalid_payload": "Vérifiez cette valeur.",
-    "too_few_subjects": "Choisissez les animaux.",
+    "too_few_subjects": "Choisissez un animal ou un lot.",
     "birth_subjects_mismatch": "Vérifiez la mère et les petits.",
     "forbidden": "Vous n'avez pas le droit d'enregistrer ceci.",
-    "sire_mismatch": "La mère a déjà mis bas ce jour-là avec un autre père. Choisissez le même père, ou laissez vide."
+    "sire_mismatch": "La mère a déjà mis bas ce jour-là avec un autre père. Choisissez le même père, ou laissez vide.",
+    "too_many_subjects": "Choisissez moins d'animaux ou de lots pour cette saisie.",
+    "subject_kind_not_allowed": "Cette saisie ne peut pas concerner ce type d'élément."
   },
   "issues": {
     "target_not_found": "Une correction fait référence à une saisie absente",
@@ -811,6 +816,8 @@
     "dismissConfirm": "Écarter cette saisie ? Elle ne sera pas dans le registre."
   },
   "plugins": {
-    "codeMissing": "Le code de cette page manque dans l'application."
+    "codeMissing": "Le code de cette page manque dans l'application.",
+    "animalOrGroup": "Animal ou lot",
+    "noRecords": "Rien d'enregistré pour l'instant."
   }
 }

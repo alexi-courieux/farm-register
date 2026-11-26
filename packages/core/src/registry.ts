@@ -235,11 +235,17 @@ export function createRegistry(manifests: readonly ModuleManifest[], options: Re
     for (const read of m.reads ?? []) {
       if (!eventTypes.has(read) && visibleNamespaces(m, byId).has(namespaceOf(read))) problems.push(`${m.id}: reads unknown event type ${read}`);
     }
+    // A module may only add rules to its own event types, or to those it declares in `reads`;
+    // and only warnings on others' (it must never stop the farmer recording the register).
+    const mayRule = (type: string) => namespaceOf(type) === m.id || (m.reads ?? []).includes(type);
     for (const r of m.requirements ?? []) {
       if (!eventTypes.has(r.eventType)) problems.push(`${m.id}: requirement on unknown event type ${r.eventType}`);
+      else if (!mayRule(r.eventType)) problems.push(`${m.id}: requirement on ${r.eventType}, which it neither owns nor reads`);
     }
     for (const c of m.stateChecks ?? []) {
       if (!eventTypes.has(c.eventType)) problems.push(`${m.id}: state check on unknown event type ${c.eventType}`);
+      else if (!mayRule(c.eventType)) problems.push(`${m.id}: state check on ${c.eventType}, which it neither owns nor reads`);
+      else if (c.severity === 'error' && namespaceOf(c.eventType) !== m.id) problems.push(`${m.id}: a state check on ${c.eventType} can only warn`);
     }
   }
   for (const f of identifierFormats) {
