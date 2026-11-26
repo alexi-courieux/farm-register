@@ -1,4 +1,23 @@
+import groovy.json.JsonSlurper
+
 apply plugin: 'com.android.application'
+
+// The app version comes from app/package.json, so one place sets it for the web and the stores.
+// versionCode = major * 1,000,000 + minor * 1,000 + patch (0.1.0 -> 1000); never below 1.
+def appVersion = new JsonSlurper().parse(file('../../package.json')).version as String
+def versionParts = appVersion.tokenize('-')[0].tokenize('.').collect { it as int }
+def appVersionCode = Math.max(1, versionParts[0] * 1000000 + versionParts[1] * 1000 + versionParts[2])
+
+// Release signing (upload key), never committed: from android/keystore.properties, or from
+// environment variables for a CI job. See docs/android.md, "Release builds".
+def signingProps = new Properties()
+def signingFile = rootProject.file('keystore.properties')
+if (signingFile.exists()) {
+    signingFile.withInputStream { signingProps.load(it) }
+}
+def signingValue = { String key, String env -> System.getenv(env) ?: signingProps.getProperty(key) }
+def releaseStoreFile = signingValue('storeFile', 'FARM_REGISTER_KEYSTORE')
+def releaseSigningReady = releaseStoreFile != null
 
 android {
     namespace = "com.alexicourieux.farmregister.app"
@@ -7,8 +26,8 @@ android {
         applicationId "com.alexicourieux.farmregister.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode appVersionCode
+        versionName appVersion
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,8 +35,21 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (releaseSigningReady) {
+            release {
+                storeFile rootProject.file(releaseStoreFile)
+                storePassword signingValue('storePassword', 'FARM_REGISTER_KEYSTORE_PASSWORD')
+                keyAlias signingValue('keyAlias', 'FARM_REGISTER_KEY_ALIAS')
+                keyPassword signingValue('keyPassword', 'FARM_REGISTER_KEY_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         release {
+            if (releaseSigningReady) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
@@ -43,6 +75,14 @@ dependencies {
 }
 
 apply from: 'capacitor.build.gradle'
+
+// A release build without the upload key would be unsigned, and the stores refuse it: say so up front.
+gradle.taskGraph.whenReady { graph ->
+    def wantsRelease = graph.allTasks.any { it.project == project && it.name in ['bundleRelease', 'assembleRelease'] }
+    if (wantsRelease && !releaseSigningReady) {
+        throw new GradleException('No release signing key: create android/keystore.properties or set FARM_REGISTER_KEYSTORE (docs/android.md, "Release builds").')
+    }
+}
 
 try {
     def servicesJSON = file('google-services.json')

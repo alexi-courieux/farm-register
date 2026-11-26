@@ -14,6 +14,7 @@
     "phone": "vite build && vite preview --mode phone --port 4443 --strictPort",
     "android:sync": "vite build && cap sync android",
     "android:apk": "vite build && cap sync android && node scripts/gradlew.mjs assembleDebug",
+    "android:release": "vite build && cap sync android && node scripts/gradlew.mjs bundleRelease assembleRelease",
     "android:smoke": "node e2e-android/smoke.mjs",
     "android:bench": "node e2e-android/bench.mjs",
     "icons": "node scripts/icons.mjs"

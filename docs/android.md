@@ -20,6 +20,26 @@ pnpm android:smoke                # drives the app on the device/emulator over C
 
 Language: the WebView writes `localStorage` lazily, so a setting changed just before the app is killed (`am force-stop`) can be lost. The tests set the language again after each restart.
 
+## Release builds
+The version comes from `app/package.json` (`version`): `versionName` is that string, `versionCode` is `major × 1,000,000 + minor × 1,000 + patch` (0.1.0 → 1000). Bump it before each store upload; the stores refuse a `versionCode` they already have.
+
+Release builds are signed with the **upload key**, which never goes into git (`keystore.properties`, `*.jks` and `*.keystore` are ignored in `app/android/`). Create it once, with the JDK's `keytool`, and keep a copy of the file and its passwords somewhere safe (a password manager): with Play App Signing, Google holds the app signing key and a lost upload key can be reset, but only through Play Console support.
+```sh
+keytool -genkeypair -keystore farm-register-upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000
+```
+Then either write `app/android/keystore.properties` (the `storeFile` path is relative to `app/android/`):
+```properties
+storeFile=../../../keys/farm-register-upload.jks
+storePassword=...
+keyAlias=upload
+keyPassword=...
+```
+or set `FARM_REGISTER_KEYSTORE`, `FARM_REGISTER_KEYSTORE_PASSWORD`, `FARM_REGISTER_KEY_ALIAS` and `FARM_REGISTER_KEY_PASSWORD` (for a CI job; the variables win over the file). Then:
+```sh
+cd app
+pnpm android:release   # vite build, cap sync, then the signed AAB (Play Console) and APK (sideloading)
+```
+The files land in `android/app/build/outputs/bundle/release/app-release.aab` and `android/app/build/outputs/apk/release/app-release.apk`. Without a key, the build stops at once and says so, rather than producing an unsigned file the stores would refuse. A release build has WebView debugging off, so `android:smoke` and `android:bench` need the debug build.
 ## Notes
 - The app id is `com.alexicourieux.farmregister.app` (`app/capacitor.config.json`, `android/app/build.gradle`, `MainActivity`'s package). It is final: changing it makes a new app on the phone and in the store, and moving data across needs a backup and restore (PINs are not in backups). The placeholder `org.farmregister.app` was used before 2026-11-26.
 - The page doesn't use `viewport-fit=cover`: Capacitor then keeps the WebView clear of the status and gesture bars (Android 15+ draws apps edge to edge).

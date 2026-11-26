@@ -228,7 +228,7 @@ Notes from building it:
 - **iOS:** needs a Mac with Xcode (`npx cap add ios`).
 - **BLE reader mode:** needs the reader models farmers use (1–2 to test). Keyboard mode already works in the Android app (the reader pairs as a keyboard).
 - **Camera OCR of printed tags: tried, then removed** ([ADR 0008](adr/0008-tag-ocr-tesseract.md)). Tesseract on the device (live camera scan and photo) misread too many real tags, even simple, clean ones, to be worth a button. Finding an animal stays typing and stick readers. To revisit only with a better engine (and its own ADR), or if the field test shows farmers need it.
-- **Release signing and store tracks:** need a Play Console account (and Apple developer account), then `release-mobile.yml` (CI is off for now). The app id is final: `com.alexicourieux.farmregister.app`.
+- **Store tracks:** need a Play Console account (and Apple developer account), then `release-mobile.yml` (CI is off for now). The app id is final: `com.alexicourieux.farmregister.app`. Release signing is ready: `pnpm android:release` builds a signed AAB and APK once the maintainer creates the upload key (`docs/android.md`, "Release builds"); the version comes from `app/package.json`.
 - **Field test with 1–3 farms**, then **tag v0.1.0**: the maintainer's call. Interview guide (two visits: install and baseline, then a debrief with the PDF register, phone speed, value and price): [`docs/research/2026-11-26-guide-test-terrain.md`](research/2026-11-26-guide-test-terrain.md).
 
 - Capacitor Android/iOS projects, camera (photo attachments, OCR), Bluetooth (RFID reader BLE mode, test with 1–2 common reader models), `@capacitor/local-notifications`, icons, `release-mobile.yml`, internal testing tracks.
