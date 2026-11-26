@@ -140,6 +140,8 @@
     "registeredAs": "Registered {{date}}",
     "saveAndAnother": "Save and register another",
     "savedNamed": "{{name}} saved.",
+    "joinedBirthReason": "Newborn added when registering the animal",
+    "originFromBirth": "Born on the farm: the mother and the birth date are filled in.",
     "workNumberValue": "Work no. {{value}}",
     "weightAt": "{{weight}} · {{date}}",
     "causeAt": "{{cause}} · {{date}}",
@@ -243,7 +245,8 @@
     "invalid_payload": "Please check this value.",
     "too_few_subjects": "Choose the animals.",
     "birth_subjects_mismatch": "Check the mother and the newborns.",
-    "forbidden": "You are not allowed to record this."
+    "forbidden": "You are not allowed to record this.",
+    "sire_mismatch": "The mother already gave birth that day with another father. Choose the same father, or leave it empty."
   },
   "issues": {
     "target_not_found": "A correction refers to a missing entry",

@@ -424,9 +424,12 @@ export class FarmStore {
       if (e.type === 'core.subject_registered' && typeof e.payload['species'] === 'string') {
         batchSpecies.set(e.subjects[0]?.id ?? '', e.payload['species']);
       }
-      if (e.type === 'core.birth') {
-        const dam = getAnimalSpecies(e.payload['dam_id'] as string);
-        for (const o of e.payload['offspring'] as { id: string }[]) if (dam) batchSpecies.set(o.id, dam);
+      // Newborns take their mother's species, including those added to a birth by a correction.
+      const corrected = e.type === 'core.correction' ? getEvent(e.payload['target_event_id'] as string) : undefined;
+      const birth = e.type === 'core.birth' ? e.payload : corrected?.type === 'core.birth' ? (e.payload['changes'] as { payload?: Record<string, unknown> }).payload : undefined;
+      if (birth && Array.isArray(birth['offspring'])) {
+        const dam = getAnimalSpecies(birth['dam_id'] as string);
+        for (const o of birth['offspring'] as { id: string }[]) if (dam) batchSpecies.set(o.id, dam);
       }
     }
     if (errors.length) return { ok: false, reason: 'invalid', errors };

@@ -37,7 +37,7 @@ export const cattleModule = defineModule({
       // About 283 days (9 months and a bit) is the usual figure for cattle.
       gestationDays: 283,
       newborn: 'newborn',
-      breeds: BREEDS.map((id) => ({ id, name: `breed.${id}` })),
+      breeds: BREEDS.map((id) => ({ id, name: `breed.${id}`, ...(id === 'cross' ? { crossbred: true } : {}) })),
     },
   ],
   projections: [

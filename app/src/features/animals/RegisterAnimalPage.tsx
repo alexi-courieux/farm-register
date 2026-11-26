@@ -11,16 +11,17 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useFarm, useFarmStore } from '@/data/farm-context';
 import type { EventDraft } from '@/data/farm-store';
-import { toLocalIso } from '@/data/time';
+import { occurredAtFor, toLocalIso } from '@/data/time';
 import { useLabels } from '@/lib/labels';
 import { useIssueText } from '@/shell/forms/EventForm';
 import { AnimalSelect } from '@/shell/forms/pickers';
+import { registrationDrafts, suggestedBreed } from './registration';
 
 export function RegisterAnimalPage() {
   const { t } = useTranslation();
   const store = useFarmStore();
   const navigate = useNavigate();
-  const { registry, projection } = useFarm();
+  const { registry, projection, events } = useFarm();
   const labels = useLabels();
   const issueText = useIssueText();
   const species = registry?.species ?? [];
@@ -33,29 +34,49 @@ export function RegisterAnimalPage() {
   const [busy, setBusy] = useState(false);
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
   const breeds = species.find((s) => s.id === form.species)?.breeds ?? [];
+  // With a mother and a birth date, it's recorded as her birth: born on the farm (registration.ts).
+  const bornHere = !!form.dam && !!form.birth_date;
+  const animalById = (id: string) => {
+    const s = id ? projection?.subjects.get(id) : undefined;
+    return s?.kind === 'animal' ? s : undefined;
+  };
+  /** The breed last filled in from the parents: replaced when they change, unlike one picked by hand. */
+  const [autoBreed, setAutoBreed] = useState('');
+  /**
+   * The parents come first: the young takes their species, and its mother's breed, or
+   * "crossbred" when the father is of another breed. Still editable.
+   */
+  const pickParents = (patch: { dam?: string; sire?: string }) => {
+    const next = { ...form, ...patch };
+    const mother = animalById(next.dam);
+    const father = animalById(next.sire);
+    const speciesId = form.species || mother?.species || father?.species || '';
+    const suggestion = suggestedBreed(mother?.breed, father?.breed, species.find((s) => s.id === speciesId)?.breeds ?? []) ?? '';
+    const breedIsAuto = !form.breed || form.breed === autoBreed;
+    set({ ...patch, species: speciesId, ...(breedIsAuto ? { breed: suggestion } : {}) });
+    if (breedIsAuto) setAutoBreed(suggestion);
+  };
 
   const save = async (another: boolean) => {
     setBusy(true);
     const id = uuidv7();
     const at = toLocalIso(new Date());
     const subjects = [{ kind: 'animal', id }];
-    const drafts: EventDraft[] = [
-      {
-        type: 'core.subject_registered',
-        occurred_at: at,
-        subjects,
-        payload: Object.fromEntries(
-          Object.entries({ species: form.species, sex: form.sex, birth_date: form.birth_date, breed: form.breed, name: form.name.trim(), origin: form.origin, dam_id: form.dam, sire_id: form.sire }).filter(([, v]) => v),
-        ),
-      },
-    ];
+    const plan = registrationDrafts(form, id, events, at, form.birth_date ? occurredAtFor(form.birth_date) : at, t('animals.joinedBirthReason'));
+    if (!plan.ok) {
+      setBusy(false);
+      setErrors([{ code: plan.code, message: '', path: '/payload/sire_id' }]);
+      return;
+    }
+    const drafts: EventDraft[] = [...plan.drafts];
     if (form.national.trim()) drafts.push({ type: 'core.identification', occurred_at: at, subjects, payload: { scheme: 'national_id', value: normalizeIdentifier(form.national), carrier: 'ear_tag', reason: 'initial' } });
     if (form.eid.trim()) drafts.push({ type: 'core.identification', occurred_at: at, subjects, payload: { scheme: 'eid', value: normalizeIdentifier(form.eid), reason: 'initial' } });
 
     const result = await store.appendEvents(drafts);
     setBusy(false);
     if (!result.ok) {
-      setErrors(result.reason === 'forbidden' ? [{ code: 'forbidden', message: '' }] : result.errors);
+      // A birth holds the animal's fields under its offspring: point them back at the form.
+      setErrors(result.reason === 'forbidden' ? [{ code: 'forbidden', message: '' }] : result.errors.map((x) => (x.path?.startsWith(plan.fieldPath) ? { ...x, path: `/payload/${x.path.slice(plan.fieldPath.length)}` } : x)));
       return;
     }
     setErrors([]);
@@ -87,6 +108,13 @@ export function RegisterAnimalPage() {
         {saved ? <Notice tone="success">{t('animals.savedNamed', { name: saved })}</Notice> : null}
         {errors.length ? <Notice tone="error">{t('common.fixErrors')}</Notice> : null}
 
+        {/* Parents first: they fill in the species and the breed below. */}
+        <Field label={t('animals.dam')} htmlFor="reg-dam">
+          <AnimalSelect id="reg-dam" value={form.dam} onChange={(dam) => pickParents({ dam })} filter={{ sex: 'female', species: form.species || undefined, includeExited: true }} />
+        </Field>
+        <Field label={t('animals.sire')} htmlFor="reg-sire" error={fieldError('sire_id')}>
+          <AnimalSelect id="reg-sire" value={form.sire} onChange={(sire) => pickParents({ sire })} filter={{ sex: 'male', species: form.species || undefined, includeExited: true }} />
+        </Field>
         <Field label={labels.field('core.subject_registered', 'species')} htmlFor="reg-species" required error={fieldError('species')}>
           <NativeSelect id="reg-species" value={form.species} onChange={(e) => set({ species: e.target.value, breed: '' })}>
             <option value="">{t('common.choose')}</option>
@@ -139,8 +167,8 @@ export function RegisterAnimalPage() {
         <Field label={labels.field('core.subject_registered', 'name')} htmlFor="reg-name">
           <Input id="reg-name" value={form.name} onChange={(e) => set({ name: e.target.value })} className="h-11 text-base" />
         </Field>
-        <Field label={labels.field('core.subject_registered', 'origin')} htmlFor="reg-origin">
-          <NativeSelect id="reg-origin" value={form.origin} onChange={(e) => set({ origin: e.target.value })}>
+        <Field label={labels.field('core.subject_registered', 'origin')} htmlFor="reg-origin" help={bornHere ? t('animals.originFromBirth') : undefined}>
+          <NativeSelect id="reg-origin" value={bornHere ? 'born_on_farm' : form.origin} onChange={(e) => set({ origin: e.target.value })} disabled={bornHere}>
             {['initial_inventory', 'purchased', 'born_on_farm', 'other'].map((v) => (
               <option key={v} value={v}>
                 {labels.enumValue('origin', v)}
@@ -150,12 +178,6 @@ export function RegisterAnimalPage() {
         </Field>
         <Field label={t('animals.eid')} htmlFor="reg-eid">
           <Input id="reg-eid" inputMode="numeric" value={form.eid} onChange={(e) => set({ eid: e.target.value })} className="h-11 text-base" />
-        </Field>
-        <Field label={t('animals.dam')} htmlFor="reg-dam">
-          <AnimalSelect id="reg-dam" value={form.dam} onChange={(v) => set({ dam: v })} filter={{ sex: 'female', species: form.species || undefined, includeExited: true }} />
-        </Field>
-        <Field label={t('animals.sire')} htmlFor="reg-sire">
-          <AnimalSelect id="reg-sire" value={form.sire} onChange={(v) => set({ sire: v })} filter={{ sex: 'male', species: form.species || undefined, includeExited: true }} />
         </Field>
 
         <div className="flex flex-col gap-3 sm:flex-row">

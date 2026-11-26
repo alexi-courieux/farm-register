@@ -140,6 +140,8 @@
     "registeredAs": "Enregistré le {{date}}",
     "saveAndAnother": "Enregistrer et en ajouter un autre",
     "savedNamed": "{{name}} enregistré.",
+    "joinedBirthReason": "Petit ajouté à l'enregistrement de l'animal",
+    "originFromBirth": "Né sur la ferme : la mère et la date de naissance sont renseignées.",
     "workNumberValue": "N° travail {{value}}",
     "weightAt": "{{weight}} · {{date}}",
     "causeAt": "{{cause}} · {{date}}",
@@ -243,7 +245,8 @@
     "invalid_payload": "Vérifiez cette valeur.",
     "too_few_subjects": "Choisissez les animaux.",
     "birth_subjects_mismatch": "Vérifiez la mère et les petits.",
-    "forbidden": "Vous n'avez pas le droit d'enregistrer ceci."
+    "forbidden": "Vous n'avez pas le droit d'enregistrer ceci.",
+    "sire_mismatch": "La mère a déjà mis bas ce jour-là avec un autre père. Choisissez le même père, ou laissez vide."
   },
   "issues": {
     "target_not_found": "Une correction fait référence à une saisie absente",

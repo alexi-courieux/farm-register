@@ -67,7 +67,8 @@ export interface SpeciesDefinition {
   gestationDays: number;
   /** One newborn in a birth form, with `{{n}}`: "Kid {{n}}", "Calf {{n}}". */
   newborn?: I18nKey;
-  breeds: readonly { id: string; name: I18nKey }[];
+  /** `crossbred` marks the breed to suggest for a young whose parents are of different breeds. */
+  breeds: readonly { id: string; name: I18nKey; crossbred?: boolean }[];
 }
 
 /** An official identifier format, declared by a country module. */
