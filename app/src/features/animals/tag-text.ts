@@ -46,7 +46,8 @@ export function tagNumbersFromWords(words: readonly OcrWord[], formats: readonly
     .toUpperCase()
     .replaceAll(/[^A-Z0-9|]+/g, ' ')
     .split(' ')
-    .filter(Boolean);
+    // Passes at several sizes repeat what they read: "10123 10123" is one number, not two parts.
+    .filter((t, i, all) => t && t !== all[i - 1]);
   const nationals: string[] = [];
   const add = (id: string) => {
     if (!nationals.includes(id) && matchFormat(id, formats)) nationals.push(id);

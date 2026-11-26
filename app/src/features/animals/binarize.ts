@@ -107,3 +107,46 @@ export function removeBlobs(image: Pixels, maxWidth = 0.25, maxHeight = 0.4, min
     }
   }
 }
+
+/**
+ * The angle, in degrees, by which the text in a black and white image is turned clockwise (the
+ * canvas `rotate` direction), between -`maxDegrees` and +`maxDegrees`. Found by projection
+ * profile: at the right angle, the ink falls into sharp horizontal rows. Turning the image by
+ * minus this angle levels it; Tesseract misreads tilted digits (a "1" read as a "4" at 7°).
+ */
+export function skewAngle(image: Pixels, maxDegrees = 15, step = 0.5): number {
+  const { data, width, height } = image;
+  // A sample of ink pixels is enough, and keeps this fast on large photos.
+  const xs: number[] = [];
+  const ys: number[] = [];
+  const every = Math.max(1, Math.floor((width * height) / 400_000));
+  for (let i = 0; i < width * height; i += every) {
+    if (data[i * 4] === 0) {
+      xs.push((i % width) - width / 2);
+      ys.push(Math.floor(i / width) - height / 2);
+    }
+  }
+  if (xs.length < 50) return 0;
+  const diagonal = Math.ceil(Math.hypot(width, height));
+  const rows = new Float64Array(diagonal + 1);
+  let best = 0;
+  let bestScore = -1;
+  for (let deg = -maxDegrees; deg <= maxDegrees + 1e-9; deg += step) {
+    const a = (deg * Math.PI) / 180;
+    const sin = Math.sin(a);
+    const cos = Math.cos(a);
+    rows.fill(0);
+    for (let k = 0; k < xs.length; k++) {
+      const row = Math.round(-(xs[k] ?? 0) * sin + (ys[k] ?? 0) * cos + diagonal / 2);
+      rows[row] = (rows[row] ?? 0) + 1;
+    }
+    let score = 0;
+    for (const n of rows) score += n * n;
+    // Ties (no clear rows) keep the angle closest to level.
+    if (score > bestScore * 1.0001 || (score >= bestScore && Math.abs(deg) < Math.abs(best))) {
+      bestScore = score;
+      best = deg;
+    }
+  }
+  return Math.round(best * 10) / 10;
+}

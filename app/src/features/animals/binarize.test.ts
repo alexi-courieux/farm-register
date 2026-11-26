@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { describe, expect, it } from 'vitest';
-import { binarize, removeBlobs, type Pixels } from './binarize';
+import { binarize, removeBlobs, skewAngle, type Pixels } from './binarize';
 
 /** A grey image; `paint(x, y)` gives the grey level of a pixel. */
 function image(width: number, height: number, paint: (x: number, y: number) => number): Pixels {
@@ -66,5 +66,30 @@ describe('removeBlobs', () => {
     const img = blackWhere((x, y) => x >= 20 && x < 22 && y >= 20 && y < 22);
     removeBlobs(img);
     expect(ink(img, 20, 20)).toBe(false);
+  });
+});
+
+/** Three rows of "print" (dashes), turned clockwise by `deg` around the centre. */
+function tilted(deg: number): Pixels {
+  const a = (deg * Math.PI) / 180;
+  return blackWhere((x, y) => {
+    // Undo the rotation to find where this pixel was on the level page.
+    const dx = x - 50;
+    const dy = y - 50;
+    const lx = dx * Math.cos(a) + dy * Math.sin(a);
+    const ly = -dx * Math.sin(a) + dy * Math.cos(a);
+    return Math.abs(lx) < 35 && [-20, 0, 20].some((r) => Math.abs(ly - r) < 3) && Math.floor((lx + 35) / 7) % 2 === 0;
+  });
+}
+
+describe('skewAngle', () => {
+  it('finds how much the print is turned, either way, within a degree (Tesseract copes with that)', () => {
+    expect(Math.abs(skewAngle(tilted(7)) - 7)).toBeLessThanOrEqual(1);
+    expect(Math.abs(skewAngle(tilted(-5)) + 5)).toBeLessThanOrEqual(1);
+  });
+
+  it('says level for level print, and for an empty image', () => {
+    expect(skewAngle(tilted(0))).toBe(0);
+    expect(skewAngle(blackWhere(() => false))).toBe(0);
   });
 });

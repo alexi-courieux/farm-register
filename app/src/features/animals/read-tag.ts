@@ -9,11 +9,17 @@
  */
 import type { IdentifierFormat } from '@farm-register/module-sdk';
 import type { Worker } from 'tesseract.js';
-import { binarize, removeBlobs } from './binarize';
+import { binarize, removeBlobs, skewAngle } from './binarize';
 import { tagNumbersFromWords, tagWords, type OcrWord } from './tag-text';
 
-/** Long side of the image given to OCR: enough for a tag filling part of the photo, and fast. */
-const MAX_SIDE = 1600;
+/**
+ * Long sides of the images given to OCR. Tesseract reads text a few dozen pixels high best: the
+ * small "FR 123456" line reads well large, the big work number often only when scaled down.
+ */
+const SIDES = [1600, 800];
+
+/** National IDs start with the country letters; work numbers are digits only. */
+const isNationalId = (n: string) => /^[A-Z]/.test(n);
 const IDLE_MS = 60_000;
 
 let worker: Promise<Worker> | undefined;
@@ -55,11 +61,12 @@ function stopWhenIdle() {
 /**
  * The photo, scaled down, turned by `quarterTurns` × 90°, blurred a little (specks, JPEG noise)
  * and made black and white with a local threshold (Tesseract's global one fails on yellow tags),
- * without the shapes too big or too small to be characters (they hide the text lines from Tesseract).
+ * without the shapes too big or too small to be characters (they hide the text lines from Tesseract),
+ * then levelled when the tag was held at an angle (tilted digits are misread).
  */
-async function prepare(photo: Blob, quarterTurns: number): Promise<HTMLCanvasElement> {
+async function prepare(photo: Blob, quarterTurns: number, maxSide: number): Promise<HTMLCanvasElement> {
   const bitmap = await createImageBitmap(photo, { imageOrientation: 'from-image' });
-  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
   const w = Math.round(bitmap.width * scale);
   const h = Math.round(bitmap.height * scale);
   const sideways = quarterTurns % 2 === 1;
@@ -78,27 +85,57 @@ async function prepare(photo: Blob, quarterTurns: number): Promise<HTMLCanvasEle
   binarize(pixels);
   removeBlobs(pixels);
   ctx.putImageData(pixels, 0, 0);
-  return canvas;
+  const skew = skewAngle(pixels);
+  if (Math.abs(skew) < 1) return canvas;
+  const level = document.createElement('canvas');
+  level.width = canvas.width;
+  level.height = canvas.height;
+  const lctx = level.getContext('2d');
+  if (!lctx) return canvas;
+  lctx.fillStyle = '#fff';
+  lctx.fillRect(0, 0, level.width, level.height);
+  lctx.translate(level.width / 2, level.height / 2);
+  lctx.rotate((-skew * Math.PI) / 180);
+  lctx.drawImage(canvas, -canvas.width / 2, -canvas.height / 2);
+  return level;
 }
 
 /**
- * Numbers read on the tag, most likely first (see `tagNumbersFromText`). Tries the photo as
- * taken, then turned a quarter each way (a tag held sideways). Empty if nothing was read.
+ * Numbers read on the tag, most likely first (see `tagNumbersFromWords`). Reads the photo at two
+ * sizes, as taken and turned a quarter each way (a tag held sideways), and stops as soon as a
+ * full national ID is read. Otherwise the words of all passes are put together: one pass often
+ * reads the small "FR 123456" line and another the big number. Empty if nothing was read. Each
+ * pass takes about 0.1–0.3 s on a recent phone.
+ * Each step is timed (`ocr:*` User Timing entries; the words read are in `ocr:recognize`'s
+ * detail, never logged), for checking speed and misses on a phone.
  */
 export async function readTagNumbers(photo: Blob, formats: readonly IdentifierFormat[]): Promise<string[]> {
   clearTimeout(idle);
   try {
+    let start = performance.now();
     const w = await getWorker();
+    performance.measure('ocr:load', { start });
+    const all: OcrWord[] = [];
     for (const turns of [0, 1, 3]) {
-      const image = await prepare(photo, turns);
-      const { data } = await w.recognize(image, {}, { blocks: true });
-      const words: OcrWord[] = (data.blocks ?? []).flatMap((b) =>
-        b.paragraphs.flatMap((p) => p.lines.flatMap((l) => l.words.map((x) => ({ text: x.text, height: x.bbox.y1 - x.bbox.y0, confidence: x.confidence })))),
-      );
-      const found = tagNumbersFromWords(tagWords(words, image.height), formats);
-      if (found.length) return found;
+      // Word heights as a share of the image (per mille), so passes at both sizes compare.
+      const words: OcrWord[] = [];
+      for (const side of SIDES) {
+        start = performance.now();
+        const image = await prepare(photo, turns, side);
+        performance.measure('ocr:prepare', { start, detail: { turns, width: image.width, height: image.height } });
+        start = performance.now();
+        const { data } = await w.recognize(image, {}, { blocks: true });
+        const read: OcrWord[] = (data.blocks ?? []).flatMap((b) =>
+          b.paragraphs.flatMap((p) => p.lines.flatMap((l) => l.words.map((x) => ({ text: x.text, height: ((x.bbox.y1 - x.bbox.y0) * 1000) / image.height, confidence: x.confidence })))),
+        );
+        performance.measure('ocr:recognize', { start, detail: { turns, side, words: read } });
+        words.push(...tagWords(read, 1000));
+      }
+      const found = tagNumbersFromWords(words, formats);
+      if (found.some(isNationalId)) return found;
+      all.push(...words);
     }
-    return [];
+    return tagNumbersFromWords(all, formats);
   } finally {
     stopWhenIdle();
   }

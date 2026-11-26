@@ -38,6 +38,18 @@ describe('tagNumbersFromWords', () => {
     expect(tagNumbersFromWords(words(['FR', 20], ['12', 20]), formats)).toEqual([]);
   });
 
+  it('puts together two passes: the small line read large, the big number read small', () => {
+    // Pass at 1600 px: the big number misread and dropped; pass at 800 px: only the big number.
+    expect(tagNumbersFromWords(words(['FR', 45], ['123456', 59], ['11511', 180]), formats)).toEqual(['FR12345611511', '11511']);
+    expect(tagNumbersFromWords(words(['FR', 45], ['123456', 59], ['FR', 45], ['123456', 59], ['11511', 180]), formats)).toEqual(['FR12345611511', '11511']);
+  });
+
+  it('does not join a number read twice (two passes) into a national ID', () => {
+    // "10123 10123" would look like FR + 10 digits, a cattle number.
+    expect(tagNumbersFromWords(words(['10123', 351], ['10123', 351]), formats)).toEqual(['10123']);
+    expect(tagNumbersFromWords(words(['FR', 44], ['123456', 43], ['FR', 43], ['123456', 43], ['10123', 351], ['10123', 351]), formats)).toEqual(['FR12345610123', '10123']);
+  });
+
   it('ignores a run of digits that matches no national format', () => {
     expect(tagNumbersFromWords(words(['99999999999999999', 20]), formats)).toEqual([]);
   });
