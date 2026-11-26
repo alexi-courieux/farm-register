@@ -223,6 +223,14 @@ func TestPermissionsOnPush(t *testing.T) {
 	if len(me["farms"].([]any)) != 0 {
 		t.Errorf("an expired vet still lists the farm: %v", me)
 	}
+	// Up to 30 days after the visit the vet can still sync it; after that, not even backdated.
+	h.advance(26 * 24 * time.Hour) // 3 + 26 = 29 days after the end
+	expectStatus(t, vet.push(farm, vet.event(farm, "core.treatment", visitEnd.Add(-time.Hour), animal(goat), map[string]any{"product_name": "Synced late"})), "accepted")
+	h.advance(2 * 24 * time.Hour) // 31 days
+	late := map[string]any{"events": []any{vet.event(farm, "core.treatment", visitEnd.Add(-2*time.Hour), animal(goat), map[string]any{"product_name": "Too late"})}}
+	if res := vet.do("POST", "/v1/farms/"+farm+"/events", late); res.status != 403 || res.errorCode() != "farm_access_expired" {
+		t.Errorf("push 31 days after the visit: %d %s", res.status, res.body)
+	}
 
 	// The employee is removed: no more access, and their device should wipe the farm.
 	if res := owner.do("DELETE", "/v1/farms/"+farm+"/members/"+emp.userID, nil); res.status != 204 {

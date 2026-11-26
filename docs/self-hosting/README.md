@@ -92,7 +92,7 @@ When a farm owner removes a member, or shuts out a device:
 
 And **data already on a phone that never connects again can't be taken back.** Someone who keeps their phone offline keeps what was on it. That is true of any offline app, and the reason access should be given carefully, with an expiry for short visits (a vet's visit, a season's helper).
 
-Members who lose access because their membership **expired** (rather than being removed) can still send events they recorded while they had access, so a vet's notes from the visit aren't lost. They can't read the farm any more.
+Members who lose access because their membership **expired** (rather than being removed) can still send events they recorded while they had access, for 30 days after it ended, so a vet's notes from the visit aren't lost. They can't read the farm any more.
 
 ## Personal data
 

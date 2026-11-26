@@ -368,7 +368,7 @@ func (s *Server) inFarm(scope string, h farmHandler) authedHandler {
 		if a.current != nil {
 			a.scopes = permissions.ScopesOf(toPermission(*a.current), s.core.Roles())
 		}
-		if a.current == nil && scope != scopePush {
+		if a.current == nil && (scope != scopePush || !mayStillPush(a.periods, now)) {
 			writeError(w, http.StatusForbidden, "farm_access_expired", "Your access to this farm has ended")
 			return
 		}
@@ -380,6 +380,25 @@ func (s *Server) inFarm(scope string, h farmHandler) authedHandler {
 			s.fail(w, r, err)
 		}
 	}
+}
+
+// pushGrace is how long after their access ends a member may still send what they recorded
+// while they had it (a vet's notes synced after the visit). Past it, an old period can't be
+// used to add backdated events any more.
+const pushGrace = 30 * 24 * time.Hour
+
+// mayStillPush reports whether a member with no period active now may push: a period has
+// ended less than pushGrace ago, or one hasn't started yet (its events are then refused one by one).
+func mayStillPush(periods []store.Membership, now time.Time) bool {
+	return slices.ContainsFunc(periods, func(m store.Membership) bool {
+		if m.RevokedAt != nil {
+			return false
+		}
+		if m.ValidFrom != nil && now.Before(*m.ValidFrom) {
+			return true
+		}
+		return m.ValidUntil != nil && now.Before(m.ValidUntil.Add(pushGrace))
+	})
 }
 
 func (a access) can(scope string) bool { return slices.Contains(a.scopes, scope) }
