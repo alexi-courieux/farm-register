@@ -151,6 +151,13 @@ func (q Q) HasPendingInvitation(ctx context.Context, email string, now time.Time
 	return ok, err
 }
 
+// CountInvitationsBySince counts the invitations a person created, on any farm, since t (a limit on invitation emails).
+func (q Q) CountInvitationsBySince(ctx context.Context, userID uuid.UUID, since time.Time) (int, error) {
+	var n int
+	err := q.tx.QueryRow(ctx, "SELECT count(*) FROM invitations WHERE created_by = $1 AND created_at >= $2", userID, since).Scan(&n)
+	return n, err
+}
+
 // InvitationByToken finds an invitation by its token, outside any farm (the invitee isn't a member yet).
 func (q Q) InvitationByToken(ctx context.Context, tokenHash []byte) (Invitation, error) {
 	return scanInvitation(q.tx.QueryRow(ctx, "SELECT "+invitationColumns+" FROM invitations WHERE token_hash = $1", tokenHash))
@@ -214,6 +221,13 @@ func (f F) CreateInvitation(ctx context.Context, inv Invitation, tokenHash []byt
 	inv.FarmID = f.FarmID
 	return scanInvitation(f.tx.QueryRow(ctx, "INSERT INTO invitations (id, farm_id, email, role, scopes, valid_from, valid_until, token_hash, created_by, expires_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING "+invitationColumns,
 		inv.ID, inv.FarmID, inv.Email, inv.Role, inv.Scopes, inv.ValidFrom, inv.ValidUntil, tokenHash, inv.CreatedBy, inv.ExpiresAt))
+}
+
+// CountPendingInvitations counts the farm's invitations that can still be accepted.
+func (f F) CountPendingInvitations(ctx context.Context, now time.Time) (int, error) {
+	var n int
+	err := f.tx.QueryRow(ctx, "SELECT count(*) FROM invitations WHERE farm_id = $1 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > $2", f.FarmID, now).Scan(&n)
+	return n, err
 }
 
 func (f F) Invitations(ctx context.Context) ([]Invitation, error) {

@@ -237,6 +237,20 @@ Notes from building it:
 
 ## Phase 5: Go sync server, accounts and permissions, self-host (3–4 weekends)
 
+**Status:** in progress (on `master`). Decisions in [ADR 0009](adr/0009-sync-server.md). Built and tested against PostgreSQL 18 in Docker (`pnpm server:check`):
+- **Same rules as the app:** `pnpm codegen` copies the event schemas and `permissions.json` into the server, which validates with JSON Schema; the permission and validation cases in `schema/testdata/` run in both the Vitest and Go suites.
+- **Accounts:** sign-in by emailed code (8 digits, 15 minutes, 5 tries), one device token per person per device; `FARM_SIGNUP=invite` (default) or `open`.
+- **Farms and members:** membership periods (a role change closes one period and opens the next, so events are judged with the access their author had), invitations by email or link, removal, device blocks, an audit log. No one can grant access they don't have, and a farm keeps at least one owner.
+- **Events:** push with one result per event (accepted, duplicate, rejected with a reason), the author must be the signed-in person, checked at `occurred_at`; pull with a per-farm gapless cursor; NDJSON export and import; module registration (declarative manifests only); attachments on disk, immutable.
+- **Tenant isolation:** every farm query runs as a restricted role under row-level security, which also forbids updating or deleting events.
+- **Self-host:** a 28 MB image with the web app built in (`deploy/Dockerfile`), `deploy/docker-compose.yml`, [`docs/self-hosting/`](self-hosting/README.md). Checked end to end with compose.
+
+**Changes from the plan:** no `sqlc` or chi (stdlib routing, hand-written queries in one package); JSON Schema validation instead of generated Go event types (ADR 0009).
+
+**Security review (2026-11-26):** tenant isolation, sign-in codes, tokens and push checks held up. Fixed: imports and exports no longer hold a database connection while the client is slow; invitations are capped (30 a day per person, 50 open per farm); sign-in requests are counted the same whatever the address and codes are mailed in the background (no account enumeration); someone given `members.manage` can't act on owners or on people with more access; only full owners import; email addresses only for people who manage members; uploads streamed to disk; STARTTLS required; `FARM_ADMIN_EMAIL` for the first account. **Open decision:** an expired member (a vet after the visit) can push events dated inside their old period forever; a grace period (e.g. 30 days after `valid_until`) would close that.
+
+**Still to do:** passkeys (`go-webauthn`) and optional OIDC; S3/MinIO storage; the multi-arch GHCR release workflow and Go in CI (need pinned action SHAs; CI is off for now); module-declared rules (species, identifier formats, field requirements) stay app-only for now.
+
 - Go with chi/stdlib, `pgx`, `goose`, `sqlc`.
 - Tables:
   - `users`

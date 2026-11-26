@@ -433,7 +433,10 @@ func newLimiter(max int, window time.Duration) *limiter {
 	return &limiter{max: max, window: window, counts: map[string]*windowCount{}}
 }
 
-func (l *limiter) allow(key string, now time.Time) bool {
+func (l *limiter) allow(key string, now time.Time) bool { return l.allowN(key, l.max, now) }
+
+// allowN is allow with its own maximum for this key.
+func (l *limiter) allowN(key string, max int, now time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if len(l.counts) > 100_000 {
@@ -449,7 +452,7 @@ func (l *limiter) allow(key string, now time.Time) bool {
 		return true
 	}
 	c.n++
-	return c.n <= l.max
+	return c.n <= max
 }
 
 func (s *Server) clientIP(r *http.Request) string {

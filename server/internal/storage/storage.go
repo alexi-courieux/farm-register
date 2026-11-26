@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 // Package storage keeps attachment files (photos of prescriptions, passports, delivery notes).
-// Files are immutable and stored under their farm and id; the database holds their metadata.
+// Files are immutable and stored under their farm, id and SHA-256, so two uploads with the same
+// id but different bytes can never overwrite each other; the database says which one counts.
 package storage
 
 import (
@@ -20,20 +21,20 @@ import (
 var ErrNotFound = errors.New("attachment not found")
 
 type Storage interface {
-	// Put stores the file if it isn't there yet. An existing file is left as it is.
-	Put(ctx context.Context, farmID, id uuid.UUID, r io.Reader) error
-	Open(ctx context.Context, farmID, id uuid.UUID) (io.ReadCloser, error)
+	// Put stores the file if it isn't there yet. sha256 is its hex digest, already checked.
+	Put(ctx context.Context, farmID, id uuid.UUID, sha256 string, r io.Reader) error
+	Open(ctx context.Context, farmID, id uuid.UUID, sha256 string) (io.ReadCloser, error)
 }
 
-// Disk stores files in a directory: <dir>/<farm id>/<attachment id>.
+// Disk stores files in a directory: <dir>/<farm id>/<attachment id>-<sha256>.
 type Disk struct{ Dir string }
 
-func (d Disk) path(farmID, id uuid.UUID) string {
-	return filepath.Join(d.Dir, farmID.String(), id.String())
+func (d Disk) path(farmID, id uuid.UUID, sha256 string) string {
+	return filepath.Join(d.Dir, farmID.String(), id.String()+"-"+sha256)
 }
 
-func (d Disk) Put(_ context.Context, farmID, id uuid.UUID, r io.Reader) error {
-	final := d.path(farmID, id)
+func (d Disk) Put(_ context.Context, farmID, id uuid.UUID, sha256 string, r io.Reader) error {
+	final := d.path(farmID, id, sha256)
 	if _, err := os.Stat(final); err == nil {
 		return nil
 	}
@@ -56,11 +57,12 @@ func (d Disk) Put(_ context.Context, farmID, id uuid.UUID, r io.Reader) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
+	// Same name means same bytes, so replacing a file another upload just wrote is harmless.
 	return os.Rename(tmp.Name(), final)
 }
 
-func (d Disk) Open(_ context.Context, farmID, id uuid.UUID) (io.ReadCloser, error) {
-	f, err := os.Open(d.path(farmID, id))
+func (d Disk) Open(_ context.Context, farmID, id uuid.UUID, sha256 string) (io.ReadCloser, error) {
+	f, err := os.Open(d.path(farmID, id, sha256))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, ErrNotFound
 	}

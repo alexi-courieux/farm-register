@@ -14,7 +14,7 @@ import (
 	"github.com/alexi-courieux/farm-register/server/internal/store"
 )
 
-const maxManifestBytes = 1 << 20
+const maxManifestBytes = 256 << 10
 
 var moduleIDPattern = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 

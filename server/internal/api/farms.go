@@ -15,6 +15,7 @@ import (
 
 	apitypes "github.com/alexi-courieux/farm-register/server/internal/api/generated"
 	"github.com/alexi-courieux/farm-register/server/internal/mail"
+	"github.com/alexi-courieux/farm-register/server/internal/permissions"
 	"github.com/alexi-courieux/farm-register/server/internal/schema"
 	"github.com/alexi-courieux/farm-register/server/internal/store"
 )
@@ -98,7 +99,12 @@ func (s *Server) listMembers(w http.ResponseWriter, r *http.Request, a access) e
 		}
 		out := make([]apitypes.MembershipPeriod, 0, len(periods))
 		for _, m := range periods {
-			out = append(out, toPeriod(m))
+			p := toPeriod(m)
+			// Names are for everyone in the farm; email addresses only for those who manage members.
+			if !a.can("members.manage") && m.UserID != a.user.ID {
+				p.Email = ""
+			}
+			out = append(out, p)
 		}
 		writeJSON(w, http.StatusOK, out)
 		return nil
@@ -112,6 +118,9 @@ func (s *Server) checkGrant(a access, reg *schema.Registry, role string, scopes 
 	if _, ok := roles[role]; !ok {
 		return errorf(http.StatusBadRequest, "invalid_role", "Unknown role "+role)
 	}
+	if role == "owner" && scopes == nil && !isFullOwner(*a.current) {
+		return errorf(http.StatusForbidden, "forbidden", "Only an owner can make someone owner")
+	}
 	granted := roles[role]
 	if scopes != nil {
 		for _, sc := range *scopes {
@@ -124,6 +133,28 @@ func (s *Server) checkGrant(a access, reg *schema.Registry, role string, scopes 
 	for _, sc := range granted {
 		if !a.can(sc) {
 			return errorf(http.StatusForbidden, "forbidden", "You can't give access you don't have yourself ("+sc+")")
+		}
+	}
+	return nil
+}
+
+// isFullOwner: the owner role with its default scopes (not a custom set).
+func isFullOwner(m store.Membership) bool { return m.Role == "owner" && m.Scopes == nil }
+
+// mayManage: a manager acts only on people who have no more access than they do, and only a full
+// owner acts on an owner (someone given members.manage can't strip the owners).
+func (s *Server) mayManage(a access, all []store.Membership, userID uuid.UUID, now time.Time) error {
+	for _, m := range all {
+		if m.UserID != userID || !m.ActiveAt(now) {
+			continue
+		}
+		if isOwnerAt(m, now) && !isFullOwner(*a.current) {
+			return errorf(http.StatusForbidden, "forbidden", "Only an owner can change another owner's access")
+		}
+		for _, sc := range permissions.ScopesOf(toPermission(m), s.core.Roles()) {
+			if !a.can(sc) {
+				return errorf(http.StatusForbidden, "forbidden", "This person has access you don't have ("+sc+")")
+			}
 		}
 	}
 	return nil
@@ -178,6 +209,9 @@ func (s *Server) setMember(w http.ResponseWriter, r *http.Request, a access) err
 		if !mine {
 			return errorf(http.StatusNotFound, "not_found", "This person isn't a member of the farm; invite them instead")
 		}
+		if err := s.mayManage(a, all, userID, now); err != nil {
+			return err
+		}
 		staysOwner := req.Role == "owner" && req.Scopes == nil && req.ValidUntil == nil
 		if !staysOwner && otherOwners(all, userID, now) == 0 {
 			return errorf(http.StatusConflict, "last_owner", "The farm needs another owner before this one can change")
@@ -220,6 +254,9 @@ func (s *Server) removeMember(w http.ResponseWriter, r *http.Request, a access) 
 		if otherOwners(all, userID, now) == 0 {
 			return errorf(http.StatusConflict, "last_owner", "The farm needs another owner before this one can leave")
 		}
+		if err := s.mayManage(a, all, userID, now); err != nil {
+			return err
+		}
 		ok, err := f.RevokeMember(r.Context(), userID, now)
 		if err != nil {
 			return err
@@ -250,6 +287,11 @@ func (s *Server) listInvitations(w http.ResponseWriter, r *http.Request, a acces
 	})
 }
 
+const (
+	maxInvitationsPerDay  = 30
+	maxPendingInvitations = 50
+)
+
 func (s *Server) createInvitation(w http.ResponseWriter, r *http.Request, a access) error {
 	var req apitypes.CreateInvitationRequest
 	if err := decodeJSON(w, r, &req); err != nil {
@@ -278,10 +320,28 @@ func (s *Server) createInvitation(w http.ResponseWriter, r *http.Request, a acce
 	if req.ValidUntil != nil && !req.ValidUntil.After(now) {
 		return errorf(http.StatusBadRequest, "invalid_request", "valid_until must be in the future")
 	}
+	// Invitations send email from this server's domain: cap them, so it can't relay spam.
+	err := s.store.Tx(r.Context(), func(q store.Q) error {
+		n, err := q.CountInvitationsBySince(r.Context(), a.user.ID, now.Add(-24*time.Hour))
+		if err == nil && n >= maxInvitationsPerDay {
+			return errorf(http.StatusTooManyRequests, "rate_limited", "You have sent many invitations today; try again tomorrow")
+		}
+		return err
+	})
+	if err != nil {
+		return err
+	}
 	token, hash := newToken("fri_")
 	var created store.Invitation
 	var farmName string
-	err := s.store.InFarm(r.Context(), a.farmID, func(f store.F) error {
+	err = s.store.InFarm(r.Context(), a.farmID, func(f store.F) error {
+		pending, err := f.CountPendingInvitations(r.Context(), now)
+		if err != nil {
+			return err
+		}
+		if pending >= maxPendingInvitations {
+			return errorf(http.StatusConflict, "too_many_invitations", "The farm has many open invitations; withdraw some first")
+		}
 		reg, err := s.farmRegistry(r, f)
 		if err != nil {
 			return err
@@ -313,7 +373,7 @@ func (s *Server) createInvitation(w http.ResponseWriter, r *http.Request, a acce
 		}
 		if err := s.mailer.Send(r.Context(), mail.Invitation(*inv.Email, language, farmName, inviter, token, s.cfg.PublicURL)); err != nil {
 			// The invitation exists and its token is in the answer: the owner can pass it on another way.
-			s.log.Error("sending an invitation failed", "err", err)
+			s.log.Error("sending an invitation failed", "invitation", created.ID)
 		}
 	}
 	writeJSON(w, http.StatusCreated, apitypes.CreatedInvitation{Invitation: toInvitation(created), Token: token})
@@ -420,7 +480,8 @@ func (s *Server) farmDevices(w http.ResponseWriter, r *http.Request, a access) e
 		for _, d := range devices {
 			out = append(out, apitypes.FarmDevice{
 				Id: d.ID, UserId: d.UserID, ClientDeviceId: d.ClientDeviceID, Name: d.Name, Platform: d.Platform,
-				CreatedAt: d.CreatedAt, LastSeenAt: d.LastSeenAt, RevokedAt: d.RevokedAt, Blocked: d.Blocked,
+				// No last_seen_at: it is updated by requests to any farm, so it would show activity elsewhere.
+				CreatedAt: d.CreatedAt, RevokedAt: d.RevokedAt, Blocked: d.Blocked,
 			})
 		}
 		writeJSON(w, http.StatusOK, out)
@@ -449,8 +510,16 @@ func (s *Server) setDeviceBlock(w http.ResponseWriter, r *http.Request, a access
 		if err != nil {
 			return err
 		}
-		if !slices.ContainsFunc(devices, func(d store.FarmDevice) bool { return d.ID == deviceID }) {
+		i := slices.IndexFunc(devices, func(d store.FarmDevice) bool { return d.ID == deviceID })
+		if i < 0 {
 			return errorf(http.StatusNotFound, "not_found", "No such device among the farm's people")
+		}
+		all, err := f.Memberships(r.Context())
+		if err != nil {
+			return err
+		}
+		if err := s.mayManage(a, all, devices[i].UserID, s.now()); err != nil {
+			return err
 		}
 		action := "device.unblocked"
 		if block {

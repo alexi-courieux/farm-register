@@ -7,7 +7,7 @@ Background and decisions: `docs/vision.md` (why/what), `docs/adr/` (architecture
 **Plan of record: `docs/roadmap.md`.** Where it differs from the idea doc, the roadmap wins.
 - Targets: **goats and cattle, France first.**
 - Architecture: a small **core kernel** (event log, subject registry, module registry, projections, sync) plus **modules** for species (`cattle`, `goat`), country (`fr`) and production (`dairy` after the MVP). Built-in modules use the same contract that third-party plugins will use later.
-- Current: **Phase 4 (mobile packaging, field test, v0.1.0)**: the Android app builds and runs (`docs/android.md`); tag OCR was tried and removed (ADR 0008); iOS, BLE readers, release signing, store accounts and the field test remain. Phases 0–3 are built: the kernel (`packages/core`), the module contract (`packages/module-sdk`), the built-in modules, the offline app, finding animals (work number, stick reader in keyboard mode), reminders, herd import, backups and the FR *registre d'élevage* PDF. Phase 3 still needs a farmer or vet to accept the PDF register. No QR labels (dropped). No server, sync or accounts until Phases 5–6.
+- Current: **Phase 5 (Go sync server, accounts, permissions, self-host)**, started while Phase 4's remaining items wait on things outside the code (iOS needs a Mac, BLE needs reader hardware, store accounts, the field test and the v0.1.0 tag; Android release signing is ready). Phase 5 so far: `server/` (ADR 0009) with email-code sign-in, farms, membership periods, invitations, event push/pull checked with the same schemas and permission rules as the app (shared cases in `schema/testdata/`), row-level security, and a Docker image with compose (`docs/self-hosting/`). Left: passkeys/OIDC, S3 storage, the GHCR release workflow. Phases 0–3 are built: the kernel (`packages/core`), the module contract (`packages/module-sdk`), the built-in modules, the offline app, finding animals (work number, stick reader in keyboard mode), reminders, herd import, backups and the FR *registre d'élevage* PDF. Phase 3 still needs a farmer or vet to accept the PDF register. No QR labels (dropped). The apps don't sync yet (Phase 6).
 - Anything outside the current phase → propose it for the roadmap, don't build it.
 
 ## Invariants (never break these)
@@ -19,14 +19,14 @@ Background and decisions: `docs/vision.md` (why/what), `docs/adr/` (architecture
 6. **Licences:** AGPL-compatible, OSI-approved dependencies only (no FSL/BSL/SSPL, no RxDB premium plugins). `packages/module-sdk` and `packages/plugin-ui` are permissively licensed (so closed plugins can use them) and must **never import AGPL code** from the core.
 
 ## Stack
-- pnpm monorepo: `app/`, `packages/{core,module-sdk}`, `modules/{cattle,goat,fr}`, `schema/`.
+- pnpm monorepo: `app/`, `packages/{core,module-sdk}`, `modules/{cattle,goat,fr}`, `schema/`, plus the Go module in `server/` (`pnpm server:check`).
 - `app/`: React + TypeScript, Tailwind + shadcn/ui, Capacitor (Android/iOS), SQLite behind `app/src/data/sql.ts`: sql.js (database file saved to IndexedDB), on the web and in the Android/iOS WebView (ADR 0007). The event log is stored; current state is projected in memory by `FarmStore` (`app/src/data/farm-store.ts`), the only way to record anything (`appendEvents`). RFID stick readers in Bluetooth keyboard mode first, BLE later; optional ML Kit OCR of printed tag numbers.
-- `server/` (roadmap Phase 5): Go single binary + PostgreSQL, stdlib-first, must run on arm64 / small VPS.
+- `server/` (ADR 0009, `server/README.md`): Go single binary + PostgreSQL, stdlib `net/http`, `pgx`, `goose`, JSON Schema validation from the same schema files as the app; must run on arm64 / small VPS. Packaged by `deploy/Dockerfile`.
 - IDs: UUIDv7 generated on the device.
 
 ## Commands
 `Taskfile.yml` wraps the root pnpm scripts, so `task <x>` and `pnpm <x>` are the same (use `pnpm` if Task isn't installed):
-- `dev` · `test` · `e2e` (Playwright) · `lint` (oxlint with warnings as errors, SPDX headers, SDK/module boundary check) · `typecheck` · `codegen` · `build` · `check` (lint + typecheck + test + build)
+- `dev` · `test` · `e2e` (Playwright) · `lint` (oxlint with warnings as errors, SPDX headers, SDK/module boundary check) · `typecheck` · `codegen` (TS types, plus the server's schema copies and Go API types: needs Go) · `server:check` (gofmt, go vet, go test; database tests need Docker) · `build` · `check` (lint + typecheck + test + server:check + build)
 - Workspace packages are consumed as TypeScript source (no build step). Shared tool versions live in the `catalog:` of `pnpm-workspace.yaml`.
 
 ## Conventions

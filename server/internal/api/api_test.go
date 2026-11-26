@@ -34,14 +34,15 @@ func TestSignInWithEmailCode(t *testing.T) {
 	if res.status != http.StatusAccepted {
 		t.Fatalf("stranger start: %d", res.status)
 	}
-	if _, sent := h.mail.Last("stranger@example.org"); sent {
+	if _, sent := h.waitMail("stranger@example.org", 0); sent {
 		t.Error("a code was sent to someone who can't sign up")
 	}
 
 	// Five wrong codes and the login is dead, even with the right code after.
+	before := h.mail.Count("owner@example.org")
 	res = h.request("POST", "/v1/auth/email/start", "", map[string]any{"email": "owner@example.org", "language": "fr"}, "")
 	loginID := res.json(t)["login_id"]
-	msg, _ := h.mail.Last("owner@example.org")
+	msg, _ := h.waitMail("owner@example.org", before)
 	if !strings.Contains(msg.Subject, "code de connexion") {
 		t.Errorf("French email expected: %q", msg.Subject)
 	}
@@ -426,4 +427,62 @@ func TestExportAndImport(t *testing.T) {
 	}
 	expectStatus(t, importIt(), "accepted", "accepted", "accepted")
 	expectStatus(t, importIt(), "duplicate", "duplicate", "duplicate")
+}
+
+// Fixes from the security review of the server.
+func TestAbuseLimits(t *testing.T) {
+	h := newHarness(t, "open")
+	owner := h.signIn("owner@example.org", "phone-1", nil)
+	farm := owner.createFarm("Ferme")
+
+	// Someone given members.manage (and every scope but owning) can't touch the owner.
+	all := []string{"register.read", "register.write", "health.write", "movement.write", "sales.write", "production.write", "exports.run", "members.manage", "farm.settings"}
+	helper := h.invite(owner, farm, "helper@example.org", "employee", map[string]any{"scopes": all})
+	second := h.invite(owner, farm, "second@example.org", "owner", nil)
+	for _, try := range []struct{ method, path string }{
+		{"DELETE", "/v1/farms/" + farm + "/members/" + second.userID},
+		{"PUT", "/v1/farms/" + farm + "/members/" + second.userID},
+	} {
+		if res := helper.do(try.method, try.path, map[string]any{"role": "viewer"}); res.status != 403 {
+			t.Errorf("helper %s an owner: %d %s", try.method, res.status, res.body)
+		}
+	}
+	devices := owner.do("GET", "/v1/farms/"+farm+"/devices", nil).list(t)
+	for _, d := range devices {
+		dev := d.(map[string]any)
+		if _, seen := dev["last_seen_at"]; seen {
+			t.Error("the farm's device list shows activity elsewhere")
+		}
+		if dev["user_id"] == second.userID {
+			if res := helper.do("PUT", "/v1/farms/"+farm+"/devices/"+dev["id"].(string)+"/block", nil); res.status != 403 {
+				t.Errorf("helper blocking an owner's device: %d", res.status)
+			}
+		}
+	}
+	// ...nor import a log under other people's names: that takes a full owner.
+	if res := h.request("POST", "/v1/farms/"+farm+"/import.ndjson", helper.token, "", "application/x-ndjson"); res.status != 403 {
+		t.Errorf("helper import: %d %s", res.status, res.body)
+	}
+
+	// Email addresses only for those who manage members.
+	viewer := h.invite(owner, farm, "viewer@example.org", "viewer", nil)
+	for _, m := range viewer.do("GET", "/v1/farms/"+farm+"/members", nil).list(t) {
+		p := m.(map[string]any)
+		if p["user_id"] != viewer.userID && p["email"] != "" {
+			t.Errorf("a viewer sees %v", p["email"])
+		}
+	}
+
+	// An event with a NUL character is refused on its own; the rest of the batch goes in.
+	nul := owner.event(farm, "core.note", h.now(), animal(goat), map[string]any{"text": "a\u0000b"})
+	expectStatus(t, owner.push(farm, nul, registration(owner, farm, goat, h.now())), "rejected:invalid", "accepted")
+
+	// Invitations are capped per person per day.
+	var last response
+	for range 30 {
+		last = owner.do("POST", "/v1/farms/"+farm+"/invitations", map[string]any{"role": "viewer"})
+	}
+	if last.status != 429 {
+		t.Errorf("invitation 34 of the day: %d", last.status)
+	}
 }

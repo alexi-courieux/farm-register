@@ -4,6 +4,7 @@
 package api
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -73,9 +74,12 @@ func (s *Server) maySignUp(r *http.Request, q store.Q, email string, invitationT
 		return true, nil
 	}
 	n, err := q.CountUsers(r.Context())
-	if err != nil || n == 0 {
-		// The very first account of a new server (its administrator).
-		return err == nil, err
+	if err != nil {
+		return false, err
+	}
+	if n == 0 {
+		// The very first account of a new server: its administrator, FARM_ADMIN_EMAIL if set.
+		return s.cfg.AdminEmail == "" || s.cfg.AdminEmail == email, nil
 	}
 	now := s.now()
 	if invitationToken != nil && *invitationToken != "" {
@@ -110,18 +114,16 @@ func (s *Server) emailStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := s.now()
+	// Counts requests, whether or not a code goes out, so the answer doesn't tell who has an account.
+	if !s.limiter.allowN("email:"+email, codesPerEmail, now) {
+		writeError(w, http.StatusTooManyRequests, "rate_limited", "Too many codes asked for this address; wait a few minutes")
+		return
+	}
 	loginID := uuid.Must(uuid.NewV7())
 	code := newCode()
 	send := false
 	err := s.store.Tx(r.Context(), func(q store.Q) error {
-		recent, err := q.CountLoginCodesSince(r.Context(), email, now.Add(-codeTTL))
-		if err != nil {
-			return err
-		}
-		if recent >= codesPerEmail {
-			return errorf(http.StatusTooManyRequests, "rate_limited", "Too many codes sent to this address; wait a few minutes")
-		}
-		_, err = q.UserByEmail(r.Context(), email)
+		_, err := q.UserByEmail(r.Context(), email)
 		switch {
 		case err == nil:
 			send = true
@@ -149,11 +151,15 @@ func (s *Server) emailStart(w http.ResponseWriter, r *http.Request) {
 		if req.Language != nil {
 			language = string(*req.Language)
 		}
-		if err := s.mailer.Send(r.Context(), mail.SignInCode(email, language, code)); err != nil {
-			s.log.Error("sending a sign-in code failed", "err", err)
-			writeError(w, http.StatusBadGateway, "mail_failed", "The email couldn't be sent; try again later")
-			return
-		}
+		// In the background: how long sending takes, or whether it fails, mustn't show who has an account.
+		msg := mail.SignInCode(email, language, code)
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+			defer cancel()
+			if err := s.mailer.Send(ctx, msg); err != nil {
+				s.log.Error("sending a sign-in code failed", "login", loginID)
+			}
+		}()
 	}
 	// The same answer whether or not a code went out: it doesn't tell who has an account.
 	writeJSON(w, http.StatusAccepted, apitypes.EmailStartResponse{LoginId: loginID})

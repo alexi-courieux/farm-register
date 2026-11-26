@@ -23,6 +23,8 @@ type Config struct {
 	PublicURL string
 	// Signup is "invite" (default: only the first account and invited people) or "open" (FARM_SIGNUP).
 	Signup string
+	// AdminEmail, if set, is the only address that may create the first account of an invite-only server (FARM_ADMIN_EMAIL).
+	AdminEmail string
 	// DataDir holds attachments (FARM_DATA_DIR, default ./data).
 	DataDir string
 	// MaxAttachmentBytes caps one upload (FARM_MAX_ATTACHMENT_MB, default 20).
@@ -45,6 +47,7 @@ func FromEnv() (Config, error) {
 		PublicURL:   strings.TrimRight(os.Getenv("FARM_PUBLIC_URL"), "/"),
 		Signup:      envOr("FARM_SIGNUP", "invite"),
 		DataDir:     envOr("FARM_DATA_DIR", "data"),
+		AdminEmail:  strings.ToLower(strings.TrimSpace(os.Getenv("FARM_ADMIN_EMAIL"))),
 		SMTPURL:     os.Getenv("FARM_SMTP_URL"),
 		MailFrom:    os.Getenv("FARM_MAIL_FROM"),
 	}

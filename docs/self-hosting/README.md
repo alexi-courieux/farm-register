@@ -17,7 +17,7 @@ docker compose -f deploy/docker-compose.yml up -d --build
 
 Open `http://<server>:8080`. Check it's up: `curl http://localhost:8080/healthz`.
 
-**The first account** to sign in becomes the server's first user (with `FARM_SIGNUP=invite`, the default, only the first account and invited people can sign up). Sign in from the app with your email address, then put your farm on the server and invite the others.
+**The first account** to sign in becomes the server's first user (with `FARM_SIGNUP=invite`, the default, only the first account and invited people can sign up). Set `FARM_ADMIN_EMAIL` to your address so nobody else can take that first account before you. Sign in from the app with your email address, then put your farm on the server and invite the others.
 
 **Trying it without a mail server:** set `FARM_DEV_MAIL_LOG=true` in `deploy/.env`; sign-in codes then appear in `docker compose -f deploy/docker-compose.yml logs server`. Never leave it on for a real server: anyone who can read the logs can sign in as anyone.
 
@@ -27,10 +27,11 @@ All settings are environment variables (in `deploy/.env` with Compose).
 
 | Variable | Default | |
 |---|---|---|
-| `FARM_DATABASE_URL` | (required) | PostgreSQL URL. Set by the compose file. |
+| `FARM_DATABASE_URL` | (required) | PostgreSQL URL. Set by the compose file. Add `pool_max_conns=20` (or more) to it on a busy server; the default is 4 on a small machine. |
 | `FARM_PUBLIC_URL` | | The address people open, used in invitation emails. |
+| `FARM_ADMIN_EMAIL` | | The only address that may create the first account (recommended). |
 | `FARM_SIGNUP` | `invite` | `invite`: the first account and invited people only. `open`: anyone. |
-| `FARM_SMTP_URL` | | `smtp://user:password@host:587` (STARTTLS) or `smtps://...:465`. Without it, nobody can sign in. |
+| `FARM_SMTP_URL` | | `smtp://user:password@host:587` (STARTTLS, required unless the mail server is on the same machine) or `smtps://...:465`. Without it, nobody can sign in. |
 | `FARM_MAIL_FROM` | | Sender address, required with `FARM_SMTP_URL`. |
 | `FARM_DEV_MAIL_LOG` | `false` | Print emails to the log instead of sending them. Development only. |
 | `FARM_TRUST_PROXY` | `false` | Take the client address from `X-Forwarded-For` (behind a reverse proxy). |
@@ -87,9 +88,15 @@ When a farm owner removes a member, or shuts out a device:
 - the server refuses that person's (or device's) requests for the farm at once, including events they recorded offline and haven't synced yet;
 - their app deletes its copy of the farm the next time it connects.
 
-But **data already on a phone that never connects again can't be taken back.** Someone who keeps their phone offline keeps what was on it. That is true of any offline app, and the reason access should be given carefully, with an expiry for short visits (a vet's visit, a season's helper).
+**A lost phone:** shutting the device out stops that phone's sign-in, but if the person's email is also on the phone, whoever has it could sign in again as a new device. For a lost or stolen phone, also remove the person (and invite them again on their new phone), or have them change their email password.
+
+And **data already on a phone that never connects again can't be taken back.** Someone who keeps their phone offline keeps what was on it. That is true of any offline app, and the reason access should be given carefully, with an expiry for short visits (a vet's visit, a season's helper).
 
 Members who lose access because their membership **expired** (rather than being removed) can still send events they recorded while they had access, so a vet's notes from the visit aren't lost. They can't read the farm any more.
+
+## Personal data
+
+The server keeps people's email addresses and names, the farm's records (which may include buyers' and sellers' names and addresses), and an audit log of access changes. The event log is a legal register and is never edited; how a person's erasure request is handled alongside it is still to be written down (roadmap Phase 9, with a legal review). Until then, an operator answers such requests by hand.
 
 ## What's still to come
 

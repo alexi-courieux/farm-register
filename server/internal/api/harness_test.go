@@ -158,6 +158,17 @@ func (c *client) do(method, path string, body any) response {
 
 var codePattern = regexp.MustCompile(`\b(\d{8})\b`)
 
+// waitMail waits for an email to arrive after the efore ones (codes are sent in the background).
+func (h *harness) waitMail(to string, before int) (mail.Message, bool) {
+	for range 100 {
+		if h.mail.Count(to) > before {
+			return h.mail.Last(to)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	return mail.Message{}, false
+}
+
 // signIn runs the email-code sign-in and fails the test if it doesn't work.
 func (h *harness) signIn(email, deviceID string, extra map[string]any) *client {
 	h.t.Helper()
@@ -165,12 +176,13 @@ func (h *harness) signIn(email, deviceID string, extra map[string]any) *client {
 	for k, v := range extra {
 		start[k] = v
 	}
+	before := h.mail.Count(strings.ToLower(email))
 	res := h.request("POST", "/v1/auth/email/start", "", start, "")
 	if res.status != http.StatusAccepted {
 		h.t.Fatalf("start: %d %s", res.status, res.body)
 	}
 	loginID := res.json(h.t)["login_id"]
-	msg, ok := h.mail.Last(strings.ToLower(email))
+	msg, ok := h.waitMail(strings.ToLower(email), before)
 	if !ok {
 		h.t.Fatalf("no code was sent to %s", email)
 	}

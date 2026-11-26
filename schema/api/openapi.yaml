@@ -168,6 +168,7 @@ paths:
     get:
       tags: [members]
       summary: Every membership period of the farm (register.read)
+      description: Email addresses are given to people with members.manage only (and each person sees their own); others get an empty string.
       responses:
         '200':
           description: OK
@@ -259,6 +260,7 @@ paths:
     get:
       tags: [members]
       summary: Devices of the farm's people (members.manage)
+      description: Without last_seen_at, which would show activity on other farms.
       responses:
         '200':
           description: OK

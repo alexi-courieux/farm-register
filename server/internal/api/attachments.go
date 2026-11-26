@@ -4,13 +4,13 @@
 package api
 
 import (
-	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"io"
 	"mime"
 	"net/http"
+	"os"
 	"regexp"
 	"strconv"
 
@@ -35,17 +35,24 @@ func (s *Server) putAttachment(w http.ResponseWriter, r *http.Request, a access)
 	if err != nil || !mediaTypePattern.MatchString(mediaType) {
 		return errorf(http.StatusBadRequest, "invalid_request", "Content-Type must be the file's media type, e.g. image/jpeg")
 	}
-	// Read it whole (attachments are photos and PDFs, capped by FARM_MAX_ATTACHMENT_MB) to hash it first.
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, s.cfg.MaxAttachmentBytes))
+	// Stream it to a temporary file while hashing it, before any transaction: memory stays flat
+	// and no database connection waits on a slow upload.
+	tmp, err := os.CreateTemp("", "farm-upload-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	defer tmp.Close()
+	hasher := sha256.New()
+	size, err := io.Copy(io.MultiWriter(tmp, hasher), http.MaxBytesReader(w, r.Body, s.cfg.MaxAttachmentBytes))
 	if err != nil {
 		var tooBig *http.MaxBytesError
 		if errors.As(err, &tooBig) {
 			return errorf(http.StatusRequestEntityTooLarge, "too_large", "The file is larger than this server accepts ("+strconv.FormatInt(s.cfg.MaxAttachmentBytes>>20, 10)+" MB)")
 		}
-		return err
+		return errorf(http.StatusBadRequest, "invalid_request", "The upload was cut short")
 	}
-	sum := sha256.Sum256(body)
-	digest := hex.EncodeToString(sum[:])
+	digest := hex.EncodeToString(hasher.Sum(nil))
 	return s.store.InFarm(r.Context(), a.farmID, func(f store.F) error {
 		existing, err := f.Attachment(r.Context(), id)
 		if err == nil {
@@ -59,10 +66,13 @@ func (s *Server) putAttachment(w http.ResponseWriter, r *http.Request, a access)
 			return err
 		}
 		// The file first: if the database insert then fails, a retry finds the file and adds the row.
-		if err := s.files.Put(r.Context(), a.farmID, id, bytes.NewReader(body)); err != nil {
+		if _, err := tmp.Seek(0, io.SeekStart); err != nil {
 			return err
 		}
-		att := store.Attachment{ID: id, MediaType: mediaType, SizeBytes: int64(len(body)), SHA256: digest, UploadedBy: a.user.ID}
+		if err := s.files.Put(r.Context(), a.farmID, id, digest, tmp); err != nil {
+			return err
+		}
+		att := store.Attachment{ID: id, MediaType: mediaType, SizeBytes: size, SHA256: digest, UploadedBy: a.user.ID}
 		if err := f.AddAttachment(r.Context(), att); err != nil {
 			return err
 		}
@@ -88,7 +98,7 @@ func (s *Server) getAttachment(w http.ResponseWriter, r *http.Request, a access)
 	if err != nil {
 		return err
 	}
-	file, err := s.files.Open(r.Context(), a.farmID, id)
+	file, err := s.files.Open(r.Context(), a.farmID, id, att.SHA256)
 	if errors.Is(err, storage.ErrNotFound) {
 		return errorf(http.StatusNotFound, "not_found", "Not found")
 	}

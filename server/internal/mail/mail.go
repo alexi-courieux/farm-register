@@ -7,6 +7,7 @@ package mail
 import (
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"log/slog"
 	"mime"
@@ -120,10 +121,14 @@ func (s *SMTP) Send(ctx context.Context, m Message) error {
 	}
 	defer c.Close()
 	if s.URL.Scheme == "smtp" {
+		// Sign-in codes must not cross the network in clear: STARTTLS is required, except to a
+		// mail server on this machine (a local relay, or a test catcher).
 		if ok, _ := c.Extension("STARTTLS"); ok {
 			if err := c.StartTLS(&tls.Config{ServerName: host}); err != nil {
 				return err
 			}
+		} else if !isLocal(host) {
+			return errors.New("the SMTP server doesn't offer STARTTLS; use smtps:// or a server that does")
 		}
 	}
 	if s.URL.User != nil {
@@ -159,6 +164,14 @@ func (s *SMTP) Send(ctx context.Context, m Message) error {
 		return err
 	}
 	return c.Quit()
+}
+
+func isLocal(host string) bool {
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 // Log prints emails to the log instead of sending them (development: the code shows in the terminal).
@@ -202,4 +215,17 @@ func (c *Capture) Last(to string) (Message, bool) {
 		}
 	}
 	return Message{}, false
+}
+
+// Count is how many emails went to an address.
+func (c *Capture) Count(to string) int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	n := 0
+	for _, m := range c.Sent {
+		if m.To == to {
+			n++
+		}
+	}
+	return n
 }

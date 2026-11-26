@@ -72,13 +72,6 @@ func (q Q) SetDisplayName(ctx context.Context, id uuid.UUID, name string) error 
 	return err
 }
 
-// CountLoginCodesSince counts the codes sent to an email since t (rate limit).
-func (q Q) CountLoginCodesSince(ctx context.Context, email string, since time.Time) (int, error) {
-	var n int
-	err := q.tx.QueryRow(ctx, "SELECT count(*) FROM login_codes WHERE email = $1 AND created_at >= $2", email, since).Scan(&n)
-	return n, err
-}
-
 // CreateLoginCodeWithID stores a code under an id chosen by the caller (the code's hash includes it).
 func (q Q) CreateLoginCodeWithID(ctx context.Context, id uuid.UUID, email string, codeHash []byte, expiresAt time.Time) error {
 	_, err := q.tx.Exec(ctx, "INSERT INTO login_codes (id, email, code_hash, expires_at) VALUES ($1, $2, $3, $4)", id, email, codeHash, expiresAt)

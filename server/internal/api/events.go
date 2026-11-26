@@ -5,10 +5,13 @@ package api
 
 import (
 	"bufio"
+	"bytes"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
+	"os"
 	"strconv"
 
 	"github.com/google/uuid"
@@ -19,7 +22,11 @@ import (
 	"github.com/alexi-courieux/farm-register/server/internal/store"
 )
 
-const maxPushEvents = 500
+const (
+	maxPushEvents = 500
+	// Few farms use a different set of modules: a small cache, emptied when full.
+	maxCachedRegistries = 64
+)
 
 // farmRegistry is core plus the farm's enabled modules, compiled once per set of manifests.
 func (s *Server) farmRegistry(r *http.Request, f store.F) (*schema.Registry, error) {
@@ -56,7 +63,7 @@ func (s *Server) farmRegistry(r *http.Request, f store.F) (*schema.Registry, err
 	if err != nil {
 		return nil, err
 	}
-	if len(s.registries) > 1000 {
+	if len(s.registries) >= maxCachedRegistries {
 		clear(s.registries)
 	}
 	s.registries[key] = reg
@@ -120,6 +127,11 @@ func rejected(id *string, reason string, issues []schema.Issue) apitypes.PushRes
 // event becomes a rejected result and never fails the batch.
 func (in *intake) add(r *http.Request, raw []byte) error {
 	ctx := r.Context()
+	if bytes.Contains(raw, []byte(`\u0000`)) {
+		// PostgreSQL can't store NUL in text: refuse this event alone, not the whole batch.
+		in.results = append(in.results, rejected(nil, "invalid", []schema.Issue{{Code: "invalid_envelope", Message: "Text can't contain the NUL character"}}))
+		return nil
+	}
 	ev, issues := in.reg.Validate(raw, in.lookup)
 	if ev == nil {
 		var loose struct {
@@ -263,47 +275,71 @@ func (s *Server) pullEvents(w http.ResponseWriter, r *http.Request, a access) er
 }
 
 func (s *Server) exportEvents(w http.ResponseWriter, r *http.Request, a access) error {
+	// One short transaction per page, written to the client after it ends: a slow reader never
+	// holds a database connection.
+	var since int64
 	started := false
-	err := s.store.InFarm(r.Context(), a.farmID, func(f store.F) error {
-		var since int64
-		for {
-			page, err := f.EventsSince(r.Context(), since, 1000)
-			if err != nil {
-				return err
-			}
-			if !started {
-				w.Header().Set("Content-Type", "application/x-ndjson")
-				w.Header().Set("Content-Disposition", `attachment; filename="farm-`+a.farmID.String()+`.ndjson"`)
-				w.WriteHeader(http.StatusOK)
-				started = true
-			}
-			for _, e := range page {
-				if _, err := w.Write(append(e.Body, '\n')); err != nil {
-					return err
-				}
-				since = e.Seq
-			}
-			if len(page) < 1000 {
+	for {
+		var page []store.StoredEvent
+		err := s.store.InFarm(r.Context(), a.farmID, func(f store.F) error {
+			var err error
+			page, err = f.EventsSince(r.Context(), since, 1000)
+			return err
+		})
+		if err != nil {
+			if started {
+				// Too late for an error status: the file is cut short, and the log says why.
+				s.log.Error("export cut short", "err", err)
 				return nil
 			}
+			return err
 		}
-	})
-	if err != nil && started {
-		// Too late for an error status: the file is cut short, and the log says why.
-		s.log.Error("export cut short", "err", err)
-		return nil
+		if !started {
+			w.Header().Set("Content-Type", "application/x-ndjson")
+			w.Header().Set("Content-Disposition", `attachment; filename="farm-`+a.farmID.String()+`.ndjson"`)
+			w.WriteHeader(http.StatusOK)
+			started = true
+		}
+		for _, e := range page {
+			if _, err := w.Write(append(e.Body, '\n')); err != nil {
+				return nil
+			}
+			since = e.Seq
+		}
+		if len(page) < 1000 {
+			return nil
+		}
 	}
-	return err
 }
 
 const maxImportBytes = 512 << 20
 
 func (s *Server) importEvents(w http.ResponseWriter, r *http.Request, a access) error {
-	r.Body = http.MaxBytesReader(w, r.Body, maxImportBytes)
-	scanner := bufio.NewScanner(r.Body)
+	// Authors are kept as they are (the log is vouched for, not re-checked), so only a full owner
+	// may import, never someone given farm.settings as a custom scope.
+	if a.current.Role != "owner" || a.current.Scopes != nil {
+		return errorf(http.StatusForbidden, "forbidden", "Only a farm owner can import an event log")
+	}
+	// Spool the upload to a temporary file first: no transaction waits on a slow client.
+	tmp, err := os.CreateTemp("", "farm-import-*.ndjson")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	defer tmp.Close()
+	if _, err := io.Copy(tmp, http.MaxBytesReader(w, r.Body, maxImportBytes)); err != nil {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			return errorf(http.StatusRequestEntityTooLarge, "too_large", "The file is too large")
+		}
+		return errorf(http.StatusBadRequest, "invalid_request", "Couldn't read the file")
+	}
+	if _, err := tmp.Seek(0, io.SeekStart); err != nil {
+		return err
+	}
+	scanner := bufio.NewScanner(tmp)
 	scanner.Buffer(make([]byte, 0, 64<<10), maxJSONBody)
 	return s.store.InFarm(r.Context(), a.farmID, func(f store.F) error {
-		// The owner vouches for the log: authors are kept as they are and not checked (see the API docs).
 		in, err := s.newIntake(r, f, nil)
 		if err != nil {
 			return err
@@ -318,11 +354,7 @@ func (s *Server) importEvents(w http.ResponseWriter, r *http.Request, a access) 
 			}
 		}
 		if err := scanner.Err(); err != nil {
-			var tooBig *http.MaxBytesError
-			if errors.As(err, &tooBig) {
-				return errorf(http.StatusRequestEntityTooLarge, "too_large", "The file is too large")
-			}
-			return errorf(http.StatusBadRequest, "invalid_request", "Couldn't read the file: "+err.Error())
+			return errorf(http.StatusBadRequest, "invalid_request", "A line of the file is too long or unreadable")
 		}
 		counts := map[apitypes.PushResultStatus]int{}
 		for _, res := range in.results {
