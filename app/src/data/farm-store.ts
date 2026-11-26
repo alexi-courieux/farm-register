@@ -164,7 +164,10 @@ interface EventRow extends Record<string, string | number | null> {
   attachments: string | null;
 }
 
-export const attachmentKey = (id: string) => `attachment:${id}`;
+/** Where a farm's file is kept on the device: under its farm, so farms on one device never share files. */
+export const attachmentKey = (farmId: string, id: string) => `attachment:${farmId}:${id}`;
+/** Before Phase 6 files were kept by id alone (one farm per device). */
+const legacyAttachmentKey = (id: string) => `attachment:${id}`;
 
 async function hashPin(pin: string, salt: string): Promise<string> {
   const data = new TextEncoder().encode(`${salt}:${pin}`);
@@ -254,9 +257,24 @@ export class FarmStore {
       if (!this.setting('device_id')) this.setSetting('device_id', this.deviceId);
       if (applied.length) await this.persist();
       this.reload();
+      await this.moveLegacyFiles();
     } catch (e) {
       this.set({ status: 'error', error: e instanceof Error ? e.message : String(e) });
     }
+  }
+
+  /** Moves files kept under the pre-Phase 6 keys to their farm's keys (once). */
+  private async moveLegacyFiles(): Promise<void> {
+    const farm = this.snapshot.farm;
+    if (!farm || this.setting('file_keys') === '2') return;
+    for (const a of this.sql.all<{ id: string }>('SELECT id FROM attachments WHERE farm_id = ?', [farm.id])) {
+      const blob = await this.options.files.get(legacyAttachmentKey(a.id));
+      if (blob === undefined) continue;
+      await this.options.files.put(attachmentKey(farm.id, a.id), blob);
+      await this.options.files.delete(legacyAttachmentKey(a.id));
+    }
+    this.setSetting('file_keys', '2');
+    await this.persist();
   }
 
   private setting(key: string): string | undefined {
@@ -613,7 +631,8 @@ export class FarmStore {
     const fresh = events.filter((e) => !known.has(e.id));
     const newFiles = archive.attachments.filter((a) => !knownFiles.has(a.meta.id));
 
-    for (const a of newFiles) await this.options.files.put(attachmentKey(a.meta.id), new Blob([a.data as BlobPart], { type: a.meta.media_type }));
+    for (const a of newFiles) await this.options.files.put(attachmentKey(manifest.farm.id, a.meta.id), new Blob([a.data as BlobPart], { type: a.meta.media_type }));
+    if (!current) this.setSetting('file_keys', '2');
     const at = this.nowIso();
     this.sql.transaction(() => {
       if (!current) {
@@ -650,19 +669,23 @@ export class FarmStore {
     const farm = this.requireFarm();
     const id = uuidv7(this.now().getTime());
     const mediaType = /^[a-z]+\/[a-z0-9.+-]+$/.test(file.type) ? file.type : 'application/octet-stream';
-    await this.options.files.put(attachmentKey(id), file);
+    await this.options.files.put(attachmentKey(farm.id, id), file);
     this.sql.run('INSERT INTO attachments (id, farm_id, media_type, name, size_bytes, created_at) VALUES (?, ?, ?, ?, ?, ?)', [id, farm.id, mediaType, name ?? null, file.size, this.nowIso()]);
     await this.persist();
     return { id, media_type: mediaType, ...(name ? { name: name.slice(0, 200) } : {}), size_bytes: file.size };
   }
 
   async getAttachment(id: string): Promise<Blob | undefined> {
-    const blob = await this.options.files.get(attachmentKey(id));
+    const farm = this.snapshot.farm;
+    if (!farm) return undefined;
+    const blob = await this.options.files.get(attachmentKey(farm.id, id));
     if (blob instanceof Blob) return blob;
     // Recorded on another device: fetch it from the server once, then keep it here.
-    const remote = await this.remoteAttachment?.(id).catch(() => undefined);
-    if (!remote || !this.snapshot.farm) return undefined;
-    await this.options.files.put(attachmentKey(id), remote);
+    const fetchRemote = this.remoteAttachment;
+    const remote = await fetchRemote?.(id).catch(() => undefined);
+    // Wiped or switched while it downloaded: don't leave a file behind.
+    if (!remote || !this.db || this.snapshot.farm?.id !== farm.id) return undefined;
+    await this.options.files.put(attachmentKey(farm.id, id), remote);
     this.sql.run("INSERT OR IGNORE INTO attachments (id, farm_id, media_type, size_bytes, created_at, upload_status) VALUES (?, ?, ?, ?, ?, 'uploaded')", [id, this.snapshot.farm.id, remote.type || 'application/octet-stream', remote.size, this.nowIso()]);
     await this.persist();
     return remote;
@@ -861,9 +884,12 @@ export class FarmStore {
 
   /** Deletes this farm's database and files from the device (access removed: ADR 0010). */
   async wipe(): Promise<void> {
+    const farmId = this.snapshot.farm?.id;
+    this.remoteAttachment = undefined;
     if (this.db) {
-      for (const a of this.sql.all<{ id: string }>('SELECT id FROM attachments')) await this.options.files.delete(attachmentKey(a.id));
+      for (const a of this.sql.all<{ id: string }>('SELECT id FROM attachments')) await this.options.files.delete(legacyAttachmentKey(a.id));
     }
+    if (farmId) for (const key of await this.options.files.keys(`attachment:${farmId}:`)) await this.options.files.delete(key);
     await this.options.files.delete(this.dbKey);
     this.db = undefined;
     this.set({ status: 'needs_setup', farm: undefined, events: [], users: [], currentUser: undefined, projection: undefined, rejected: [], pending: 0, authorNames: {} });

@@ -56,7 +56,8 @@ func SignInCode(to, language, code string) Message {
 func Invitation(to, language, farmName, inviter, token, publicURL string) Message {
 	link := ""
 	if publicURL != "" {
-		link = publicURL + "/join?token=" + url.QueryEscape(token)
+		// In the fragment: browsers never send it, so it stays out of proxy and server logs.
+		link = publicURL + "/join#token=" + url.QueryEscape(token)
 	}
 	if lang(language) == "fr" {
 		body := fmt.Sprintf("Bonjour,\n\n%s vous invite à rejoindre l'élevage « %s » sur Farm Register.\n\n", inviter, farmName)

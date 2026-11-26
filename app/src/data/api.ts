@@ -47,14 +47,28 @@ export class NetworkError extends Error {
 
 export type Fetch = typeof fetch;
 
-/** "https://farm.example.org/" → "https://farm.example.org". Empty for something that isn't an http(s) URL. */
+/** A host on this computer or a private network (a self-hosted server at home). */
+export function isLocalHost(host: string): boolean {
+  const h = host.replace(/^\[|\]$/g, '').toLowerCase();
+  if (h === 'localhost' || h === '::1' || h.endsWith('.local') || h.endsWith('.lan') || h.endsWith('.home.arpa')) return true;
+  const m = /^(\d+)\.(\d+)\.\d+\.\d+$/.exec(h);
+  if (!m) return false;
+  const [a, b] = [Number(m[1]), Number(m[2])];
+  return a === 127 || a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31);
+}
+
+/**
+ * "https://farm.example.org/" → "https://farm.example.org". Empty for something that isn't a
+ * server address. Plain http only for this computer or the local network: elsewhere the
+ * sign-in code, the token and the register would travel in clear.
+ */
 export function normalizeServerUrl(raw: string): string {
   let s = raw.trim();
   if (!s) return '';
   if (!/^https?:\/\//i.test(s)) s = `https://${s}`;
   try {
     const u = new URL(s);
-    if (u.protocol !== 'https:' && u.protocol !== 'http:') return '';
+    if (u.protocol !== 'https:' && !(u.protocol === 'http:' && isLocalHost(u.hostname))) return '';
     return `${u.origin}${u.pathname.replace(/\/+$/, '')}`;
   } catch {
     return '';

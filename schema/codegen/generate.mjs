@@ -168,7 +168,7 @@ if (existsSync(openapi)) {
   };
   const schemas = toDefs(spec.components.schemas);
   // Event bodies are typed by the core (FarmEvent); settings and manifests are free-form objects.
-  for (const name of ['Event', 'FarmSettings']) schemas[name] = { title: name, type: 'object', additionalProperties: true, description: schemas[name]?.description };
+  schemas['Event'] = { title: 'Event', type: 'object', additionalProperties: true, description: schemas['Event']?.description };
   const root = {
     title: 'ApiSchemas',
     type: 'object',

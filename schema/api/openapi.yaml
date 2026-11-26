@@ -190,7 +190,7 @@ paths:
     put:
       tags: [authors]
       summary: Name a profile id, or link it to a member's account (members.manage)
-      description: The id can't be an account's id, and user_id must be a member of the farm (in any period). Recorded in the audit log.
+      description: The id can't be an account's id, and user_id must be a member of the farm (in any period). A link is permanent (409 already_linked for another account or no account). Recorded in the audit log, with the previous name.
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/PutAuthorRequest' } } }
@@ -391,9 +391,11 @@ paths:
       tags: [events]
       summary: Load an event log, one event per line (farm.settings)
       description: |
-        For moving a farm between servers. Events are validated like a push but keep their
-        authors as they are (the owner vouches for the log), and events already on the server
-        are skipped.
+        For moving a farm between servers, and for events recorded on a device by a profile
+        without an account (ADR 0010). Events are validated like a push but keep their authors
+        as they are (the owner vouches for them), except that an event authored by another
+        member's account is refused (author_is_account): only that member can send it. Events
+        already on the server are skipped.
       requestBody:
         required: true
         content: { application/x-ndjson: { schema: { type: string } } }
@@ -613,7 +615,12 @@ components:
         What every device of the farm needs (ADR 0010): country, holding number, the register
         cover's address and holder. Given by GET /v1/farms/{farmId} (not in the list of /v1/me).
         At most 16 KB.
-      additionalProperties: true
+      additionalProperties: false
+      properties:
+        country: { type: string, maxLength: 2 }
+        holding_number: { type: string, maxLength: 40 }
+        address: { type: string, maxLength: 500 }
+        holder: { type: string, maxLength: 500 }
       x-go-type: json.RawMessage
       x-go-type-import: { path: encoding/json }
 
@@ -668,7 +675,7 @@ components:
       required: [name]
       properties:
         name: { type: string, minLength: 1, maxLength: 100 }
-        user_id: { type: string, format: uuid, description: Link the profile to this member's account. Omit to leave it unlinked. }
+        user_id: { type: string, format: uuid, description: Link the profile to this member's account. Required again once the profile is linked (a link can't be removed or changed). }
 
     MembershipPeriod:
       type: object
@@ -803,7 +810,8 @@ components:
           type: string
           description: |
             Why it was rejected: invalid (see issues), id_conflict (the id is taken by other
-            content), wrong_farm, author_mismatch, or a permission reason (not_a_member,
+            content), wrong_farm, author_mismatch, author_is_account (an import of another
+            member's event), or a permission reason (not_a_member,
             inactive_membership, missing_scope, unknown_event_type, target_not_found).
         scope: { type: string, description: The scope the event needed, for a permission rejection. }
         issues:

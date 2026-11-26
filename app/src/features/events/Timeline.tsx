@@ -19,7 +19,7 @@ import { ReasonChips } from '@/shell/forms/ReasonChips';
 const SKIP = new Set(['offspring', 'items', 'attributes', 'product_ref', 'prescription_id', 'target_event_id', 'changes', 'address']);
 
 /** One line summarising an event's payload, with ids turned into names. */
-function useSummary(): (e: FarmEvent) => string {
+export function useSummary(): (e: FarmEvent) => string {
   const { projection, registry } = useFarm();
   const labels = useLabels();
   return (e) => {

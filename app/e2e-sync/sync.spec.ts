@@ -50,16 +50,15 @@ async function makeInvitation(owner: Page, role: string, until?: string): Promis
   if (until) await owner.getByLabel('Access until (optional)').fill(until);
   await owner.getByRole('button', { name: 'Make an invitation link' }).click();
   const link = await owner.locator('.font-mono').first().textContent();
-  return new URL(link ?? '').searchParams.get('token') ?? '';
+  return new URLSearchParams(new URL(link ?? '').hash.slice(1)).get('token') ?? '';
 }
 
 async function join(browser: Browser, token: string, email: string, name: string): Promise<Page> {
   const page = await (await browser.newContext()).newPage();
-  await page.goto(`/join?token=${encodeURIComponent(token)}`);
-  await expect(page.getByRole('tab', { name: /Join a farm/ })).toHaveAttribute('aria-selected', 'true');
+  await page.goto(`/join#token=${encodeURIComponent(token)}`);
+  await expect(page.getByRole('radio', { name: /Join a farm/ })).toBeChecked();
+  // The invitation from the link is accepted right after sign-in.
   await signIn(page, email, 'Sign in', name);
-  await expect(page.getByLabel('Invitation code or link')).toHaveValue(token);
-  await page.getByRole('button', { name: 'Join with this invitation' }).click();
   await expect(page.getByRole('heading', { name: 'La Chèvrerie' })).toBeVisible();
   return page;
 }
@@ -80,8 +79,8 @@ test('phase 6: owner, employee and vet on three devices', async ({ page: owner, 
     await registerGoat(owner, 'Blanchette', 'FR12345600001', 'Female', false);
     await go(owner, 'Settings');
     await expect(owner.getByText('This farm is only on this device.', { exact: false }).first()).toBeVisible();
-    await owner.getByRole('button', { name: 'Put this farm on a server' }).click();
-    await signIn(owner, emails.owner, 'Put this farm on a server');
+    await owner.getByRole('button', { name: 'Put the farm online' }).click();
+    await signIn(owner, emails.owner, 'Put the farm online');
     await expect(owner.getByText('Up to date with the server.')).toBeVisible();
     await expect(owner.getByRole('link', { name: 'Synced' })).toBeVisible();
   });
@@ -113,6 +112,7 @@ test('phase 6: owner, employee and vet on three devices', async ({ page: owner, 
     await sam.getByRole('button', { name: 'Confirm the exit' }).click();
     await expect(sam.getByText('Left', { exact: true })).toBeVisible();
     await expect(sam.getByRole('link', { name: /Offline/ })).toBeVisible();
+    await expect(sam.getByRole('link', { name: /Offline/ })).toContainText('1 waiting');
 
     await sam.context().setOffline(false);
     await syncNow(sam);
@@ -155,11 +155,11 @@ test('phase 6: owner, employee and vet on three devices', async ({ page: owner, 
     await owner.goto('/members');
     owner.once('dialog', (d) => void d.accept());
     await owner.getByRole('listitem').filter({ hasText: 'Sam' }).getByRole('button', { name: 'Remove' }).click();
-    await expect(owner.getByText('Sam was removed.')).toBeVisible();
+    await expect(owner.getByText('Sam no longer has access to the farm.')).toBeVisible();
     // The sync deletes the farm from Sam's browser, settings page included.
     await go(sam, 'Settings');
     await sam.getByRole('button', { name: 'Sync now' }).click();
     await expect(sam.getByText('Your access to La Chèvrerie was removed.')).toBeVisible();
-    await expect(sam.getByRole('tab', { name: /Start a farm on this device/ })).toBeVisible();
+    await expect(sam.getByRole('radio', { name: /Start a farm on this device/ })).toBeVisible();
   });
 });

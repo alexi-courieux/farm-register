@@ -14,6 +14,7 @@ import { PartiesPage } from '@/features/parties/PartiesPage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 import { MembersPage } from '@/features/sync/MembersPage';
 import { ReviewPage } from '@/features/sync/ReviewPage';
+import { FarmsPage } from '@/features/sync/SyncSection';
 import { AppGate } from '@/shell/AppGate';
 import { MorePage } from '@/shell/AppLayout';
 import { ModuleTabPage } from '@/shell/ModuleTabPage';
@@ -35,6 +36,7 @@ export const routes: RouteObject[] = [
       { path: 'settings', element: <SettingsPage /> },
       { path: 'members', element: <MembersPage /> },
       { path: 'review', element: <ReviewPage /> },
+      { path: 'farms', element: <FarmsPage /> },
       { path: 'more', element: <MorePage /> },
       { path: 'm/:moduleId/:tabId', element: <ModuleTabPage /> },
       { path: '*', element: <NotFoundPage /> },

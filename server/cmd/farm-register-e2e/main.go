@@ -1,12 +1,16 @@
+//go:build e2e
+
 // SPDX-FileCopyrightText: Farm Register contributors
 // SPDX-License-Identifier: AGPL-3.0-only
 
 // Command farm-register-e2e runs the real API for end-to-end tests of the app's sync: a fresh
 // database on each start, emails kept in memory and readable over HTTP, and a clock tests can
 // move forward. NEVER run it where real people or data are: anyone who can reach it reads every
-// sign-in code. It listens on localhost only and is not part of the Docker image.
+// sign-in code. It listens on localhost only, answers only requests addressed to localhost
+// (no DNS rebinding), lets no other web page read the codes (no CORS), and only builds with
+// the e2e tag, so it is never part of the Docker image.
 //
-//	FARM_E2E_DATABASE_URL=postgres://postgres:dev@localhost:55432/postgres?sslmode=disable go run ./cmd/farm-register-e2e
+//	FARM_E2E_DATABASE_URL=postgres://postgres:dev@localhost:55432/postgres?sslmode=disable go run -tags e2e ./cmd/farm-register-e2e
 //
 // Extra routes: GET /e2e/mail?to=<address> (the last email to that address, with its sign-in
 // code or invitation token), POST /e2e/clock?advance=<duration>, GET /e2e/ready.
@@ -63,6 +67,20 @@ func freshDatabase(ctx context.Context, adminURL string) (string, error) {
 	}
 	u.Path = "/" + name
 	return u.String(), nil
+}
+
+// dropDatabase removes the test database when the server stops.
+func dropDatabase(ctx context.Context, adminURL, dbURL string) {
+	conn, err := pgx.Connect(ctx, adminURL)
+	if err != nil {
+		return
+	}
+	defer conn.Close(ctx)
+	u, err := url.Parse(dbURL)
+	if err != nil {
+		return
+	}
+	_, _ = conn.Exec(ctx, "DROP DATABASE IF EXISTS "+strings.TrimPrefix(u.Path, "/")+" WITH (FORCE)")
 }
 
 var (
@@ -127,7 +145,6 @@ func run(log *slog.Logger) error {
 	mux.Handle("/", srv.Handler(nil))
 	mux.HandleFunc("GET /e2e/ready", func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "ok") })
 	mux.HandleFunc("GET /e2e/mail", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Access-Control-Allow-Origin", "*")
 		to := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("to")))
 		m, ok := captured.Last(to)
 		if !ok {
@@ -145,7 +162,6 @@ func run(log *slog.Logger) error {
 		_ = json.NewEncoder(w).Encode(res)
 	})
 	mux.HandleFunc("POST /e2e/clock", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Access-Control-Allow-Origin", "*")
 		d, err := time.ParseDuration(r.URL.Query().Get("advance"))
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
@@ -156,7 +172,18 @@ func run(log *slog.Logger) error {
 		mu.Unlock()
 		w.WriteHeader(http.StatusNoContent)
 	})
-	httpServer := &http.Server{Addr: listen, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+	localOnly := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host := r.Host
+		if i := strings.LastIndex(host, ":"); i >= 0 {
+			host = host[:i]
+		}
+		if host != "127.0.0.1" && host != "localhost" {
+			http.Error(w, "localhost only", http.StatusForbidden)
+			return
+		}
+		mux.ServeHTTP(w, r)
+	})
+	httpServer := &http.Server{Addr: listen, Handler: localOnly, ReadHeaderTimeout: 10 * time.Second}
 	errs := make(chan error, 1)
 	go func() { errs <- httpServer.ListenAndServe() }()
 	fmt.Fprintf(os.Stderr, "farm-register-e2e: listening on http://%s (database %s)\n", listen, dbURL[strings.LastIndex(dbURL, "/")+1:])
@@ -167,5 +194,8 @@ func run(log *slog.Logger) error {
 	}
 	shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	return httpServer.Shutdown(shutdown)
+	err = httpServer.Shutdown(shutdown)
+	st.Close()
+	dropDatabase(shutdown, adminURL, dbURL)
+	return err
 }

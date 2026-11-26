@@ -290,7 +290,9 @@ Notes from building it:
 - **Losing access:** a removed member's or blocked device's copy is deleted at the next connection, with a notice; an expired member's access ends on the device when the server says so.
 - The header shows the sync state (synced, offline with entries waiting, to review).
 
-**Still to do:** a field UX and security review of the sync screens; farm-wide "reminder done" marks (still per device); passkeys/OIDC sign-in (Phase 5); then tag v0.2.0 (the maintainer's call).
+**Reviews (2026-11-27):** a field UX review and a security review of the sync, both acted on. Security: an import can't carry another member's authorship; author links are permanent and renames audited; farm settings have a closed shape; files on the device are kept per farm; farms that aren't open are checked for removal; a removed person's unsent entries no longer block the shared phone; plain http only on a local network; invitation tokens in the URL fragment; the e2e server only builds with `-tags e2e` and answers localhost only. UX: errors in words with a "Sign in" action, cancel and resend on sign-in, confirmations before removing an account or dismissing a refused entry, details of refused entries, share and copy buttons for invitation links, "this phone" can't be blocked, dates in the farmer's format, "exploitant" in French, farm switch from the header, accounts already on the phone offered when joining another farm, invitation links accepted without an extra tap.
+
+**Still to do:** tokens in Keystore/Keychain on Android/iOS (secure-storage plugin) before the store releases; a "device signed out" answer from the server so a phone signed out by its owner also deletes the farm; farm-wide "reminder done" marks (still per device); erasure of names in the author directory (with the Phase 9 GDPR work); passkeys/OIDC sign-in (Phase 5); then tag v0.2.0 (the maintainer's call).
 
 - Sync:
   - Push and pull with a cursor, re-project the affected subjects.

@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Field, Notice } from '@/components/form';
+import { Field, Notice, PageHeader } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { accountsOn, type Account } from '@/data/device';
@@ -16,7 +16,7 @@ import { useCan, useFarm, useFarmStore } from '@/data/farm-context';
 import type { LocalUser } from '@/data/farm-store';
 import { useFarms, useFarmsManager, useSyncEngine, useSyncStatus } from '@/data/sync-context';
 import type { PendingSignIn } from '@/data/sync';
-import { SignInForm, useApiErrorText } from './SignInForm';
+import { SignInForm, useApiErrorText, useSyncErrorText } from './SignInForm';
 
 export function useLastSync(): string {
   const { t, i18n } = useTranslation();
@@ -24,6 +24,12 @@ export function useLastSync(): string {
   if (!status.last_sync_at) return '';
   const time = new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: 'short', timeStyle: 'short' }).format(new Date(status.last_sync_at));
   return t('sync.lastSync', { time });
+}
+
+/** "Marie, Paul and Sam", in the app's language. */
+export function useNameList(): (names: readonly string[]) => string {
+  const { i18n } = useTranslation();
+  return (names) => new Intl.ListFormat(i18n.resolvedLanguage, { type: 'conjunction' }).format(names);
 }
 
 /** The account of the person recording now, if they signed in on this device. */
@@ -40,13 +46,14 @@ export function SyncSection() {
   const sync = useSyncEngine();
   const status = useSyncStatus();
   const lastSync = useLastSync();
-  const errorText = useApiErrorText();
+  const syncErrorText = useSyncErrorText();
+  const nameList = useNameList();
   const { syncServer, currentUser, pending, rejected, authorNames } = useFarm();
   const { device } = useFarms();
   const can = useCan();
   const [connecting, setConnecting] = useState(false);
+  const [connected, setConnected] = useState(false);
   const [adding, setAdding] = useState(false);
-  const [error, setError] = useState('');
   const owner = can('farm.settings') && can('members.manage');
 
   if (!syncServer) {
@@ -54,24 +61,26 @@ export function SyncSection() {
     return (
       <div className="space-y-3">
         <p className="text-sm">{t('sync.localIntro')}</p>
-        <p className="text-sm text-muted-foreground">{t('sync.localWhy')}</p>
-        {error ? <Notice tone="error">{error}</Notice> : null}
+        <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+          <li>{t('sync.localWhy')}</li>
+          <li>{t('sync.localNothingSent')}</li>
+          <li>{t('sync.localAllSent')}</li>
+          <li>{t('sync.localStillOffline')}</li>
+        </ul>
         {connecting && currentUser ? (
           <SignInForm
             askName
             defaultName={currentUser.name}
             submitLabel={t('sync.putOnServer')}
+            onCancel={() => setConnecting(false)}
             onSignedIn={async (account) => {
-              try {
-                await sync.connectFarm(store, account, currentUser.id);
-                setConnecting(false);
-              } catch (err) {
-                setError(errorText(err));
-              }
+              await sync.connectFarm(store, account, currentUser.id);
+              setConnecting(false);
+              setConnected(true);
             }}
           />
         ) : (
-          <Button className="h-11" onClick={() => setConnecting(true)}>
+          <Button className="h-12" onClick={() => setConnecting(true)}>
             {t('sync.putOnServer')}
           </Button>
         )}
@@ -80,17 +89,43 @@ export function SyncSection() {
   }
 
   const accounts = accountsOn(device, syncServer);
-  const stateText = status.state === 'syncing' ? t('sync.state.syncing') : status.state === 'offline' ? t('sync.state.offline') : status.state === 'error' ? t('sync.state.error', { message: errorText(Object.assign(new Error(status.error ?? ''), {})) }) : pending ? t('sync.state.pending', { count: pending }) : t('sync.state.synced');
+  const waitingNames = status.waiting.map((id) => authorNames[id] ?? t('common.unknownUser'));
+  const needsSignIn = status.state === 'error' && (status.error === 'unauthenticated' || status.error === 'no_account');
+  const stateText =
+    status.state === 'syncing'
+      ? t('sync.state.syncing')
+      : status.state === 'offline'
+        ? t('sync.state.offline')
+        : status.state === 'error'
+          ? t('sync.state.error', { message: syncErrorText(status.error ?? '') })
+          : pending
+            ? t('sync.state.pending', { count: pending })
+            : t('sync.state.synced');
+
+  const removeAccount = (a: Account) => {
+    const own = accounts.length === 1 && pending > 0;
+    const text = own ? t('sync.removeAccountConfirmPending', { name: a.display_name || a.email, count: pending }) : t('sync.removeAccountConfirm', { name: a.display_name || a.email });
+    if (window.confirm(text)) void sync.signOut(a);
+  };
 
   return (
     <div className="space-y-3">
-      <p className="text-sm">{t('sync.serverIs', { server: syncServer })}</p>
+      {connected ? <Notice tone="success">{t('sync.connected')}</Notice> : null}
+      <p className="text-sm text-muted-foreground">{t('sync.serverIs', { server: syncServer.replace(/^https?:\/\//, '') })}</p>
       <Notice tone={status.state === 'error' ? 'error' : status.state === 'offline' || pending ? 'warning' : 'success'}>
         {stateText}
         {lastSync ? <span className="block text-xs opacity-80">{lastSync}</span> : null}
       </Notice>
-      {status.error ? <p className="text-sm text-destructive">{t(`sync.errors.${status.error}`, { defaultValue: status.error })}</p> : null}
-      {status.waiting.length ? <Notice tone="warning">{t('sync.waitingFor', { names: status.waiting.map((id) => authorNames[id] ?? '?').join(', ') })}</Notice> : null}
+      {waitingNames.length ? (
+        <Notice tone="warning">
+          {t('sync.waitingFor', { names: nameList(waitingNames), count: waitingNames.length })}
+        </Notice>
+      ) : null}
+      {(needsSignIn || waitingNames.length) && !adding ? (
+        <Button className="h-12" onClick={() => setAdding(true)}>
+          {t('sync.signInAgain')}
+        </Button>
+      ) : null}
       {rejected.length ? (
         <Notice tone="warning">
           <Link to="/review" className="font-medium underline">
@@ -99,11 +134,11 @@ export function SyncSection() {
         </Notice>
       ) : null}
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" className="h-11" disabled={status.state === 'syncing'} onClick={() => void sync.sync()}>
+        <Button variant="outline" className="h-12" disabled={status.state === 'syncing'} onClick={() => void sync.sync()}>
           {t('sync.syncNow')}
         </Button>
         {can('members.manage') ? (
-          <Button asChild variant="outline" className="h-11">
+          <Button asChild variant="outline" className="h-12">
             <Link to="/members">{t('members.title')}</Link>
           </Button>
         ) : null}
@@ -117,8 +152,8 @@ export function SyncSection() {
               <span className="block font-medium">{a.display_name || a.email}</span>
               <span className="block text-sm text-muted-foreground">{a.email}</span>
             </span>
-            <Button variant="ghost" size="sm" onClick={() => void sync.signOut(a)}>
-              {t('sync.signOut')}
+            <Button variant="outline" className="h-12" onClick={() => removeAccount(a)}>
+              {t('sync.removeAccount')}
             </Button>
           </li>
         ))}
@@ -126,21 +161,20 @@ export function SyncSection() {
       {adding ? (
         <SignInForm
           lockServer={syncServer}
+          onCancel={() => setAdding(false)}
           onSignedIn={async (account) => {
-            try {
-              await sync.addPerson(store, account);
-              setAdding(false);
-            } catch (err) {
-              setError(errorText(err));
-            }
+            await sync.addPerson(store, account);
+            setAdding(false);
           }}
         />
       ) : (
-        <Button variant="outline" className="h-11" onClick={() => setAdding(true)}>
-          {t('sync.addPerson')}
-        </Button>
+        <div className="space-y-1">
+          <Button variant="outline" className="h-12" onClick={() => setAdding(true)}>
+            {t('sync.addPerson')}
+          </Button>
+          <p className="text-sm text-muted-foreground">{t('sync.addPersonHelp')}</p>
+        </div>
       )}
-      {error ? <Notice tone="error">{error}</Notice> : null}
     </div>
   );
 }
@@ -163,8 +197,8 @@ export function ProfileAccountButton({ profile }: { profile: LocalUser }) {
   if (!syncServer || profile.account_id || profile.disabled_at || !manager || !can('members.manage')) return null;
   if (!open) {
     return (
-      <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>
-        {t('sync.giveAccount')}
+      <Button variant="outline" className="h-12" onClick={() => setOpen(true)}>
+        {t('sync.giveAccount', { name: profile.name })}
       </Button>
     );
   }
@@ -189,23 +223,34 @@ export function ProfileAccountButton({ profile }: { profile: LocalUser }) {
           <Field label={t('sync.codeFor', { name: profile.name })} htmlFor={`code-${profile.id}`}>
             <Input id={`code-${profile.id}`} inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} className="h-12 text-lg tracking-widest" />
           </Field>
-          <Button className="h-11" disabled={busy || code.replace(/\D/g, '').length < 8} onClick={() => void run(async () => {
-            await sync.finishProfileLink(store, manager, profile.id, pending, code);
-            setOpen(false);
-          })}>
-            {t('sync.linkProfile')}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              className="h-12"
+              disabled={busy || code.replace(/\D/g, '').length < 8}
+              onClick={() =>
+                void run(async () => {
+                  await sync.finishProfileLink(store, manager, profile.id, pending, code);
+                  setOpen(false);
+                })
+              }
+            >
+              {busy ? t('sync.working') : t('sync.linkProfile', { name: profile.name })}
+            </Button>
+            <Button variant="outline" className="h-12" onClick={() => setOpen(false)}>
+              {t('common.cancel')}
+            </Button>
+          </div>
         </>
       ) : (
         <>
           <Field label={t('sync.emailOf', { name: profile.name })} htmlFor={`email-${profile.id}`}>
             <Input id={`email-${profile.id}`} type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="h-11 text-base" />
           </Field>
-          <div className="flex gap-2">
-            <Button className="h-11" disabled={busy || !email.includes('@')} onClick={() => void run(async () => setPending(await sync.startProfileLink(store, manager, profile.id, email, i18n.resolvedLanguage === 'fr' ? 'fr' : 'en')))}>
-              {t('sync.sendCode')}
+          <div className="flex flex-wrap gap-2">
+            <Button className="h-12" disabled={busy || !email.includes('@')} onClick={() => void run(async () => setPending(await sync.startProfileLink(store, manager, profile.id, email, i18n.resolvedLanguage === 'fr' ? 'fr' : 'en')))}>
+              {busy ? t('sync.working') : t('sync.sendCodeTo', { name: profile.name })}
             </Button>
-            <Button variant="outline" className="h-11" onClick={() => setOpen(false)}>
+            <Button variant="outline" className="h-12" onClick={() => setOpen(false)}>
               {t('common.cancel')}
             </Button>
           </div>
@@ -230,16 +275,27 @@ export function FarmsSection() {
             {f.id === farm?.id ? (
               <span className="text-sm text-muted-foreground">{t('farms.open')}</span>
             ) : (
-              <Button variant="outline" size="sm" className="h-10" onClick={() => void farms.switchTo(f.id)}>
+              <Button variant="outline" className="h-12" onClick={() => void farms.switchTo(f.id)}>
                 {t('farms.switch')}
               </Button>
             )}
           </li>
         ))}
       </ul>
-      <Button variant="outline" className="h-11" onClick={() => void farms.startNew()}>
+      <Button variant="outline" className="h-12" onClick={() => void farms.startNew()}>
         {t('farms.add')}
       </Button>
+    </div>
+  );
+}
+
+/** /farms: the farm list, reached from the farm name in the header (a vet switching farms). */
+export function FarmsPage() {
+  const { t } = useTranslation();
+  return (
+    <div className="max-w-2xl">
+      <PageHeader title={t('farms.title')} />
+      <FarmsSection />
     </div>
   );
 }

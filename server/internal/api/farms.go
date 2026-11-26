@@ -90,6 +90,15 @@ func checkSettings(raw *apitypes.FarmSettings) (json.RawMessage, error) {
 	if err := json.Unmarshal(*raw, &obj); err != nil {
 		return nil, errorf(http.StatusBadRequest, "invalid_request", "settings must be an object")
 	}
+	// Only what every device needs (schema/api/openapi.yaml, FarmSettings): short strings.
+	limits := map[string]int{"country": 2, "holding_number": 40, "address": 500, "holder": 500}
+	for k, v := range obj {
+		max, ok := limits[k]
+		var str string
+		if !ok || json.Unmarshal(v, &str) != nil || len([]rune(str)) > max {
+			return nil, errorf(http.StatusBadRequest, "invalid_request", "settings: unknown or too long field "+k)
+		}
+	}
 	var compact bytes.Buffer
 	if err := json.Compact(&compact, *raw); err != nil {
 		return nil, errorf(http.StatusBadRequest, "invalid_request", "settings must be an object")

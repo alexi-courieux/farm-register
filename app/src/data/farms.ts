@@ -127,6 +127,12 @@ export class FarmsManager {
     await saveDevice(this.options.files, device);
   }
 
+  /** The database of a farm of this device, opened if needed (without showing it). */
+  async storeFor(farmId: string): Promise<FarmStore | undefined> {
+    const entry = this.device.farms.find((f) => f.id === farmId);
+    return entry ? this.openStore(entry.db_key, this.device.device_id) : undefined;
+  }
+
   /** Opens another farm of this device. */
   async switchTo(farmId: string): Promise<void> {
     const entry = this.device.farms.find((f) => f.id === farmId);

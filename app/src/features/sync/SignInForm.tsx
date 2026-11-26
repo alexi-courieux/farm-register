@@ -35,6 +35,12 @@ export function useDefaultServer(): string {
   return server;
 }
 
+/** A sync error code (from the sync status) in words. */
+export function useSyncErrorText(): (code: string) => string {
+  const { t } = useTranslation();
+  return useCallback((code: string) => t(`sync.errors.${code}`, { defaultValue: t('sync.errors.sync_failed') }), [t]);
+}
+
 /** A translated message for a sign-in or sync error. */
 export function useApiErrorText(): (err: unknown) => string {
   const { t } = useTranslation();
@@ -48,8 +54,17 @@ export function useApiErrorText(): (err: unknown) => string {
   );
 }
 
+const hostOf = (server: string) => {
+  try {
+    return new URL(server).host;
+  } catch {
+    return server;
+  }
+};
+
 export function SignInForm({
   onSignedIn,
+  onCancel,
   askName,
   defaultName = '',
   defaultEmail = '',
@@ -57,7 +72,9 @@ export function SignInForm({
   submitLabel,
   lockServer,
 }: {
+  /** Called with the new account. Throw to show the error and let the person try again. */
   onSignedIn: (account: Account) => Promise<void> | void;
+  onCancel?: () => void;
   /** Ask for a display name (used when this sign-in creates the account). */
   askName?: boolean;
   defaultName?: string;
@@ -72,25 +89,23 @@ export function SignInForm({
   const errorText = useApiErrorText();
   const defaultServer = useDefaultServer();
   const [server, setServer] = useState('');
+  const [editServer, setEditServer] = useState(false);
   const [email, setEmail] = useState(defaultEmail);
   const [name, setName] = useState(defaultName);
   const [code, setCode] = useState('');
   const [pending, setPending] = useState<PendingSignIn>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [resent, setResent] = useState(false);
   const serverValue = lockServer ?? (server || defaultServer);
+  const showServerField = !lockServer && (editServer || !defaultServer);
   const language = i18n.resolvedLanguage === 'fr' ? 'fr' : 'en';
 
-  const start = async (e: FormEvent) => {
-    e.preventDefault();
+  const run = async (fn: () => Promise<void>) => {
     setError('');
-    if (!normalizeServerUrl(serverValue)) {
-      setError(t('sync.errors.invalid_server'));
-      return;
-    }
     setBusy(true);
     try {
-      setPending(await sync.signInStart(serverValue, email, { language, ...(invitation ? { invitation } : {}) }));
+      await fn();
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -98,19 +113,31 @@ export function SignInForm({
     }
   };
 
-  const finish = async (e: FormEvent) => {
+  const sendCode = () => sync.signInStart(serverValue, email, { language, ...(invitation ? { invitation } : {}) });
+
+  const start = (e: FormEvent) => {
+    e.preventDefault();
+    if (!normalizeServerUrl(serverValue)) {
+      setError(t('sync.errors.invalid_server'));
+      return;
+    }
+    void run(async () => setPending(await sendCode()));
+  };
+
+  const finish = (e: FormEvent) => {
     e.preventDefault();
     if (!pending) return;
-    setError('');
-    setBusy(true);
-    try {
+    void run(async () => {
       const account = await sync.signInFinish(pending, code, askName ? name : undefined);
       await onSignedIn(account);
-    } catch (err) {
-      setError(errorText(err));
-      setBusy(false);
-    }
+    });
   };
+
+  const cancel = onCancel ? (
+    <Button type="button" variant="outline" size="lg" className="h-12" onClick={onCancel}>
+      {t('common.cancel')}
+    </Button>
+  ) : null;
 
   if (pending) {
     return (
@@ -122,12 +149,27 @@ export function SignInForm({
         </Field>
         <div className="flex flex-wrap gap-2">
           <Button type="submit" size="lg" className="h-12 flex-1 text-base" disabled={busy || code.replace(/\D/g, '').length < 8}>
-            {submitLabel ?? t('sync.signIn')}
+            {busy ? t('sync.working') : (submitLabel ?? t('sync.signIn'))}
           </Button>
           <Button type="button" variant="outline" size="lg" className="h-12" onClick={() => setPending(undefined)}>
             {t('common.back')}
           </Button>
         </div>
+        <Button
+          type="button"
+          variant="link"
+          className="h-12 px-0"
+          disabled={busy}
+          onClick={() =>
+            void run(async () => {
+              setPending(await sendCode());
+              setResent(true);
+            })
+          }
+        >
+          {t('sync.resendCode')}
+        </Button>
+        {resent ? <p className="text-sm text-muted-foreground">{t('sync.codeResent')}</p> : null}
       </form>
     );
   }
@@ -135,13 +177,21 @@ export function SignInForm({
   return (
     <form onSubmit={start} className="space-y-4">
       {error ? <Notice tone="error">{error}</Notice> : null}
-      {lockServer ? (
-        <p className="text-sm text-muted-foreground">{t('sync.serverIs', { server: lockServer })}</p>
-      ) : (
+      {showServerField ? (
         <Field label={t('sync.server')} htmlFor="signin-server" help={t('sync.serverHelp')}>
           <Input id="signin-server" type="url" inputMode="url" autoComplete="url" placeholder="https://" value={serverValue} onChange={(e) => setServer(e.target.value)} className="h-11 text-base" />
         </Field>
+      ) : (
+        <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          {t('sync.serverIs', { server: hostOf(serverValue) })}
+          {!lockServer ? (
+            <Button type="button" variant="link" className="h-11 px-0" onClick={() => setEditServer(true)}>
+              {t('sync.changeServer')}
+            </Button>
+          ) : null}
+        </p>
       )}
+      {serverValue.startsWith('http://') ? <Notice tone="warning">{t('sync.plainHttp')}</Notice> : null}
       <Field label={t('sync.email')} htmlFor="signin-email">
         <Input id="signin-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required className="h-11 text-base" />
       </Field>
@@ -150,9 +200,12 @@ export function SignInForm({
           <Input id="signin-name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className="h-11 text-base" />
         </Field>
       ) : null}
-      <Button type="submit" size="lg" className="h-12 w-full text-base" disabled={busy || !email.includes('@')}>
-        {t('sync.sendCode')}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" size="lg" className="h-12 flex-1 text-base" disabled={busy || !email.includes('@')}>
+          {busy ? t('sync.working') : t('sync.sendCode')}
+        </Button>
+        {cancel}
+      </div>
     </form>
   );
 }

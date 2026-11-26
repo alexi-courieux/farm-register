@@ -12,13 +12,17 @@ Phase 6 connects the app to the sync server (ADR 0009). The maintainer decided (
 ## Decision
 **Connecting is a choice, per farm.** Setup offers "Start a farm on this device" (no account, as before) and "Join a farm on a server" (sign in, pick a farm, download it). A farm started on the device stays local until its owner chooses "Put this farm on a server" in the settings. The server URL defaults to the server the web app was loaded from when that server answers `/v1/info` (self-hosted image), else to the build's `VITE_SERVER_URL` (the SaaS), else the person types it.
 
-**Accounts live on the device, beside the farms.** A small device record (the `device` key of the device storage) holds the device id and the accounts signed in on it: server URL, user, and the device token. A shared phone has one account per person who signed in on it (ADR 0009). Tokens are kept in the app's own storage (IndexedDB, the WebView's on Android/iOS), never in backups or logs.
+**Accounts live on the device, beside the farms.** A small device record (the `device` key of the device storage) holds the device id and the accounts signed in on it: server URL, user, and the device token. A shared phone has one account per person who signed in on it (ADR 0009). Tokens are kept in the app's own storage (IndexedDB, the WebView's on Android/iOS), never in backups or logs. The native apps should move them to the platform's secure storage (Keystore/Keychain) before the store releases (roadmap). The server address must be https, except on this computer or a private network (a self-hosted server at home), where the app warns.
+
+**Files on the device are kept per farm** (`attachment:<farm id>:<id>`), so one farm's backup or wipe can never touch another farm's files.
 
 **Each farm has its own local database** (`db:<farm id>`), so a vet or advisor can switch between farms (a farm picker); the database of a farm set up before Phase 6 stays under its old key. A farm database records which server it syncs with and its pull cursor (`sync_state`).
 
 **Profiles and accounts.** A profile can be linked to an account (`local_users.account_id`). From then on its events carry the account's user id as `author`, and are pushed with that account's token. A profile made by joining a farm has the account's user id as its own id. Its access (role, custom scopes, validity) is refreshed from the server at each sync, so the app hides what the server would refuse.
 
-**Authors: the old ids stay, a directory names them.** Events recorded by a profile before it had an account keep its profile id as `author`. The server keeps a per-farm **author directory** (`farm_authors`: profile id, name, optional linked account), written by members who manage members and recorded in the audit log, so every device shows the right name and an inspector can see that profile X became account Y on a given day. A profile id can't be a user id, and can be linked only to a member of the farm.
+**Authors: the old ids stay, a directory names them.** Events recorded by a profile before it had an account keep its profile id as `author`. The server keeps a per-farm **author directory** (`farm_authors`: profile id, name, optional linked account), written by members who manage members and recorded in the audit log (with the previous name on a rename), so every device shows the right name and an inspector can see that profile X became account Y on a given day. A profile id can't be a user id, can be linked only to a member of the farm, and **a link is permanent** (`409 already_linked`).
+
+**An import never speaks for another member.** The server refuses an imported event whose author is the account of a member of the farm other than the importer (`author_is_account`): profile ids are the only other authors an owner may vouch for. Imported events record the importer's device.
 
 **Pushing, in recording order.** The device walks its unsent events in the order they were recorded and sends consecutive runs:
 - events whose author is an account (a linked profile's events since the link): `POST /events` with that person's token;
@@ -33,7 +37,7 @@ Phase 6 connects the app to the sync server (ADR 0009). The maintainer decided (
 
 **Attachments** are uploaded after the event that refers to them is accepted, with that event's author's token, and downloaded when someone opens one the device doesn't have.
 
-**Losing access.** `farm_access_revoked` (removed member or blocked device): the device deletes that farm's database and files, and says so. Unsent events are lost; the docs say that data already on a device that stays offline can't be recalled. `farm_access_expired`: the farm becomes read-only on the device until access is given again. `unauthenticated`: that account is signed out on the device; its profile keeps recording, and its events wait.
+**Losing access.** `farm_access_revoked` (removed member or blocked device): the device deletes that farm's database and files, and says so. Farms that aren't open are checked too (every 30 minutes). On a shared phone where only one person was removed, the farm stays, and that person's unsent entries go to the review list instead of blocking everyone's sync. Unsent events are lost; the docs say that data already on a device that stays offline can't be recalled. `farm_access_expired`: the farm becomes read-only on the device until access is given again. `unauthenticated`: that account is signed out on the device; its profile keeps recording, and its events wait.
 
 **Farm settings** that every device needs (country, holding number, address and holder for the register cover) go to the server with the farm (`settings` on the farm, `farm.settings` scope); enabled modules go through `/modules` (ADR 0009).
 
@@ -50,4 +54,5 @@ Phase 6 connects the app to the sync server (ADR 0009). The maintainer decided (
 - The import endpoint now also carries everyday events of profiles without accounts, so an owner must sign in on a shared phone before its employees' entries can be sent; until then they wait (shown in the settings).
 - `local_users` gains `account_id` and `access`; events gain `sync_status` values `synced` and `rejected` (the column has been there since migration 1).
 - The server gains `farm_authors` and farm `settings`; both are personal data (names, the holder's address) under the same rules as members.
-- Tokens on a lost unlocked phone give access until the device is signed out from another device or blocked by the owner (ADR 0009).
+- Tokens on a lost unlocked phone give access until the device is signed out from another device or blocked by the owner (ADR 0009). A device signed out by its own person (`DELETE /v1/me/devices/{id}`) forgets the account at its next connection but keeps the farm's copy: only an owner's block or a removal deletes it.
+- Invitation links carry the token after `#` (`/join#token=…`), so it never reaches a server's or a proxy's logs.

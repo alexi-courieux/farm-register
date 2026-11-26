@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { useEventsById, useFarm, useFarmStore } from '@/data/farm-context';
 import { membershipOf, type RejectedEvent } from '@/data/farm-store';
 import { animalTitle } from '@/features/animals/display';
+import { useSummary } from '@/features/events/Timeline';
 import { useLabels } from '@/lib/labels';
 
 export function ReviewPage() {
@@ -21,6 +22,7 @@ export function ReviewPage() {
   const labels = useLabels();
   const { rejected, currentUser, registry, projection } = useFarm();
   const byId = useEventsById();
+  const summary = useSummary();
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string }>();
 
   const subjectsText = (r: RejectedEvent) =>
@@ -32,7 +34,14 @@ export function ReviewPage() {
       .filter(Boolean)
       .join(', ');
 
-  const mayRecord = (r: RejectedEvent) => !!currentUser && !!registry && authorizeEvent({ ...r.event, occurred_at: r.event.occurred_at }, membershipOf(currentUser), registry, { getEvent: (id) => byId.get(id) }).ok;
+  // An invalid entry would be refused again as it is; only refusals about who recorded it can be taken over.
+  const mayRecord = (r: RejectedEvent) => ['missing_scope', 'inactive_membership', 'not_a_member', 'author_mismatch'].includes(r.reason) && !!currentUser && !!registry && authorizeEvent({ ...r.event, occurred_at: r.event.occurred_at }, membershipOf(currentUser), registry, { getEvent: (id) => byId.get(id) }).ok;
+
+  /** The fields the server found wrong, by their labels (its messages are for developers). */
+  const issueFields = (r: RejectedEvent) =>
+    [...new Set((r.issues ?? []).map((i) => i.path?.split('/').filter(Boolean).at(-1)).filter((f): f is string => !!f && !/^\d+$/.test(f)))]
+      .map((f) => labels.field(r.event.type, f))
+      .join(', ');
 
   const recordAgain = async (r: RejectedEvent) => {
     const { type, occurred_at, subjects, payload, attachments } = r.event;
@@ -40,7 +49,7 @@ export function ReviewPage() {
     if (result.ok) {
       await store.dismissRejection(r.event.id);
       setMessage({ tone: 'success', text: t('review.recorded') });
-    } else setMessage({ tone: 'error', text: result.errors.map((e) => e.message).join(' ') || t('common.notAllowed') });
+    } else setMessage({ tone: 'error', text: result.reason === 'invalid' ? t('review.stillInvalid') : t('common.notAllowed') });
   };
 
   return (
@@ -56,18 +65,25 @@ export function ReviewPage() {
               {labels.eventType(r.event.type)} · {labels.date(r.event.occurred_at)}
             </p>
             {subjectsText(r) ? <p className="text-sm">{subjectsText(r)}</p> : null}
+            {summary(r.event) ? <p className="text-sm">{summary(r.event)}</p> : null}
             <p className="text-sm text-muted-foreground">{t('common.by', { name: labels.user(r.event.author) })}</p>
             <Notice tone="warning">
               {t(`review.reasons.${r.reason}`, { defaultValue: t('review.reasons.other', { reason: r.reason }) })}
-              {r.issues?.length ? <span className="block text-xs">{r.issues.map((i) => i.message).join(' · ')}</span> : null}
+              {issueFields(r) ? <span className="block text-xs">{t('review.fields', { fields: issueFields(r) })}</span> : null}
             </Notice>
             <div className="flex flex-wrap gap-2">
               {mayRecord(r) ? (
-                <Button className="h-11" onClick={() => void recordAgain(r)}>
+                <Button className="h-12" onClick={() => void recordAgain(r)}>
                   {t('review.recordAgain', { name: currentUser?.name })}
                 </Button>
               ) : null}
-              <Button variant="outline" className="h-11" onClick={() => void store.dismissRejection(r.event.id)}>
+              <Button
+                variant="outline"
+                className="h-12"
+                onClick={() => {
+                  if (window.confirm(t('review.dismissConfirm'))) void store.dismissRejection(r.event.id);
+                }}
+              >
                 {t('review.dismiss')}
               </Button>
             </div>

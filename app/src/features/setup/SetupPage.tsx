@@ -23,9 +23,10 @@ export function SetupPage({ invitation }: { invitation?: string } = {}) {
   const { t } = useTranslation();
   const store = useFarmStore();
   const farms = useFarmsManager();
-  const { previousFarm } = useFarms();
+  const { previousFarm, device } = useFarms();
   const [chosen, setMode] = useState<'start' | 'join'>();
-  const mode = chosen ?? (invitation ? 'join' : 'start');
+  // An invitation, or a vet adding a farm with an account already on this phone: joining is likelier.
+  const mode = chosen ?? (invitation || (previousFarm && device.accounts.length) ? 'join' : 'start');
   const [form, setForm] = useState({ name: '', holding: '', country: 'fr', species: [] as string[], owner: '', pin: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -55,7 +56,7 @@ export function SetupPage({ invitation }: { invitation?: string } = {}) {
   return (
     <main className="mx-auto max-w-xl space-y-6 px-4 py-8">
       <div className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold">{t('setup.title')}</h1>
+        <h1 className="text-2xl font-semibold">{mode === 'join' ? t('setup.joinTitle') : t('setup.title')}</h1>
         <LanguageSwitch />
       </div>
       {previousFarm ? (
@@ -63,21 +64,18 @@ export function SetupPage({ invitation }: { invitation?: string } = {}) {
           {t('farms.backToFarm')}
         </Button>
       ) : null}
-      <div role="tablist" aria-label={t('setup.how')} className="grid grid-cols-2 gap-2">
+      <fieldset className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <legend className="sr-only">{t('setup.how')}</legend>
         {(['start', 'join'] as const).map((m) => (
-          <button
-            key={m}
-            type="button"
-            role="tab"
-            aria-selected={mode === m}
-            onClick={() => setMode(m)}
-            className={cn('min-h-14 rounded-md border px-3 py-2 text-left text-base font-medium', mode === m ? 'border-primary bg-primary/10' : 'hover:bg-secondary')}
-          >
-            {t(`setup.mode.${m}`)}
-            <span className="block text-sm font-normal text-muted-foreground">{t(`setup.modeHelp.${m}`)}</span>
-          </button>
+          <label key={m} className={cn('flex min-h-14 cursor-pointer items-start gap-3 rounded-md border px-3 py-2 text-base font-medium has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50', mode === m ? 'border-primary bg-primary/10' : 'hover:bg-secondary')}>
+            <input type="radio" name="setup-mode" className="mt-1 size-5 shrink-0 accent-primary" checked={mode === m} onChange={() => setMode(m)} />
+            <span>
+              {t(`setup.mode.${m}`)}
+              <span className="block text-sm font-normal text-muted-foreground">{t(`setup.modeHelp.${m}`)}</span>
+            </span>
+          </label>
         ))}
-      </div>
+      </fieldset>
       {mode === 'join' ? <JoinFarm {...(invitation ? { invitation } : {})} /> : null}
       {mode === 'start' ? (
       <>

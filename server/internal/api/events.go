@@ -77,8 +77,12 @@ type intake struct {
 	seq    int64
 	lookup schema.Lookup
 	// For a push: the signed-in person, their membership periods and device. Nil for an import.
-	author  *access
-	results []apitypes.PushResult
+	author *access
+	// For an import: the owner importing, and the accounts of the farm's members, whose events
+	// only they may send (ADR 0010: an import carries device-profile authors, never another member's).
+	importer *access
+	members  map[string]bool
+	results  []apitypes.PushResult
 }
 
 func (s *Server) newIntake(r *http.Request, f store.F, author *access) (*intake, error) {
@@ -172,11 +176,18 @@ func (in *intake) add(r *http.Request, raw []byte) error {
 		in.results = append(in.results, rejected(&id, "author_mismatch", nil))
 		return nil
 	}
+	if in.importer != nil && ev.Author != in.importer.user.ID.String() && in.members[ev.Author] {
+		in.results = append(in.results, rejected(&id, "author_is_account", nil))
+		return nil
+	}
 	if len(issues) > 0 {
 		in.results = append(in.results, rejected(&id, "invalid", issues))
 		return nil
 	}
 	var receivedFrom *uuid.UUID
+	if in.importer != nil {
+		receivedFrom = &in.importer.device.ID
+	}
 	if in.author != nil {
 		auth := in.authorize(ev)
 		if !auth.OK {
@@ -343,6 +354,15 @@ func (s *Server) importEvents(w http.ResponseWriter, r *http.Request, a access) 
 		in, err := s.newIntake(r, f, nil)
 		if err != nil {
 			return err
+		}
+		in.importer = &a
+		periods, err := f.Memberships(r.Context())
+		if err != nil {
+			return err
+		}
+		in.members = map[string]bool{}
+		for _, m := range periods {
+			in.members[m.UserID.String()] = true
 		}
 		for scanner.Scan() {
 			line := scanner.Bytes()

@@ -48,7 +48,7 @@ for (let i = 0; ; i++) {
 // 2. The end-to-end server.
 const dir = mkdtempSync(path.join(tmpdir(), 'farm-e2e-'));
 const bin = path.join(dir, process.platform === 'win32' ? 'e2e-server.exe' : 'e2e-server');
-if (run('go', ['build', '-o', bin, './cmd/farm-register-e2e'], { cwd: path.join(ROOT, 'server'), stdio: 'inherit' }).status !== 0) fail('go build failed (is Go installed?)');
+if (run('go', ['build', '-tags', 'e2e', '-o', bin, './cmd/farm-register-e2e'], { cwd: path.join(ROOT, 'server'), stdio: 'inherit' }).status !== 0) fail('go build failed (is Go installed?)');
 const server = spawn(bin, [], { env: { ...process.env, FARM_E2E_DATABASE_URL: PG_URL, FARM_E2E_LISTEN: LISTEN }, stdio: ['ignore', 'inherit', 'inherit'] });
 const stop = () => {
   if (!server.killed) server.kill();

@@ -52,8 +52,8 @@ async function dropServiceWorker(): Promise<void> {
 // The farms on this device, each in its own database, and their sync with a server (ADR 0010).
 const farms = new FarmsManager({ openDb: (data) => openSqlJs(data, wasmUrl), files: new IndexedDbFileStore(), modules: BUILT_IN_MODULES });
 const sync = new SyncEngine(farms);
-// An invitation link (/join?token=…, from the invitation email) opens the join screen.
-const joinToken = window.location.pathname === '/join' ? (new URLSearchParams(window.location.search).get('token') ?? undefined) : undefined;
+// An invitation link (/join#token=…, from the invitation email; ?token= from older emails) opens the join screen.
+const joinToken = window.location.pathname === '/join' ? (new URLSearchParams(window.location.hash.slice(1)).get('token') ?? new URLSearchParams(window.location.search).get('token') ?? undefined) : undefined;
 if (window.location.pathname === '/join') window.history.replaceState(null, '', '/');
 void farms.init(joinToken);
 

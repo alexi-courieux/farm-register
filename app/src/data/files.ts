@@ -9,6 +9,8 @@ export interface FileStore {
   get(key: string): Promise<unknown>;
   put(key: string, value: unknown): Promise<void>;
   delete(key: string): Promise<void>;
+  /** Every key starting with `prefix`. */
+  keys(prefix: string): Promise<string[]>;
 }
 
 export class MemoryFileStore implements FileStore {
@@ -21,6 +23,9 @@ export class MemoryFileStore implements FileStore {
   }
   async delete(key: string) {
     this.data.delete(key);
+  }
+  async keys(prefix: string) {
+    return [...this.data.keys()].filter((k) => k.startsWith(prefix));
   }
 }
 
@@ -76,5 +81,10 @@ export class IndexedDbFileStore implements FileStore {
 
   async delete(key: string): Promise<void> {
     await this.write((s) => s.delete(key));
+  }
+
+  async keys(prefix: string): Promise<string[]> {
+    const keys = await request((await this.store('readonly')).getAllKeys(IDBKeyRange.bound(prefix, `${prefix}\uffff`)));
+    return keys.map(String);
   }
 }

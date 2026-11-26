@@ -380,7 +380,8 @@ type PushResult struct {
 	Issues *[]Issue `json:"issues,omitempty"`
 
 	// Reason Why it was rejected: invalid (see issues), id_conflict (the id is taken by other
-	// content), wrong_farm, author_mismatch, or a permission reason (not_a_member,
+	// content), wrong_farm, author_mismatch, author_is_account (an import of another
+	// member's event), or a permission reason (not_a_member,
 	// inactive_membership, missing_scope, unknown_event_type, target_not_found).
 	Reason *string `json:"reason,omitempty"`
 
@@ -397,7 +398,7 @@ type PushResultStatus string
 type PutAuthorRequest struct {
 	Name string `json:"name"`
 
-	// UserId Link the profile to this member's account. Omit to leave it unlinked.
+	// UserId Link the profile to this member's account. Required again once the profile is linked (a link can't be removed or changed).
 	UserId *openapi_types.UUID `json:"user_id,omitempty"`
 }
 

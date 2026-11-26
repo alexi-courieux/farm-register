@@ -78,15 +78,19 @@ func (s *Server) putAuthor(w http.ResponseWriter, r *http.Request, a access) err
 		if err != nil && !errors.Is(err, store.ErrNotFound) {
 			return err
 		}
+		// Which account a profile became is part of the register's audit trail: once set, it stays.
+		if before.UserID != nil && (userID == nil || *userID != *before.UserID) {
+			return errorf(http.StatusConflict, "already_linked", "This profile is already linked to an account")
+		}
 		if err := f.PutAuthor(r.Context(), store.Author{AuthorID: authorID, Name: name, UserID: userID, UpdatedBy: a.user.ID}); err != nil {
 			return err
 		}
-		details := map[string]any{}
-		if userID != nil && (before.UserID == nil || *before.UserID != *userID) {
-			details["linked_to"] = userID.String()
+		details := map[string]any{"name": name}
+		if before.Name != "" && before.Name != name {
+			details["previous_name"] = before.Name
 		}
-		if userID == nil && before.UserID != nil {
-			details["unlinked_from"] = before.UserID.String()
+		if userID != nil && before.UserID == nil {
+			details["linked_to"] = userID.String()
 		}
 		if err := f.Audit(r.Context(), a.user.ID, "author.set", authorID.String(), details); err != nil {
 			return err

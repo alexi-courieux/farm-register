@@ -41,19 +41,24 @@ function SyncBadge() {
   const { syncServer, pending, rejected } = useFarm();
   const status = useSyncStatus();
   if (!syncServer) return null;
-  const [text, tone, to] = rejected.length
-    ? [t('sync.badge.review', { count: rejected.length }), 'text-amber-800 dark:text-amber-200', '/review']
-    : status.state === 'error'
-      ? [t('sync.badge.error'), 'text-destructive', '/settings']
+  // Announced to screen readers only when it needs attention, not at every background sync.
+  const [text, tone, to, urgent] = rejected.length
+    ? [t('sync.badge.review', { count: rejected.length }), 'text-amber-800 dark:text-amber-200', '/review', true]
+    : status.state === 'error' || status.waiting.length
+      ? [status.waiting.length ? t('sync.badge.signInNeeded') : t('sync.badge.error'), 'text-destructive', '/settings', true]
       : status.state === 'offline'
-        ? [pending ? t('sync.badge.offlinePending', { count: pending }) : t('sync.badge.offline'), 'text-muted-foreground', '/settings']
-        : pending || status.state === 'syncing'
-          ? [t('sync.badge.syncing'), 'text-muted-foreground', '/settings']
-          : [t('sync.badge.synced'), 'text-muted-foreground', '/settings'];
+        ? [pending ? t('sync.badge.offlinePending', { count: pending }) : t('sync.badge.offline'), 'text-muted-foreground', '/settings', false]
+        : status.state === 'syncing'
+          ? [t('sync.badge.syncing'), 'text-muted-foreground', '/settings', false]
+          : pending
+            ? [t('sync.badge.pending', { count: pending }), 'text-muted-foreground', '/settings', false]
+            : [t('sync.badge.synced'), 'text-muted-foreground', '/settings', false];
   return (
-    <NavLink to={to} className={cn('shrink-0 text-xs font-medium underline-offset-2 hover:underline', tone)} aria-live="polite">
-      {text}
-    </NavLink>
+    <span className="shrink-0" aria-live={urgent ? 'polite' : 'off'}>
+      <NavLink to={to} className={cn('flex min-h-11 items-center text-xs font-medium underline-offset-2 hover:underline', tone)}>
+        {text}
+      </NavLink>
+    </span>
   );
 }
 
@@ -76,7 +81,10 @@ export function AppLayout() {
       <header className="sticky top-[var(--safe-top)] z-10 border-b bg-background">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-2">
           <span className="flex min-w-0 items-baseline gap-2">
-            <span className="truncate text-lg font-semibold">{farm?.name ?? t('app.name')}</span>
+            {/* The farm name opens the farm list: a vet switches farms from here. */}
+            <NavLink to="/farms" className="flex min-h-11 min-w-0 items-center truncate text-lg font-semibold" aria-label={t('farms.switchFrom', { name: farm?.name ?? '' })}>
+              <span className="truncate">{farm?.name ?? t('app.name')}</span>
+            </NavLink>
             <SyncBadge />
           </span>
           {currentUser ? (

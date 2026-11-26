@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { FarmDevice, Invitation, MembershipPeriod } from '@/data/api';
 import { useCan, useFarm } from '@/data/farm-context';
-import { useSyncEngine } from '@/data/sync-context';
+import { useFarms, useSyncEngine } from '@/data/sync-context';
 import { useApiErrorText } from './SignInForm';
 import { useCurrentAccount } from './SyncSection';
 
@@ -52,7 +52,10 @@ export function MembersPage() {
   const [periods, setPeriods] = useState<MembershipPeriod[]>();
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [devices, setDevices] = useState<FarmDevice[]>([]);
-  const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string }>();
+  const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string; section: 'people' | 'invite' | 'devices' }>();
+  const [busy, setBusy] = useState(false);
+  const { device } = useFarms();
+  const showDate = (iso?: string) => (iso ? new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: 'medium' }).format(new Date(iso)) : '');
   const [invite, setInvite] = useState({ email: '', role: 'employee', until: '' });
   const [link, setLink] = useState<{ token: string; url: string }>();
   const [version, setVersion] = useState(0);
@@ -71,7 +74,7 @@ export function MembersPage() {
         setDevices(d);
       })
       .catch((err: unknown) => {
-        if (!gone) setMessage({ tone: 'error', text: errorText(err) });
+        if (!gone) setMessage({ tone: 'error', text: errorText(err), section: 'people' });
       });
     return () => {
       gone = true;
@@ -84,47 +87,64 @@ export function MembersPage() {
   if (!account || !can('members.manage')) return <Notice>{t('members.signInFirst')}</Notice>;
   const client = sync.api(syncServer, account.token);
 
-  const act = async (fn: () => Promise<unknown>, success: string) => {
+  const act = async (section: 'people' | 'invite' | 'devices', fn: () => Promise<unknown>, success: string) => {
+    if (busy) return;
     setMessage(undefined);
+    setBusy(true);
     try {
       await fn();
-      setMessage({ tone: 'success', text: success });
+      setMessage({ tone: 'success', text: success, section });
       setVersion((v) => v + 1);
     } catch (err) {
-      setMessage({ tone: 'error', text: errorText(err) });
+      setMessage({ tone: 'error', text: errorText(err), section });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const notice = (section: 'people' | 'invite' | 'devices') => (message?.section === section ? <Notice tone={message.tone}>{message.text}</Notice> : null);
+  const share = async () => {
+    if (!link) return;
+    const text = t('members.shareText', { farm: farm?.name ?? '', url: link.url });
+    try {
+      if (navigator.share) await navigator.share({ text });
+      else await navigator.clipboard.writeText(text);
+    } catch {
+      // Sharing cancelled.
     }
   };
 
   const sendInvite = async (e: FormEvent) => {
     e.preventDefault();
     const until = endOfDay(invite.until);
-    await act(async () => {
+    await act('invite', async () => {
       const created = await client.invite(farmId, { role: invite.role, ...(invite.email.trim() ? { email: invite.email.trim() } : {}), ...(until ? { valid_until: until } : {}), language: i18n.resolvedLanguage === 'fr' ? 'fr' : 'en' });
-      setLink({ token: created.token, url: `${syncServer}/join?token=${encodeURIComponent(created.token)}` });
+      setLink({ token: created.token, url: `${syncServer}/join#token=${encodeURIComponent(created.token)}` });
       setInvite({ email: '', role: invite.role, until: '' });
     }, invite.email.trim() ? t('members.invitedByEmail', { email: invite.email.trim() }) : t('members.invited'));
   };
 
   const members = periods ? currentMembers(periods) : [];
-  const deviceOwner = (userId: string) => members.find((m) => m.userId === userId)?.name ?? '?';
+  const deviceOwner = (userId: string) => members.find((m) => m.userId === userId)?.name ?? t('common.unknownUser');
 
   return (
     <div className="max-w-2xl space-y-4">
       <PageHeader title={t('members.title')} />
-      {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
+      <Notice>{t('members.needsNetwork')}</Notice>
 
       <section className="space-y-3 rounded-lg border p-4">
         <h2 className="text-lg font-semibold">{t('members.people')}</h2>
+        {notice('people')}
         {periods === undefined ? <p className="text-muted-foreground">{t('app.loading')}</p> : null}
         <ul className="divide-y">
           {members.map((m) => (
-            <MemberRow key={m.userId} member={m} self={m.userId === account.user_id} onSave={(role, until) => act(() => client.setMember(farmId, m.userId, { role, ...(until ? { valid_until: until } : {}) }), t('common.saved'))} onRemove={() => act(() => client.removeMember(farmId, m.userId), t('members.removed', { name: m.name }))} />
+            <MemberRow key={m.userId} member={m} self={m.userId === account.user_id} busy={busy} onSave={(role, until) => act('people', () => client.setMember(farmId, m.userId, { role, ...(until ? { valid_until: until } : {}) }), t('common.saved'))} onRemove={() => act('people', () => client.removeMember(farmId, m.userId), t('members.removed', { name: m.name }))} />
           ))}
         </ul>
       </section>
 
       <section className="space-y-3 rounded-lg border p-4">
         <h2 className="text-lg font-semibold">{t('members.invite')}</h2>
+        {notice('invite')}
         <form onSubmit={sendInvite} className="space-y-3">
           <Field label={t('common.labelOptional', { label: t('sync.email') })} htmlFor="invite-email" help={t('members.emailHelp')}>
             <Input id="invite-email" type="email" value={invite.email} onChange={(e) => setInvite({ ...invite, email: e.target.value })} className="h-11 text-base" />
@@ -141,17 +161,23 @@ export function MembersPage() {
           <Field label={t('common.labelOptional', { label: t('members.until') })} htmlFor="invite-until" help={t('members.untilHelp')}>
             <Input id="invite-until" type="date" value={invite.until} onChange={(e) => setInvite({ ...invite, until: e.target.value })} className="h-11 text-base" />
           </Field>
-          <Button type="submit" className="h-11">
+          <Button type="submit" className="h-12" disabled={busy}>
             {invite.email.trim() ? t('members.sendInvitation') : t('members.makeLink')}
           </Button>
         </form>
         {link ? (
-          <Notice>
-            {t('members.linkOnce')}
-            <span className="mt-1 block font-mono text-xs break-all select-all">{link.url}</span>
-            <span className="mt-1 block text-xs">{t('members.codeIs')}</span>
-            <span className="block font-mono text-xs break-all select-all">{link.token}</span>
-          </Notice>
+          <div className="space-y-2 rounded-md border bg-secondary p-3">
+            <p className="text-sm">{t('members.linkOnce')}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button className="h-12" onClick={() => void share()}>
+                {t('members.share')}
+              </Button>
+              <Button variant="outline" className="h-12" onClick={() => void navigator.clipboard?.writeText(link.url)}>
+                {t('members.copyLink')}
+              </Button>
+            </div>
+            <span className="block font-mono text-xs break-all select-all">{link.url}</span>
+          </div>
         ) : null}
         {invitations.length ? (
           <>
@@ -162,10 +188,10 @@ export function MembersPage() {
                   <span>
                     <span className="block">{inv.email || t('members.linkInvitation')}</span>
                     <span className="block text-sm text-muted-foreground">
-                      {t(`users.roles.${inv.role}`, { defaultValue: inv.role })} · {t('members.expires', { date: dayOf(inv.expires_at) })}
+                      {t('members.invitationLine', { role: t(`users.roles.${inv.role}`, { defaultValue: inv.role }), date: showDate(inv.expires_at) })}
                     </span>
                   </span>
-                  <Button variant="ghost" size="sm" onClick={() => void act(() => client.withdrawInvitation(farmId, inv.id), t('members.withdrawn'))}>
+                  <Button variant="outline" className="h-12" disabled={busy} onClick={() => void act('invite', () => client.withdrawInvitation(farmId, inv.id), t('members.withdrawn'))}>
                     {t('members.withdraw')}
                   </Button>
                 </li>
@@ -178,27 +204,28 @@ export function MembersPage() {
       <section className="space-y-3 rounded-lg border p-4">
         <h2 className="text-lg font-semibold">{t('members.devices')}</h2>
         <p className="text-sm text-muted-foreground">{t('members.devicesHelp')}</p>
+        {notice('devices')}
         <ul className="divide-y">
           {devices
             .filter((d) => !d.revoked_at)
             .map((d) => (
               <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span>
-                  <span className="block">{d.name || d.platform || '?'}</span>
-                  <span className="block text-sm text-muted-foreground">
-                    {deviceOwner(d.user_id)}
-                    {d.blocked ? ` · ${t('members.blocked')}` : ''}
-                  </span>
+                  <span className="block">{d.client_device_id === device.device_id ? t('members.thisDevice') : t('members.deviceOf', { device: d.name || d.platform || t('members.aDevice'), name: deviceOwner(d.user_id) })}</span>
+                  <span className="block text-sm text-muted-foreground">{d.blocked ? t('members.blocked') : t('members.since', { date: showDate(d.created_at) })}</span>
                 </span>
-                <Button
-                  variant={d.blocked ? 'outline' : 'ghost'}
-                  size="sm"
-                  onClick={() => {
-                    if (d.blocked || window.confirm(t('members.blockConfirm'))) void act(() => client.blockDevice(farmId, d.id, !d.blocked), d.blocked ? t('members.unblocked') : t('members.blockedDone'));
-                  }}
-                >
-                  {d.blocked ? t('members.unblock') : t('members.block')}
-                </Button>
+                {d.client_device_id === device.device_id ? null : (
+                  <Button
+                    variant="outline"
+                    className="h-12"
+                    disabled={busy}
+                    onClick={() => {
+                      if (d.blocked || window.confirm(t('members.blockConfirm'))) void act('devices', () => client.blockDevice(farmId, d.id, !d.blocked), d.blocked ? t('members.unblocked') : t('members.blockedDone'));
+                    }}
+                  >
+                    {d.blocked ? t('members.unblock') : t('members.block')}
+                  </Button>
+                )}
               </li>
             ))}
         </ul>
@@ -207,8 +234,9 @@ export function MembersPage() {
   );
 }
 
-function MemberRow({ member, self, onSave, onRemove }: { member: Member; self: boolean; onSave: (role: string, until?: string) => Promise<void>; onRemove: () => Promise<void> }) {
-  const { t } = useTranslation();
+function MemberRow({ member, self, busy, onSave, onRemove }: { member: Member; self: boolean; busy: boolean; onSave: (role: string, until?: string) => Promise<void>; onRemove: () => Promise<void> }) {
+  const { t, i18n } = useTranslation();
+  const showDate = (iso?: string) => (iso ? new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: 'medium' }).format(new Date(iso)) : '');
   const [role, setRole] = useState(member.current.role);
   const [until, setUntil] = useState(dayOf(member.current.valid_until));
   const changed = role !== member.current.role || until !== dayOf(member.current.valid_until);
@@ -220,27 +248,32 @@ function MemberRow({ member, self, onSave, onRemove }: { member: Member; self: b
           {self ? ` (${t('members.you')})` : ''}
         </span>
         <span className="block text-sm text-muted-foreground">
-          {member.email ? `${member.email} · ` : ''}
-          {member.active ? t(`users.roles.${member.current.role}`, { defaultValue: member.current.role }) : t('members.ended')}
-          {member.current.valid_until && member.active ? ` · ${t('members.untilDate', { date: dayOf(member.current.valid_until) })}` : ''}
+          {[member.email, member.active ? t(`users.roles.${member.current.role}`, { defaultValue: member.current.role }) : t('members.ended'), member.current.valid_until && member.active ? t('members.untilDate', { date: showDate(member.current.valid_until) }) : ''].filter(Boolean).join(' · ')}
         </span>
       </div>
       {!self ? (
         <div className="flex flex-wrap items-end gap-2">
-          <NativeSelect aria-label={t('users.role')} value={role} onChange={(e) => setRole(e.target.value)} className="w-auto">
+          <label className="space-y-1 text-sm">
+            <span className="block">{t('users.role')}</span>
+            <NativeSelect value={role} onChange={(e) => setRole(e.target.value)} className="w-auto">
             {ROLES.map((r) => (
               <option key={r} value={r}>
                 {t(`users.roles.${r}`)}
               </option>
             ))}
-          </NativeSelect>
-          <Input aria-label={t('members.until')} type="date" value={until} onChange={(e) => setUntil(e.target.value)} className="h-11 w-auto text-base" />
-          <Button className="h-11" disabled={!changed} onClick={() => void onSave(role, endOfDay(until))}>
+            </NativeSelect>
+          </label>
+          <label className="space-y-1 text-sm">
+            <span className="block">{t('members.until')}</span>
+            <Input type="date" value={until} onChange={(e) => setUntil(e.target.value)} className="h-11 w-auto text-base" />
+          </label>
+          <Button className="h-12" disabled={!changed || busy} onClick={() => void onSave(role, endOfDay(until))}>
             {t('common.save')}
           </Button>
           <Button
-            variant="ghost"
-            className="h-11"
+            variant="outline"
+            className="h-12"
+            disabled={busy}
             onClick={() => {
               if (window.confirm(t('members.removeConfirm', { name: member.name }))) void onRemove();
             }}

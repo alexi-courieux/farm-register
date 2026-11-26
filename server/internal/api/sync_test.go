@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -38,7 +39,7 @@ func TestFarmSettings(t *testing.T) {
 	if res := owner.do("PATCH", "/v1/farms/"+id, map[string]any{"settings": []int{1}}); res.status != 400 {
 		t.Errorf("settings not an object: %d", res.status)
 	}
-	if res := owner.do("PATCH", "/v1/farms/"+id, map[string]any{"settings": map[string]any{"x": strings.Repeat("a", 17<<10)}}); res.status != 400 {
+	if res := owner.do("PATCH", "/v1/farms/"+id, map[string]any{"settings": map[string]any{"address": strings.Repeat("a", 17<<10)}}); res.status != 400 {
 		t.Errorf("settings too large: %d", res.status)
 	}
 	got = owner.do("GET", "/v1/farms/"+id, nil).json(t)
@@ -117,5 +118,70 @@ func TestAuthorDirectory(t *testing.T) {
 	}
 	if !linked {
 		t.Errorf("no audit entry for the link: %+v", audit.Entries)
+	}
+}
+
+func TestImportCantForgeAMember(t *testing.T) {
+	h := newHarness(t, "open")
+	owner := h.signIn("owner@example.org", "phone-1", nil)
+	farm := owner.createFarm("Ferme")
+	vet := h.invite(owner, farm, "vet@example.org", "vet", nil)
+	at := time.Now().Add(-time.Hour)
+
+	// A device profile's event (no account) and the owner's own: accepted.
+	profile := uuid.Must(uuid.NewV7()).String()
+	byProfile := owner.event(farm, "core.subject_registered", at, animal(goat), map[string]any{"species": "goat", "sex": "female"})
+	byProfile["author"] = profile
+	// One claiming to be the vet's: refused, only the vet can send it.
+	forged := owner.event(farm, "core.note", at, animal(goat), map[string]any{"text": "fake"})
+	forged["author"] = vet.userID
+	lines := ""
+	for _, e := range []map[string]any{byProfile, owner.event(farm, "core.note", at, animal(goat), map[string]any{"text": "mine"}), forged} {
+		b, _ := json.Marshal(e)
+		lines += string(b) + "\n"
+	}
+	res := h.request("POST", "/v1/farms/"+farm+"/import.ndjson", owner.token, lines, "application/x-ndjson")
+	if res.status != 200 {
+		t.Fatalf("import: %d %s", res.status, res.body)
+	}
+	var out struct{ Results []pushResult }
+	if err := json.Unmarshal(res.body, &out); err != nil {
+		t.Fatal(err)
+	}
+	expectStatus(t, out.Results, "accepted", "accepted", "rejected:author_is_account")
+}
+
+func TestAuthorLinksArePermanent(t *testing.T) {
+	h := newHarness(t, "open")
+	owner := h.signIn("owner@example.org", "phone-1", nil)
+	farm := owner.createFarm("Ferme")
+	a := h.invite(owner, farm, "a@example.org", "employee", nil)
+	b := h.invite(owner, farm, "b@example.org", "employee", nil)
+	profile := uuid.Must(uuid.NewV7()).String()
+	if res := owner.do("PUT", "/v1/farms/"+farm+"/authors/"+profile, map[string]any{"name": "Marie", "user_id": a.userID}); res.status != 200 {
+		t.Fatalf("link: %d %s", res.status, res.body)
+	}
+	for _, body := range []map[string]any{{"name": "Marie", "user_id": b.userID}, {"name": "Marie"}} {
+		if res := owner.do("PUT", "/v1/farms/"+farm+"/authors/"+profile, body); res.status != 409 || res.errorCode() != "already_linked" {
+			t.Errorf("changing a link %v: %d %s", body, res.status, res.body)
+		}
+	}
+	// Renaming keeps the link and the old name is in the audit log.
+	if res := owner.do("PUT", "/v1/farms/"+farm+"/authors/"+profile, map[string]any{"name": "Marie D.", "user_id": a.userID}); res.status != 200 {
+		t.Fatalf("rename: %d %s", res.status, res.body)
+	}
+	if !strings.Contains(string(owner.do("GET", "/v1/farms/"+farm+"/audit", nil).body), `"previous_name":"Marie"`) {
+		t.Error("the previous name isn't in the audit log")
+	}
+}
+
+func TestFarmSettingsAreClosed(t *testing.T) {
+	h := newHarness(t, "open")
+	owner := h.signIn("owner@example.org", "phone-1", nil)
+	farm := owner.createFarm("Ferme")
+	for _, bad := range []map[string]any{{"favourite_colour": "blue"}, {"country": "france"}, {"holder": 12}} {
+		if res := owner.do("PATCH", "/v1/farms/"+farm, map[string]any{"settings": bad}); res.status != 400 {
+			t.Errorf("settings %v: %d", bad, res.status)
+		}
 	}
 }

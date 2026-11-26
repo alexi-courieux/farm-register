@@ -163,7 +163,39 @@ export class SyncEngine {
     return this.running;
   }
 
+  private lastOthersCheck = 0;
+
+  /**
+   * Farms on this device that aren't open: a member removed from one (a vet's former client)
+   * must lose its copy without opening it. Checked at most every 30 minutes.
+   */
+  private async checkOtherFarms(): Promise<void> {
+    const now = this.now().getTime();
+    if (now - this.lastOthersCheck < 30 * 60_000) return;
+    this.lastOthersCheck = now;
+    const current = this.farms.current?.getSnapshot().farm?.id;
+    for (const entry of this.farms.device.farms) {
+      if (entry.id === current) continue;
+      const store = await this.farms.storeFor(entry.id);
+      const snap = store?.getSnapshot();
+      if (!store || snap?.status !== 'ready' || !snap.syncServer) continue;
+      const accounts = accountsOn(this.farms.device, snap.syncServer).filter((a) => snap.users.some((u) => u.account_id === a.user_id));
+      if (!accounts.length) continue;
+      let revoked = 0;
+      for (const a of accounts) {
+        try {
+          await this.api(snap.syncServer, a.token).getFarm(entry.id);
+        } catch (e) {
+          if (e instanceof ApiError && e.code === 'farm_access_revoked') revoked++;
+          else if (!(e instanceof ApiError)) return;
+        }
+      }
+      if (revoked === accounts.length) await this.farms.removeFarm(entry.id, 'farm_removed');
+    }
+  }
+
   private async syncOnce(): Promise<void> {
+    void this.checkOtherFarms().catch(() => undefined);
     const store = this.farms.current;
     const snap = store?.getSnapshot();
     if (!store || snap?.status !== 'ready' || !snap.syncServer) {
@@ -347,8 +379,20 @@ export class SyncEngine {
           store.setSyncValue('authors_sent', JSON.stringify([...named]));
         }
       }
-      const res = run.mode === 'push' ? await api.push(farm.id, run.events) : await api.importEvents(farm.id, run.events);
-      await store.applyResults(res.results);
+      try {
+        const res = run.mode === 'push' ? await api.push(farm.id, run.events) : await api.importEvents(farm.id, run.events);
+        await store.applyResults(res.results);
+      } catch (e) {
+        if (!(e instanceof ApiError) || e.status !== 403) throw e;
+        if (e.code === 'farm_access_revoked' || e.code === 'farm_access_expired') {
+          // This person can never send these any more: they go to the review list, and the
+          // rest of the farm keeps syncing (a removed employee mustn't block everyone).
+          await store.applyResults(run.events.map((ev) => ({ id: ev.id, status: 'rejected' as const, reason: e.code })));
+          continue;
+        }
+        // An owner with custom access can't import: wait for a full owner, keeping the order.
+        return [run.events[0]?.author ?? ''];
+      }
     }
     return blockedBy ? [blockedBy] : [];
   }

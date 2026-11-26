@@ -19,6 +19,8 @@ const SERVER = (globalThis as { process?: { env: Record<string, string | undefin
 const AT = '2025-03-01T10:00:00+01:00';
 const animal = (id: string) => ({ kind: 'animal', id });
 const registerGoat = (id: string) => ({ type: 'core.subject_registered', occurred_at: AT, subjects: [animal(id)], payload: { species: 'goat', sex: 'female' } });
+/** A registration dated now (after any access that just started). */
+const registeredNow = () => ({ ...registerGoat(goatId()), occurred_at: new Date().toISOString() });
 let n = 0;
 const uniqueEmail = (who: string) => `${who}-${Date.now()}-${n++}@example.org`;
 const hex = (len: number) => Array.from({ length: len }, () => Math.floor(Math.random() * 16).toString(16)).join('');
@@ -181,5 +183,42 @@ describe.skipIf(!SERVER)('sync with the server', () => {
     expect(vet.farms.getSnapshot().notice).toEqual({ kind: 'farm_removed', name: 'La Chèvrerie' });
     expect(vet.farms.current?.getSnapshot().status).toBe('needs_setup');
     expect([...vet.files.data.keys()].filter((k) => k.startsWith('db'))).toHaveLength(1);
+  });
+
+  it("doesn't let a removed employee's unsent entries block the shared phone", async () => {
+    const owner = await ownerWithFarm();
+    const alex = owner.store.getSnapshot().currentUser!;
+    const marie = await owner.store.addUser({ name: 'Marie', role: 'employee' });
+    const account = await signIn(owner, uniqueEmail('alex'), 'Alex');
+    await owner.sync.connectFarm(owner.store, account, alex.id);
+    const email = uniqueEmail('marie');
+    const pending = await owner.sync.startProfileLink(owner.store, account, marie.id, email);
+    await owner.sync.finishProfileLink(owner.store, account, marie.id, pending, (await codeFor(email)).code as string);
+    const marieAccount = owner.store.getSnapshot().users.find((u) => u.id === marie.id)!.account_id!;
+
+    // Marie records, then is removed before the phone syncs; Alex records after her.
+    await owner.store.switchUser(marie.id);
+    await owner.store.appendEvents([registeredNow()]);
+    await owner.sync.api(SERVER as string, account.token).removeMember(owner.store.getSnapshot().farm!.id, marieAccount);
+    await owner.store.switchUser(alex.id);
+    await owner.store.appendEvents([registeredNow()]);
+    await owner.sync.sync();
+
+    const s = owner.store.getSnapshot();
+    expect(s.pending).toBe(0);
+    expect(s.rejected.map((r) => r.reason)).toEqual(['farm_access_revoked']);
+    expect(owner.sync.getStatus().state).toBe('idle');
+    expect(owner.farms.device.farms).toHaveLength(1);
+  });
+
+  it("keeps each farm's files apart on a device with several farms", async () => {
+    const d = await ownerWithFarm();
+    const a = d.store;
+    const ref = await a.saveAttachment(new Blob(['photo A'], { type: 'image/jpeg' }));
+    const b = await d.farms.startNew();
+    await b.setupFarm({ name: 'B', country: 'fr', species: ['goat'], owner: { name: 'Bo' } });
+    expect(await b.getAttachment(ref.id)).toBeUndefined();
+    await b.wipe();
+    expect(await (await a.getAttachment(ref.id))?.text()).toBe('photo A');
   });
 });
