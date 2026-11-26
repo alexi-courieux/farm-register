@@ -43,7 +43,8 @@
     "addPhoto": "Ajouter une photo ou un fichier",
     "openAttachment": "Ouvrir {{name}}",
     "labelOptional": "{{label}} (facultatif)",
-    "error": "Une erreur s'est produite : {{message}}"
+    "error": "Une erreur s'est produite : {{message}}",
+    "fileFailed": "Le fichier n'a pas pu être créé. Rechargez la page et réessayez."
   },
   "setup": {
     "title": "Configurer votre élevage",

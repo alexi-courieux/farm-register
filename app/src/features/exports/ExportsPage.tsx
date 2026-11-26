@@ -25,6 +25,7 @@ export function ExportsPage() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState(today());
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   /** A PDF was downloaded: the farmer confirms once it is printed and filed. */
   const [downloaded, setDownloaded] = useState<string>();
   const exports = (registry?.exports ?? []).filter((x) => can(x.scope ?? 'exports.run'));
@@ -34,6 +35,7 @@ export function ExportsPage() {
   const run = async (def: (typeof exports)[number], kind: 'pdf' | { section: string }) => {
     if (!registry) return;
     setBusy(true);
+    setFailed(false);
     try {
       const data = registerRows(events, registry, { ...(from ? { from } : {}), to, ...(def.species ? { species: def.species } : {}) });
       const built = tables(def, data);
@@ -70,6 +72,10 @@ export function ExportsPage() {
         const rows = [table.headers, ...table.rows.map((r) => (r.voided ? [...r.cells.slice(0, -1), `${r.cells.at(-1) ?? ''} [${t('exports.voided')}]`] : r.cells))];
         await downloadFile(fileName(farm?.name, `${def.id}-${kind.section}`, to, 'csv'), toCsv(rows), 'text/csv');
       }
+    } catch (error) {
+      // Only the kind of error, never data from the register.
+      console.error('Export failed', error instanceof Error ? error.name : 'unknown');
+      setFailed(true);
     } finally {
       setBusy(false);
     }
@@ -78,6 +84,7 @@ export function ExportsPage() {
   return (
     <section className="max-w-3xl space-y-6">
       <PageHeader title={t('exports.title')} />
+      {failed ? <Notice tone="error">{t('common.fileFailed')}</Notice> : null}
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={t('exports.from')} htmlFor="export-from" help={t('exports.fromHelp')}>
           <Input id="export-from" type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className="h-11 text-base" />

@@ -55,10 +55,12 @@ export function BackupSection() {
   const { farm } = useFarm();
   const can = useCan();
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   if (!can('exports.run') && !can('farm.settings')) return null;
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">{t('backup.help')}</p>
+      {failed ? <Notice tone="error">{t('common.fileFailed')}</Notice> : null}
       {can('exports.run') ? (
         <Button
           variant="outline"
@@ -66,8 +68,12 @@ export function BackupSection() {
           disabled={busy}
           onClick={async () => {
             setBusy(true);
+            setFailed(false);
             try {
               await downloadFile(fileName(farm?.name, 'backup', today(), 'zip'), await store.exportBackup(), 'application/zip');
+            } catch (error) {
+              console.error('Backup failed', error instanceof Error ? error.name : 'unknown');
+              setFailed(true);
             } finally {
               setBusy(false);
             }

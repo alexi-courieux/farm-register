@@ -43,7 +43,8 @@
     "addPhoto": "Add a photo or file",
     "openAttachment": "Open {{name}}",
     "labelOptional": "{{label}} (optional)",
-    "error": "Something went wrong: {{message}}"
+    "error": "Something went wrong: {{message}}",
+    "fileFailed": "The file could not be made. Reload the page and try again."
   },
   "setup": {
     "title": "Set up your farm",

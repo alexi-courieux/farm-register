@@ -17,6 +17,20 @@ import { routes } from './routes';
 
 registerModuleStrings(BUILT_IN_MODULES);
 
+// After an update, a page still running the previous version can't load its lazy parts (the PDF
+// maker): their files are gone. Reload once to get the new version; data is kept in the browser.
+window.addEventListener('vite:preloadError', (event) => {
+  try {
+    const last = Number(sessionStorage.getItem('reloadedForUpdate') ?? 0);
+    if (Date.now() - last < 30_000) return;
+    sessionStorage.setItem('reloadedForUpdate', String(Date.now()));
+  } catch {
+    // No session storage: reload anyway, the error would be shown otherwise.
+  }
+  event.preventDefault();
+  window.location.reload();
+});
+
 const store = new FarmStore({ openDb: (data) => openSqlJs(data, wasmUrl), files: new IndexedDbFileStore(), modules: BUILT_IN_MODULES });
 void store.init();
 
