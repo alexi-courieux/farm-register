@@ -60,6 +60,9 @@ export default defineConfig(({ mode, isPreview }) => ({
     // Offline after the first visit: the app shell and the SQLite WebAssembly file are precached.
     VitePWA({
       registerType: 'autoUpdate',
+      // sw.js is registered in main.tsx, on the web only: in the Android/iOS app the files come from the
+      // app itself, and a service worker would keep serving the previous version after an update.
+      injectRegister: null,
       includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
       manifest: {
         name: 'Farm Register',

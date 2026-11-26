@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Farm Register contributors
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { Capacitor } from '@capacitor/core';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router';
@@ -30,6 +31,22 @@ window.addEventListener('vite:preloadError', (event) => {
   event.preventDefault();
   window.location.reload();
 });
+
+// Offline on the web: a service worker keeps the app shell. Not in the Android/iOS app, which
+// serves its files itself: there a service worker kept serving the previous version after an
+// update. Builds before 2026-11-26 registered one in the app; remove it and its caches.
+if (Capacitor.isNativePlatform()) void dropServiceWorker();
+else if ('serviceWorker' in navigator) window.addEventListener('load', () => void navigator.serviceWorker.register('/sw.js', { scope: '/' }));
+
+async function dropServiceWorker(): Promise<void> {
+  if (!('serviceWorker' in navigator)) return;
+  const registrations = await navigator.serviceWorker.getRegistrations();
+  if (!registrations.length) return;
+  await Promise.all(registrations.map((r) => r.unregister()));
+  if ('caches' in window) for (const key of await caches.keys()) await caches.delete(key);
+  // This page may itself have come from the old cache: load it again from the app.
+  if (navigator.serviceWorker.controller) window.location.reload();
+}
 
 const store = new FarmStore({ openDb: (data) => openSqlJs(data, wasmUrl), files: new IndexedDbFileStore(), modules: BUILT_IN_MODULES });
 void store.init();
