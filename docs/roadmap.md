@@ -227,7 +227,7 @@ Notes from building it:
 **Still to do:**
 - **iOS:** needs a Mac with Xcode (`npx cap add ios`).
 - **BLE reader mode:** needs the reader models farmers use (1–2 to test). Keyboard mode already works in the Android app (the reader pairs as a keyboard).
-- **Camera OCR of printed tags: built** ([ADR 0008](adr/0008-tag-ocr-tesseract.md)). Tesseract (Apache-2.0) on the device, offline, shipped in the app; "Read the tag (photo)" on the herd search and the animal picker fills the search, never picks the animal. Tested on drawn tags only (`e2e/phase4-read-tag.spec.ts`); accuracy and speed on real tags and mid-range phones are for the field test.
+- **Camera OCR of printed tags: built** ([ADR 0008](adr/0008-tag-ocr-tesseract.md)). Tesseract (Apache-2.0) on the device, offline, shipped in the app; "Scan the tag" (live camera scan, photo as fallback) on the herd search and the animal picker fills the search, never picks the animal. Tested on drawn tags and two product photos of real tags; accuracy and speed on real tags and mid-range phones are for the field test.
 - **Release signing and store tracks:** need a Play Console account (and Apple developer account), then `release-mobile.yml` (CI is off for now). The app id is final: `com.alexicourieux.farmregister.app`.
 - **Field test with 1–3 farms**, then **tag v0.1.0**: the maintainer's call. Interview guide (two visits: install and baseline, then a debrief with the PDF register, phone speed, value and price): [`docs/research/2026-11-26-guide-test-terrain.md`](research/2026-11-26-guide-test-terrain.md).
 

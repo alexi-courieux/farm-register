@@ -470,12 +470,18 @@
     "tapOne": "Several animals match {{query}}: tap the right one."
   },
   "readTag": {
-    "button": "Read the tag (photo)",
+    "button": "Scan the tag",
     "reading": "Reading the tag…",
     "read": "Number read: {{number}}. Check it before choosing the animal.",
     "others": "Or maybe:",
-    "nothing": "No number read. Hold the phone closer, with the tag flat and in good light, or type the number.",
-    "failed": "Couldn't read the photo. Type the number."
+    "nothing": "No number read. Hold the tag flat in the frame, in good light, or type the number.",
+    "failed": "Couldn't read the tag. Type the number.",
+    "scanTitle": "Scan the ear tag",
+    "hint": "Hold the tag flat in the frame, numbers upright.",
+    "seen": "Reading… {{number}}",
+    "noCamera": "The camera can't be opened. Take a photo instead, or type the number.",
+    "lamp": "Lamp",
+    "photoInstead": "Take a photo instead"
   },
   "reasons": {
     "typo": "Typing error",

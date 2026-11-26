@@ -8,18 +8,24 @@
  * and stopped after a minute without use to give its memory back.
  */
 import type { IdentifierFormat } from '@farm-register/module-sdk';
-import type { Worker } from 'tesseract.js';
+import type { PSM, Worker } from 'tesseract.js';
 import { binarize, removeBlobs, skewAngle } from './binarize';
-import { tagNumbersFromWords, tagWords, type OcrWord } from './tag-text';
+import { isNationalId, rankCandidates, tagNumbersFromWords, tagWords, type OcrWord } from './tag-text';
 
 /**
  * Long sides of the images given to OCR. Tesseract reads text a few dozen pixels high best: the
- * small "FR 123456" line reads well large, the big work number often only when scaled down.
+ * small "FR 123456" line reads well large, the big work number often only when scaled down; and
+ * misreads change from one size to the next, so several sizes outvote them.
  */
-const SIDES = [1600, 800];
+const SIDES = [1600, 1000, 800, 600, 400];
 
-/** National IDs start with the country letters; work numbers are digits only. */
-const isNationalId = (n: string) => /^[A-Z]/.test(n);
+/**
+ * Tesseract page modes tried on each image: automatic layout, then sparse text (with orientation
+ * detection requested; its data isn't shipped, Tesseract goes on without it). On real tags,
+ * sparse text read the small marking code that automatic layout skipped next to big digits.
+ */
+const MODES = ['3', '12'] as const;
+
 const IDLE_MS = 60_000;
 
 let worker: Promise<Worker> | undefined;
@@ -31,7 +37,7 @@ function asset(path: string): string {
 
 async function getWorker(): Promise<Worker> {
   worker ??= (async () => {
-    const { createWorker, OEM, PSM } = await import('tesseract.js');
+    const { createWorker, OEM } = await import('tesseract.js');
     const w = await createWorker('eng', OEM.LSTM_ONLY, {
       workerPath: asset('ocr/worker.min.js'),
       corePath: asset('ocr/tesseract-core-simd-lstm.wasm.js'),
@@ -40,7 +46,7 @@ async function getWorker(): Promise<Worker> {
       // The data is already on the device: don't keep a second copy in IndexedDB.
       cacheMethod: 'none',
     }, { load_system_dawg: '0', load_freq_dawg: '0' });
-    await w.setParameters({ tessedit_char_whitelist: 'FR0123456789 ', tessedit_pageseg_mode: PSM.AUTO });
+    await w.setParameters({ tessedit_char_whitelist: 'FR0123456789 ' });
     return w;
   })();
   worker.catch(() => {
@@ -58,17 +64,20 @@ function stopWhenIdle() {
   }, IDLE_MS);
 }
 
+/** An image to read: a decoded photo, or a camera frame drawn on a canvas. */
+export type TagImage = ImageBitmap | HTMLCanvasElement;
+
 /**
- * The photo, scaled down, turned by `quarterTurns` × 90°, blurred a little (specks, JPEG noise)
- * and made black and white with a local threshold (Tesseract's global one fails on yellow tags),
- * without the shapes too big or too small to be characters (they hide the text lines from Tesseract),
- * then levelled when the tag was held at an angle (tilted digits are misread).
+ * The image, scaled to `maxSide`, turned by `quarterTurns` × 90°, blurred a little (specks, JPEG
+ * noise) and made black and white with a local threshold (Tesseract's global one fails on yellow
+ * tags), without the shapes too big or too small to be characters (they hide the text lines from
+ * Tesseract), then levelled when the tag was held at an angle (tilted digits are misread).
  */
-async function prepare(photo: Blob, quarterTurns: number, maxSide: number): Promise<HTMLCanvasElement> {
-  const bitmap = await createImageBitmap(photo, { imageOrientation: 'from-image' });
-  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
-  const w = Math.round(bitmap.width * scale);
-  const h = Math.round(bitmap.height * scale);
+function prepare(source: TagImage, quarterTurns: number, maxSide: number): HTMLCanvasElement {
+  // Small images (a picture sent by message, a crop) are enlarged too: up to 4 times.
+  const scale = Math.min(4, maxSide / Math.max(source.width, source.height));
+  const w = Math.round(source.width * scale);
+  const h = Math.round(source.height * scale);
   const sideways = quarterTurns % 2 === 1;
   const canvas = document.createElement('canvas');
   canvas.width = sideways ? h : w;
@@ -78,8 +87,7 @@ async function prepare(photo: Blob, quarterTurns: number, maxSide: number): Prom
   ctx.translate(canvas.width / 2, canvas.height / 2);
   ctx.rotate((quarterTurns * Math.PI) / 2);
   ctx.filter = 'blur(1px)';
-  ctx.drawImage(bitmap, -w / 2, -h / 2, w, h);
-  bitmap.close();
+  ctx.drawImage(source, -w / 2, -h / 2, w, h);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
   binarize(pixels);
@@ -101,42 +109,69 @@ async function prepare(photo: Blob, quarterTurns: number, maxSide: number): Prom
 }
 
 /**
- * Numbers read on the tag, most likely first (see `tagNumbersFromWords`). Reads the photo at two
- * sizes, as taken and turned a quarter each way (a tag held sideways), and stops as soon as a
- * full national ID is read. Otherwise the words of all passes are put together: one pass often
- * reads the small "FR 123456" line and another the big number. Empty if nothing was read. Each
- * pass takes about 0.1–0.3 s on a recent phone.
- * Each step is timed (`ocr:*` User Timing entries; the words read are in `ocr:recognize`'s
- * detail, never logged), for checking speed and misses on a phone.
+ * Reads one image held `quarterTurns` × 90° from upright, at each size and page mode. Returns the
+ * numbers each reading proposes (`tagNumbersFromWords`), plus one list from all of them together,
+ * for `rankCandidates`; and the words kept, for putting several turns together. Each step is
+ * timed (`ocr:*` User Timing entries; the words read are in `ocr:recognize`'s detail, never
+ * logged), for checking speed and misses on a phone.
  */
-export async function readTagNumbers(photo: Blob, formats: readonly IdentifierFormat[]): Promise<string[]> {
+export async function readTagImage(
+  source: TagImage,
+  formats: readonly IdentifierFormat[],
+  { quarterTurns = 0, sides = SIDES }: { quarterTurns?: number; sides?: readonly number[] } = {},
+): Promise<{ readings: string[][]; words: OcrWord[] }> {
   clearTimeout(idle);
   try {
     let start = performance.now();
     const w = await getWorker();
     performance.measure('ocr:load', { start });
-    const all: OcrWord[] = [];
-    for (const turns of [0, 1, 3]) {
-      // Word heights as a share of the image (per mille), so passes at both sizes compare.
-      const words: OcrWord[] = [];
-      for (const side of SIDES) {
+    const readings: string[][] = [];
+    // Word heights as a share of the image (per mille), so readings at all sizes compare.
+    const words: OcrWord[] = [];
+    for (const side of sides) {
+      start = performance.now();
+      const image = prepare(source, quarterTurns, side);
+      performance.measure('ocr:prepare', { start, detail: { turns: quarterTurns, width: image.width, height: image.height } });
+      for (const mode of MODES) {
         start = performance.now();
-        const image = await prepare(photo, turns, side);
-        performance.measure('ocr:prepare', { start, detail: { turns, width: image.width, height: image.height } });
-        start = performance.now();
+        await w.setParameters({ tessedit_pageseg_mode: mode as PSM });
         const { data } = await w.recognize(image, {}, { blocks: true });
         const read: OcrWord[] = (data.blocks ?? []).flatMap((b) =>
           b.paragraphs.flatMap((p) => p.lines.flatMap((l) => l.words.map((x) => ({ text: x.text, height: ((x.bbox.y1 - x.bbox.y0) * 1000) / image.height, confidence: x.confidence })))),
         );
-        performance.measure('ocr:recognize', { start, detail: { turns, side, words: read } });
-        words.push(...tagWords(read, 1000));
+        performance.measure('ocr:recognize', { start, detail: { turns: quarterTurns, side, mode, words: read } });
+        const kept = tagWords(read, 1000);
+        readings.push(tagNumbersFromWords(kept, formats));
+        words.push(...kept);
       }
-      const found = tagNumbersFromWords(words, formats);
-      if (found.some(isNationalId)) return found;
-      all.push(...words);
     }
-    return tagNumbersFromWords(all, formats);
+    readings.push(tagNumbersFromWords(words, formats));
+    return { readings, words };
   } finally {
     stopWhenIdle();
+  }
+}
+
+/**
+ * Numbers read on a photo of a tag, most likely first. Reads it as taken, then turned a quarter
+ * each way (a tag held sideways); readings are ranked by how many agree (`rankCandidates`). Stops
+ * after the first turn that gives a national ID. Otherwise all turns are put together, plus IDs
+ * led by a printed "FR" across turns. Empty if nothing was read.
+ */
+export async function readTagNumbers(photo: Blob, formats: readonly IdentifierFormat[]): Promise<string[]> {
+  const bitmap = await createImageBitmap(photo, { imageOrientation: 'from-image' });
+  try {
+    const readings: string[][] = [];
+    const all: OcrWord[] = [];
+    for (const quarterTurns of [0, 1, 3]) {
+      const turn = await readTagImage(bitmap, formats, { quarterTurns });
+      readings.push(...turn.readings);
+      if (readings.some((r) => r.some(isNationalId))) return rankCandidates(readings);
+      all.push(...turn.words);
+    }
+    readings.push(tagNumbersFromWords(all, formats, { samePass: false }));
+    return rankCandidates(readings);
+  } finally {
+    bitmap.close();
   }
 }

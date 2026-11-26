@@ -73,8 +73,8 @@ L'éleveur tient le téléphone. L'enquêteur observe et note **où il hésite**
 3. **Import du troupeau** (Animaux › Importer depuis un tableur) avec leur fichier :
    - Quel fichier ont-ils pu obtenir (BDNI, EdE, laiterie, tableur maison) ? Colonnes, encodage, séparateur. **Demander une copie anonymisée** (numéros remplacés) pour écrire l'import `fr` (roadmap Phase 3).
    - Combien de lignes refusées, pourquoi ? L'aperçu est-il compréhensible ?
-4. **Trouver un animal** de quatre façons : numéro de travail, boucle complète, **photo de la boucle** (« Lire la boucle (photo) »), lecteur RFID (s'ils en ont un, l'appairer en mode clavier Bluetooth). Noter **exactement** ce que le lecteur tape (15 chiffres ? espaces ? préfixe ?).
-   - Photo de la boucle, sur 5 à 10 animaux dans le bâtiment : combien de lectures justes du premier coup, combien de secondes, quelles boucles échouent (sales, usées, courbes, à contre-jour) ? Comprennent-ils que le numéro lu remplit seulement la recherche ? Avec l'accord de l'éleveur, garder 2 ou 3 photos ratées pour améliorer la lecture.
+4. **Trouver un animal** de quatre façons : numéro de travail, boucle complète, **scan de la boucle à la caméra** (« Scanner la boucle », ou une photo si la caméra ne s'ouvre pas), lecteur RFID (s'ils en ont un, l'appairer en mode clavier Bluetooth). Noter **exactement** ce que le lecteur tape (15 chiffres ? espaces ? préfixe ?).
+   - Scan de la boucle, sur 5 à 10 animaux dans le bâtiment : combien de lectures justes du premier coup, combien de secondes, quelles boucles échouent (sales, usées, courbes, à contre-jour) ? Comprennent-ils que le numéro lu remplit seulement la recherche ? Avec l'accord de l'éleveur, garder 2 ou 3 photos ratées pour améliorer la lecture.
 5. **Noter un vrai événement du jour** (soin, pesée, naissance si c'est la saison), sans aide. Temps mis, erreurs, mots incompris.
 6. **Sauvegarde :** faire la première ensemble et l'envoyer où ils le souhaitent.
 7. Noter : **modèle du téléphone, version d'Android**, langue du téléphone.

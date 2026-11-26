@@ -34,47 +34,98 @@ function digitsOf(token: string): string | undefined {
   return /^\d+$/.test(mapped) ? mapped : undefined;
 }
 
+interface Token {
+  text: string;
+  digits: string | undefined;
+  height: number;
+}
+
+function tokensOf(words: readonly OcrWord[]): Token[] {
+  const tokens: Token[] = [];
+  for (const w of words) {
+    for (const text of w.text.toUpperCase().replaceAll(/[^A-Z0-9|]+/g, ' ').split(' ').filter(Boolean)) {
+      // Passes at several sizes repeat what they read: "10123 10123" is one number, not two
+      // parts. Short groups may repeat on the tag itself (marking code "999 999").
+      const last = tokens.at(-1);
+      if (text.length >= 4 && last?.text === text) {
+        last.height = Math.max(last.height, w.height);
+        continue;
+      }
+      tokens.push({ text, digits: digitsOf(text), height: w.height });
+    }
+  }
+  return tokens;
+}
+
+const isWorkNumber = (t: Token) => !!t.digits && t.digits.length >= 4 && t.digits.length <= 5;
+
 /**
- * Candidates, most likely first: full national IDs that match a known format (FR + digits,
- * joined across lines and spaces, in reading order), then 4- or 5-digit numbers, tallest first
- * (work numbers). `words` in reading order, already filtered (`tagWords`).
+ * Candidates, most likely first: national IDs that match a known format, then 4- or 5-digit
+ * numbers, tallest first (work numbers). `words` in reading order, already filtered (`tagWords`).
+ *
+ * A national ID comes from:
+ * - a printed "FR" and the digit groups after it, across lines (at most three groups:
+ *   "FR 999 999 12361", "FR 35 1234 5678", "FR 123456 10123"), the first one being small print;
+ * - with `samePass` (words of one reading, so heights compare): a small 6-digit marking code
+ *   (one group, or "999 999") before a work number printed at least a third taller. OCR often
+ *   misses a lone "FR". Two work numbers side by side are both large, so they never combine.
+ * Digit groups alone are never joined otherwise: "12304 12361" would look like a cattle number.
  */
-export function tagNumbersFromWords(words: readonly OcrWord[], formats: readonly IdentifierFormat[]): string[] {
-  const tokens = words
-    .map((w) => w.text)
-    .join(' ')
-    .toUpperCase()
-    .replaceAll(/[^A-Z0-9|]+/g, ' ')
-    .split(' ')
-    // Passes at several sizes repeat what they read: "10123 10123" is one number, not two parts.
-    .filter((t, i, all) => t && t !== all[i - 1]);
+export function tagNumbersFromWords(words: readonly OcrWord[], formats: readonly IdentifierFormat[], { samePass = true }: { samePass?: boolean } = {}): string[] {
+  const tokens = tokensOf(words);
   const nationals: string[] = [];
   const add = (id: string) => {
     if (!nationals.includes(id) && matchFormat(id, formats)) nationals.push(id);
   };
 
-  // When OCR read an "FR", numbers start there; otherwise (the "FR" missed) at any digit group.
-  const sawFr = tokens.some((t) => t.startsWith('FR'));
-  for (let i = 0; i < tokens.length; i++) {
-    const token = tokens[i] ?? '';
-    if (sawFr && !token.startsWith('FR')) continue;
-    // "FR123456" or "FR 123456 12345": join the next digit groups, across spaces and lines.
-    const start = token.startsWith('FR') ? token.slice(2) : token;
-    let digits = start === '' ? '' : digitsOf(start);
+  // In one reading, the group right after "FR" is small print (marking code, département), never
+  // a work number as tall as the largest one: "FR 12344 12361" is two tags, not one number.
+  const tallest = Math.max(0, ...tokens.filter(isWorkNumber).map((t) => t.height));
+  const bigWorkNumber = (t: Token | undefined) => samePass && !!t && isWorkNumber(t) && t.height * 1.33 > tallest;
+  for (const [i, token] of tokens.entries()) {
+    if (!token.text.startsWith('FR')) continue;
+    if (token.text === 'FR' && bigWorkNumber(tokens[i + 1])) continue;
+    let digits = token.text === 'FR' ? '' : digitsOf(token.text.slice(2));
     if (digits === undefined) continue;
-    for (let j = i + 1; j <= tokens.length && digits.length <= 13; j++) {
+    for (let j = i + 1; j <= i + 4 && digits.length <= 13; j++) {
       if (digits.length >= 10) add(`FR${digits}`);
-      const next = digitsOf(tokens[j] ?? '');
+      const next = tokens[j]?.digits;
       if (next === undefined) break;
       digits += next;
     }
   }
 
-  const workNumbers = words
-    .map((w) => ({ digits: digitsOf(w.text.toUpperCase().trim()), height: w.height }))
-    .filter((w): w is { digits: string; height: number } => !!w.digits && w.digits.length >= 4 && w.digits.length <= 5)
+  if (samePass) {
+    for (const [k, work] of tokens.entries()) {
+      if (!isWorkNumber(work)) continue;
+      const small = (t: Token | undefined, length: number) => !!t?.digits && t.digits.length === length && t.height * 1.33 <= work.height;
+      for (let i = k - 1; i >= 0; i--) {
+        const a = tokens[i];
+        const b = tokens[i + 1];
+        if (small(a, 6)) add(`FR${a?.digits}${work.digits}`);
+        if (i + 1 < k && small(a, 3) && small(b, 3)) add(`FR${a?.digits}${b?.digits}${work.digits}`);
+      }
+    }
+  }
+
+  const workNumbers = tokens
+    .filter(isWorkNumber)
     .toSorted((a, b) => b.height - a.height)
-    .map((w) => w.digits);
+    .map((t) => t.digits ?? '');
 
   return [...new Set([...nationals, ...workNumbers])];
+}
+
+/** National IDs start with the country letters; work numbers are digits only. */
+export const isNationalId = (n: string) => /^[A-Z]/.test(n);
+
+/**
+ * Puts together the candidates of several readings (each a list from `tagNumbersFromWords`):
+ * national IDs first, then work numbers, each by how many readings found them. OCR misreads
+ * differ from one reading to the next, while the real number comes back again and again.
+ */
+export function rankCandidates(lists: readonly (readonly string[])[]): string[] {
+  const votes = new Map<string, number>();
+  for (const list of lists) for (const n of new Set(list)) votes.set(n, (votes.get(n) ?? 0) + 1);
+  return [...votes.keys()].toSorted((a, b) => Number(isNationalId(b)) - Number(isNationalId(a)) || (votes.get(b) ?? 0) - (votes.get(a) ?? 0));
 }

@@ -4,7 +4,7 @@
 import { createRegistry } from '@farm-register/core';
 import { describe, expect, it } from 'vitest';
 import { BUILT_IN_MODULES } from '@/data/modules';
-import { tagNumbersFromWords, tagWords, type OcrWord } from './tag-text';
+import { rankCandidates, tagNumbersFromWords, tagWords, type OcrWord } from './tag-text';
 
 const formats = createRegistry(BUILT_IN_MODULES.filter((m) => ['goat', 'cattle', 'fr'].includes(m.id))).identifierFormats;
 const words = (...xs: [string, number, number?][]): OcrWord[] => xs.map(([text, height, confidence]) => ({ text, height, confidence }));
@@ -18,8 +18,31 @@ describe('tagNumbersFromWords', () => {
     expect(tagNumbersFromWords(words(['FR12345612345', 20]), formats)).toEqual(['FR12345612345']);
   });
 
-  it('finds the national ID when the "FR" was not read', () => {
+  it('builds the national ID from a small marking code and the large work number when the "FR" was missed', () => {
     expect(tagNumbersFromWords(words(['123456', 20], ['12345', 50]), formats)).toEqual(['FR12345612345', '12345']);
+    expect(tagNumbersFromWords(words(['999', 30], ['999', 30], ['12361', 120]), formats)).toEqual(['FR99999912361', '12361']);
+  });
+
+  it('does not read "FR" then two work numbers as one ID (two tags side by side)', () => {
+    expect(tagNumbersFromWords(words(['FR', 40], ['12344', 150], ['12361', 160]), formats)).toEqual(['12361', '12344']);
+  });
+
+  it('does not join digit groups of the same size without "FR" (not a marking code over a work number)', () => {
+    expect(tagNumbersFromWords(words(['123456', 50], ['12345', 50]), formats)).toEqual(['12345']);
+  });
+
+  it('across passes (heights not comparable), needs the "FR" and stops after three groups', () => {
+    expect(tagNumbersFromWords(words(['123456', 20], ['12345', 50]), formats, { samePass: false })).toEqual(['12345']);
+    // An upside-down pass read "999 999" as "666 666".
+    expect(tagNumbersFromWords(words(['FR', 30], ['999', 30], ['999', 30], ['666', 30], ['666', 30]), formats, { samePass: false })).toEqual([]);
+  });
+
+  it('reads a marking code printed in two groups ("FR / 999 999 / 12361")', () => {
+    expect(tagNumbersFromWords(words(['FR', 30], ['999', 30], ['999', 30], ['12361', 120]), formats)).toEqual(['FR99999912361', '12361']);
+  });
+
+  it('never joins two work numbers into a national ID (two tags side by side)', () => {
+    expect(tagNumbersFromWords(words(['12304', 150], ['12361', 180]), formats)).toEqual(['12361', '12304']);
   });
 
   it('reads a cattle number (FR + 10 digits) with its 4-digit work number', () => {
@@ -46,7 +69,7 @@ describe('tagNumbersFromWords', () => {
 
   it('does not join a number read twice (two passes) into a national ID', () => {
     // "10123 10123" would look like FR + 10 digits, a cattle number.
-    expect(tagNumbersFromWords(words(['10123', 351], ['10123', 351]), formats)).toEqual(['10123']);
+    expect(tagNumbersFromWords(words(['FR', 60], ['10123', 351], ['10123', 351]), formats)).toEqual(['10123']);
     expect(tagNumbersFromWords(words(['FR', 44], ['123456', 43], ['FR', 43], ['123456', 43], ['10123', 351], ['10123', 351]), formats)).toEqual(['FR12345610123', '10123']);
   });
 
@@ -64,5 +87,16 @@ describe('tagWords', () => {
   it('then the speck-free words give the national ID and the work number', () => {
     const read = words(['5', 8, 90], ['FR', 40, 90], ['2', 6, 40], ['123456', 40, 88], ['7', 30, 20], ['12345', 120, 95]);
     expect(tagNumbersFromWords(tagWords(read, 1000), formats)).toEqual(['FR12345612345', '12345']);
+  });
+});
+
+describe('rankCandidates', () => {
+  it('puts national IDs first, then work numbers, each by how many readings found them', () => {
+    const readings = [['FR79999912561', '12561'], ['12361'], ['FR99999912361', '12361'], ['FR99999912361', '12361'], ['12361', '2361']];
+    expect(rankCandidates(readings)).toEqual(['FR99999912361', 'FR79999912561', '12361', '12561', '2361']);
+  });
+
+  it('counts a number once per reading', () => {
+    expect(rankCandidates([['12361', '12361'], ['12561']])).toEqual(['12361', '12561']);
   });
 });

@@ -60,7 +60,7 @@ export function binarize(image: Pixels, window = 1 / 8, darker = 0.15): void {
  * `minPixels` (specks). Tesseract's layout analysis misses the text lines when such shapes
  * surround them. Expects the output of `binarize` (black = ink). Changed in place.
  */
-export function removeBlobs(image: Pixels, maxWidth = 0.25, maxHeight = 0.4, minPixels = 12): void {
+export function removeBlobs(image: Pixels, maxWidth = 0.25, maxHeight = 0.7, minPixels = 12): void {
   const { data, width, height } = image;
   const seen = new Uint8Array(width * height);
   const stack: number[] = [];
