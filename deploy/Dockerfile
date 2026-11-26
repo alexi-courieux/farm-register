@@ -14,9 +14,11 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY app/package.json app/
 COPY packages/core/package.json packages/core/
 COPY packages/module-sdk/package.json packages/module-sdk/
+COPY packages/plugin-ui/package.json packages/plugin-ui/
 COPY modules/cattle/package.json modules/cattle/
 COPY modules/goat/package.json modules/goat/
 COPY modules/fr/package.json modules/fr/
+COPY modules/dairy/package.json modules/dairy/
 RUN pnpm install --frozen-lockfile --filter "@farm-register/app..."
 COPY app app
 COPY packages packages
