@@ -154,6 +154,50 @@ func (s *Server) patchFarm(w http.ResponseWriter, r *http.Request, a access) err
 	})
 }
 
+// deleteFarm removes the farm from the server, for everyone (its owner's choice). Only a full
+// owner, who must type the farm's name. Members' devices delete their copy at their next
+// connection; the owner's devices keep theirs (ADR 0010).
+func (s *Server) deleteFarm(w http.ResponseWriter, r *http.Request, a access) error {
+	if a.current == nil || !isFullOwner(*a.current) {
+		return errorf(http.StatusForbidden, "forbidden", "Only a farm owner can remove the farm from the server")
+	}
+	var req apitypes.DeleteFarmRequest
+	if err := decodeJSON(w, r, &req); err != nil {
+		return err
+	}
+	var name string
+	err := s.store.InFarm(r.Context(), a.farmID, func(f store.F) error {
+		farm, err := f.Farm(r.Context())
+		name = farm.Name
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(req.ConfirmName) != name {
+		return errorf(http.StatusBadRequest, "confirm_name_mismatch", "Type the farm's name to confirm")
+	}
+	var files []store.StoredFile
+	err = s.store.Tx(r.Context(), func(q store.Q) error {
+		var err error
+		files, err = q.DeleteFarm(r.Context(), a.farmID)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	// Files after the commit: a failure leaves an orphan file, never a farm without its files.
+	failed := 0
+	for _, f := range files {
+		if err := s.files.Delete(r.Context(), a.farmID, f.ID, f.SHA256); err != nil {
+			failed++
+		}
+	}
+	s.log.Info("farm removed by its owner", "farm", a.farmID.String(), "user", a.user.ID.String(), "files", len(files), "files_failed", failed)
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
 func (s *Server) listMembers(w http.ResponseWriter, r *http.Request, a access) error {
 	return s.store.InFarm(r.Context(), a.farmID, func(f store.F) error {
 		periods, err := f.Memberships(r.Context())

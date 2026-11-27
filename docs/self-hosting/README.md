@@ -87,6 +87,10 @@ CREATE ROLE farm_register_app NOLOGIN;
 GRANT farm_register_app TO <your database user>;
 ```
 
+## Removing a farm from the server
+
+A farm's owner can remove its online version (Settings → Online sharing and copy → Remove the online version, typing the farm's name). The server then deletes everything it holds for that farm: the register, photos and documents, members, invitations and its audit trail; only a line in the server log says which farm was removed, by whom. The owner's devices keep the whole register, on the device only; members' devices delete it at their next connection. Server backups taken before still contain it until they expire.
+
 ## What removing someone's access does, and doesn't
 
 When a farm owner removes a member, or shuts out a device:

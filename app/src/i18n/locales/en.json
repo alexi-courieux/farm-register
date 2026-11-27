@@ -643,7 +643,9 @@
     "backToFarm": "Back to my farm",
     "removed": "Your access to {{name}} was removed. Its data was deleted from this device.",
     "understood": "OK",
-    "switchFrom": "{{name}}: farms on this device"
+    "switchFrom": "{{name}}: farms on this device",
+    "offline": "{{name}} was removed from the server by its owner. It stays on this device, on this device only.",
+    "deletedOnline": "{{name}} was removed from the server by its owner. Its data was deleted from this device."
   },
   "removeFarm": {
     "title": "Remove from this device",
@@ -752,7 +754,8 @@
       "invalid_role": "Unknown role.",
       "no_account": "Nobody on this device is signed in to this farm.",
       "sync_failed": "Something went wrong while syncing.",
-      "already_linked": "This person already has an account."
+      "already_linked": "This person already has an account.",
+      "confirm_name_mismatch": "The name doesn't match the farm's name."
     },
     "localNothingSent": "Nothing is sent until you choose to.",
     "localAllSent": "Everything you already recorded will be sent.",
@@ -781,7 +784,14 @@
     "memberIntro": "Sign in with the email address of your account to open your farms.",
     "joinEmail": "Your email address: a code is sent there to create your account (or sign in to it).",
     "joinFarm": "Join the farm",
-    "alreadyMemberHelp": "Your farm is already online (you put it online, or you joined it before)? No invitation needed: sign in."
+    "alreadyMemberHelp": "Your farm is already online (you put it online, or you joined it before)? No invitation needed: sign in.",
+    "removeOnline": "Remove the online version",
+    "removeOnlineWhat": "The server deletes everything it holds for this farm: the register, photos and documents, people and invitations.",
+    "removeOnlineHere": "This phone first fetches everything and keeps the whole register: the farm stays here, on this device only.",
+    "removeOnlineMembers": "The people you invited lose access, and the farm is deleted from their devices at their next connection. Your other devices keep it, on that device only.",
+    "removeOnlineAgain": "You can put the farm online again later; everything will be sent again.",
+    "removeOnlineConfirm": "To confirm, type the farm's name: {{name}}",
+    "removeOnlineButton": "Remove the online version"
   },
   "members": {
     "title": "People and access",

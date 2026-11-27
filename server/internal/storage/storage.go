@@ -24,6 +24,8 @@ type Storage interface {
 	// Put stores the file if it isn't there yet. sha256 is its hex digest and size its length, already checked.
 	Put(ctx context.Context, farmID, id uuid.UUID, sha256 string, r io.Reader, size int64) error
 	Open(ctx context.Context, farmID, id uuid.UUID, sha256 string) (io.ReadCloser, error)
+	// Delete removes a file (its farm was removed from the server). A missing file is not an error.
+	Delete(ctx context.Context, farmID, id uuid.UUID, sha256 string) error
 }
 
 // Disk stores files in a directory: <dir>/<farm id>/<attachment id>-<sha256>.
@@ -59,6 +61,16 @@ func (d Disk) Put(_ context.Context, farmID, id uuid.UUID, sha256 string, r io.R
 	}
 	// Same name means same bytes, so replacing a file another upload just wrote is harmless.
 	return os.Rename(tmp.Name(), final)
+}
+
+func (d Disk) Delete(_ context.Context, farmID, id uuid.UUID, sha256 string) error {
+	err := os.Remove(d.path(farmID, id, sha256))
+	if errors.Is(err, fs.ErrNotExist) {
+		err = nil
+	}
+	// The farm's folder goes with its last file; still in use, it stays (Remove fails, ignored).
+	_ = os.Remove(filepath.Dir(d.path(farmID, id, sha256)))
+	return err
 }
 
 func (d Disk) Open(_ context.Context, farmID, id uuid.UUID, sha256 string) (io.ReadCloser, error) {

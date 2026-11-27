@@ -175,6 +175,70 @@ export function SyncSection() {
           <p className="text-sm text-muted-foreground">{t('sync.addPersonHelp')}</p>
         </div>
       )}
+      <RemoveOnline />
+    </div>
+  );
+}
+
+/**
+ * A full owner removes the farm from the server, for everyone. This device first fetches
+ * everything and keeps the whole register, as a farm on this device only; members' copies are
+ * deleted at their next connection. Typing the farm's name confirms it.
+ */
+function RemoveOnline() {
+  const { t } = useTranslation();
+  const store = useFarmStore();
+  const sync = useSyncEngine();
+  const account = useCurrentAccount();
+  const errorText = useApiErrorText();
+  const { farm, currentUser } = useFarm();
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  // A full owner only (the server refuses anyone else): the owner role without narrowed access.
+  const owner = currentUser?.access?.role === 'owner' && !currentUser.access.revoked_at;
+  if (!owner || !account || !farm) return null;
+  if (!open) {
+    return (
+      <div className="space-y-1 border-t pt-4">
+        <Button variant="outline" className="h-12 border-destructive/50 text-destructive" onClick={() => setOpen(true)}>
+          {t('sync.removeOnline')}
+        </Button>
+      </div>
+    );
+  }
+  const remove = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await sync.removeOnline(store, account, name);
+    } catch (err) {
+      setError(errorText(err));
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="space-y-3 rounded-md border border-destructive/40 p-3">
+      <h3 className="font-semibold">{t('sync.removeOnline')}</h3>
+      <ul className="list-disc space-y-1 pl-5 text-sm">
+        <li>{t('sync.removeOnlineWhat')}</li>
+        <li>{t('sync.removeOnlineHere')}</li>
+        <li>{t('sync.removeOnlineMembers')}</li>
+        <li>{t('sync.removeOnlineAgain')}</li>
+      </ul>
+      {error ? <Notice tone="error">{error}</Notice> : null}
+      <Field label={t('sync.removeOnlineConfirm', { name: farm.name })} htmlFor="remove-online-name">
+        <Input id="remove-online-name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" className="h-11 text-base" />
+      </Field>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="destructive" className="h-12" disabled={busy || name.trim() !== farm.name} onClick={() => void remove()}>
+          {busy ? t('sync.working') : t('sync.removeOnlineButton')}
+        </Button>
+        <Button variant="outline" className="h-12" disabled={busy} onClick={() => setOpen(false)}>
+          {t('common.cancel')}
+        </Button>
+      </div>
     </div>
   );
 }

@@ -182,15 +182,24 @@ export class SyncEngine {
       const accounts = accountsOn(this.farms.device, snap.syncServer).filter((a) => snap.users.some((u) => u.account_id === a.user_id));
       if (!accounts.length) continue;
       let revoked = 0;
+      let gone = 0;
       for (const a of accounts) {
         try {
           await this.api(snap.syncServer, a.token).getFarm(entry.id);
         } catch (e) {
           if (e instanceof ApiError && e.code === 'farm_access_revoked') revoked++;
+          else if (e instanceof ApiError && e.code === 'not_found') gone++;
           else if (!(e instanceof ApiError)) return;
         }
       }
       if (revoked === accounts.length) await this.farms.removeFarm(entry.id, 'farm_removed');
+      else if (gone === accounts.length) {
+        // Removed from the server by its owner: an owner keeps it here, a member's copy goes.
+        if (snap.users.some((u) => u.account_id && u.access?.role === 'owner')) {
+          await store.detachFromServer();
+          this.farms.notify('farm_offline', entry.name);
+        } else await this.farms.removeFarm(entry.id, 'farm_deleted_online');
+      }
     }
   }
 
@@ -226,6 +235,7 @@ export class SyncEngine {
     const reachable: { account: Account; access: FarmAccess; user: LocalUser }[] = [];
     let revoked = 0;
     let expired = 0;
+    let gone = 0;
     for (const user of snap.users) {
       const account = user.account_id ? tokenOf(user.account_id) : undefined;
       if (!account) continue;
@@ -236,6 +246,7 @@ export class SyncEngine {
       } catch (e) {
         if (!(e instanceof ApiError)) throw e;
         if (e.code === 'unauthenticated') await this.farms.removeAccount(server, account.user_id);
+        else if (e.code === 'not_found') gone++;
         else if (e.code === 'farm_access_revoked') {
           revoked++;
           await store.setAccess(account.user_id, { ...(user.access ?? { role: user.role }), revoked_at: this.now().toISOString() });
@@ -247,6 +258,16 @@ export class SyncEngine {
           if (!until || Date.parse(until) > Date.parse(nowIso)) await store.setAccess(account.user_id, { ...(user.access ?? { role: user.role }), valid_until: nowIso });
         } else throw e;
       }
+    }
+    if (gone && !reachable.length && !revoked && !expired) {
+      // The owner removed the farm from the server. An owner's device keeps the register as a
+      // farm on this device only; a member's device deletes its copy, as for a removed member.
+      const owner = snap.users.some((u) => u.account_id && u.access?.role === 'owner' && !u.access.revoked_at);
+      if (owner) {
+        await store.detachFromServer();
+        this.farms.notify('farm_offline', farm.name);
+      } else await this.farms.removeFarm(farm.id, 'farm_deleted_online');
+      return [];
     }
     if (revoked && !reachable.length && !expired) {
       // Removed from the farm, or this device was blocked: its copy goes (ADR 0010).
@@ -454,6 +475,19 @@ export class SyncEngine {
     store.setSyncValue('authors_sent', JSON.stringify(profile ? [profile.id] : []));
     await store.saveSync();
     await this.sync();
+  }
+
+  /**
+   * Removes the farm from the server for everyone (a full owner, who typed its name). Everything
+   * is fetched first, so this device keeps the whole register, as a farm on this device only.
+   */
+  async removeOnline(store: FarmStore, account: Account, confirmName: string): Promise<void> {
+    const farm = store.getSnapshot().farm as Farm;
+    await this.sync();
+    if (this.status.state !== 'idle') throw new NetworkError(this.status.error ?? 'sync_failed');
+    await this.api(account.server, account.token).deleteFarm(farm.id, confirmName);
+    await store.detachFromServer();
+    this.setStatus({ state: 'off', waiting: [], error: undefined });
   }
 
   /** The farms an account can open that aren't on this device yet. */

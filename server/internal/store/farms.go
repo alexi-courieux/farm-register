@@ -178,6 +178,44 @@ func (f F) RenameFarm(ctx context.Context, name string) error {
 	return err
 }
 
+// StoredFile is an attachment file to delete after its farm was removed.
+type StoredFile struct {
+	ID     uuid.UUID
+	SHA256 string
+}
+
+// DeleteFarm removes a farm and everything the server holds for it: the event log, attachment
+// rows, members, invitations, modules, author directory, device blocks and audit log. Run by its
+// owner's request (DELETE /v1/farms/{id}); the owner's devices keep their full copy. Returns the
+// attachment files to delete from storage once this transaction has committed.
+func (q Q) DeleteFarm(ctx context.Context, farmID uuid.UUID) ([]StoredFile, error) {
+	rows, err := q.tx.Query(ctx, "SELECT id, sha256 FROM attachments WHERE farm_id = $1", farmID)
+	if err != nil {
+		return nil, err
+	}
+	files, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (StoredFile, error) {
+		var f StoredFile
+		err := r.Scan(&f.ID, &f.SHA256)
+		return f, err
+	})
+	if err != nil {
+		return nil, err
+	}
+	for _, table := range []string{"farm_device_blocks", "audit_log", "farm_authors", "farm_modules", "attachments", "events", "invitations", "memberships"} {
+		if _, err := q.tx.Exec(ctx, "DELETE FROM "+table+" WHERE farm_id = $1", farmID); err != nil {
+			return nil, err
+		}
+	}
+	tag, err := q.tx.Exec(ctx, "DELETE FROM farms WHERE id = $1", farmID)
+	if err != nil {
+		return nil, err
+	}
+	if tag.RowsAffected() == 0 {
+		return nil, ErrNotFound
+	}
+	return files, nil
+}
+
 // SetFarmSettings sets the settings of a farm just created, outside any farm transaction.
 func (q Q) SetFarmSettings(ctx context.Context, farmID uuid.UUID, settings json.RawMessage) error {
 	_, err := q.tx.Exec(ctx, "UPDATE farms SET settings = $2 WHERE id = $1", farmID, settings)

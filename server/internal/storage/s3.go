@@ -190,6 +190,18 @@ func (s S3) Open(ctx context.Context, farmID, id uuid.UUID, sha256 string) (io.R
 	return res.Body, nil
 }
 
+func (s S3) Delete(ctx context.Context, farmID, id uuid.UUID, sha256 string) error {
+	res, err := s.do(ctx, http.MethodDelete, objectKey(farmID, id, sha256), nil, 0, emptySHA256)
+	if err != nil {
+		return err
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusNoContent && res.StatusCode != http.StatusOK && res.StatusCode != http.StatusNotFound {
+		return s3Error("delete", res)
+	}
+	return nil
+}
+
 // CreateBucket makes the bucket (tests and first-time setup on MinIO; managed services have their own console).
 func (s S3) CreateBucket(ctx context.Context) error {
 	res, err := s.do(ctx, http.MethodPut, "", http.NoBody, 0, emptySHA256)

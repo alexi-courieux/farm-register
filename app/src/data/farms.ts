@@ -21,7 +21,11 @@ export interface FarmsSnapshot {
   /** The farm that was open before "Add a farm", to go back to. */
   previousFarm?: string;
   /** Why a farm disappeared from this device (access removed on the server). */
-  notice?: { kind: 'farm_removed'; name: string };
+  /**
+   * Why a farm changed on this device: access removed on the server, or the farm removed from
+   * the server by its owner (deleted here for a member, kept on this device only for an owner).
+   */
+  notice?: { kind: 'farm_removed' | 'farm_deleted_online' | 'farm_offline'; name: string };
   /** An invitation link the app was opened with: the join screen uses it. */
   invitation?: string;
 }
@@ -155,7 +159,7 @@ export class FarmsManager {
   }
 
   /** Deletes a farm from this device (its access was removed on the server). */
-  async removeFarm(farmId: string, reason?: 'farm_removed'): Promise<void> {
+  async removeFarm(farmId: string, reason?: 'farm_removed' | 'farm_deleted_online'): Promise<void> {
     const entry = this.device.farms.find((f) => f.id === farmId);
     if (!entry) return;
     const store = await this.openStore(entry.db_key, this.device.device_id);
@@ -169,6 +173,11 @@ export class FarmsManager {
       if (farms[0]) await this.show(farms[0]);
       else await this.startNew();
     }
+  }
+
+  /** Shows a notice about a farm (see FarmsSnapshot.notice). */
+  notify(kind: NonNullable<FarmsSnapshot['notice']>['kind'], name: string): void {
+    this.set({ notice: { kind, name } });
   }
 
   dismissNotice(): void {

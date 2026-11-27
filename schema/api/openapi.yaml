@@ -152,6 +152,21 @@ paths:
           content: { application/json: { schema: { $ref: '#/components/schemas/FarmAccess' } } }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [farms]
+      summary: Remove the farm from the server, for everyone (a full owner)
+      description: |
+        Deletes everything the server holds for the farm: its event log, attachments, members,
+        invitations, modules, author directory and audit log. The owner must type the farm's
+        name. Devices keep their copy until their next connection: members' devices then delete
+        it (the farm is not found), owners' devices keep it as a farm on that device only.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/DeleteFarmRequest' } } }
+      responses:
+        '204': { description: Removed }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
     patch:
       tags: [farms]
       summary: Rename the farm or change its shared settings (farm.settings)
@@ -652,6 +667,12 @@ components:
         id: { type: string, format: uuid }
         name: { type: string, minLength: 1, maxLength: 200 }
         settings: { $ref: '#/components/schemas/FarmSettings' }
+
+    DeleteFarmRequest:
+      type: object
+      required: [confirm_name]
+      properties:
+        confirm_name: { type: string, description: "The farm's name, typed by the owner." }
 
     UpdateFarmRequest:
       type: object

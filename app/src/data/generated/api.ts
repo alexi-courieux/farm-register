@@ -30,6 +30,7 @@ export interface ApiSchemas {
   FarmAccess?: FarmAccess;
   Me?: Me;
   CreateFarmRequest?: CreateFarmRequest;
+  DeleteFarmRequest?: DeleteFarmRequest;
   UpdateFarmRequest?: UpdateFarmRequest;
   Author?: Author;
   PutAuthorRequest?: PutAuthorRequest;
@@ -215,6 +216,16 @@ export interface CreateFarmRequest {
   id: string;
   name: string;
   settings?: FarmSettings;
+}
+/**
+ * This interface was referenced by `ApiSchemas`'s JSON-Schema
+ * via the `definition` "DeleteFarmRequest".
+ */
+export interface DeleteFarmRequest {
+  /**
+   * The farm's name, typed by the owner.
+   */
+  confirm_name: string;
 }
 /**
  * Give the name, the settings or both. Settings replace the previous ones.

@@ -112,7 +112,7 @@ export interface FarmSnapshot {
   /** Events the server refused that nobody has reviewed yet (ADR 0010). */
   rejected: readonly RejectedEvent[];
   /** The server this farm syncs with, once it was put on one or joined from one. */
-  syncServer?: string;
+  syncServer?: string | undefined;
   /** Events recorded here that the server doesn't have yet. */
   pending: number;
 }
@@ -364,7 +364,8 @@ export class FarmStore {
       .map((r): RejectedEvent => ({ event: rowToEvent(r), reason: r.reason, rejected_at: r.rejected_at, ...(r.scope ? { scope: r.scope } : {}), ...(r.issues ? { issues: JSON.parse(r.issues) as RejectedEvent['issues'] } : {}) }));
     const syncServer = this.syncValue('server');
     const pending = syncServer ? (this.sql.all<{ n: number }>("SELECT count(*) AS n FROM events WHERE farm_id = ? AND sync_status = 'local'", [farmId])[0]?.n ?? 0) : 0;
-    return { authorNames, rejected, pending, ...(syncServer ? { syncServer } : {}) };
+    // Always set, also to undefined: snapshots are merged, and a farm can leave its server.
+    return { authorNames, rejected, pending, syncServer };
   }
 
   /** Rebuilds the projection from the log (the "rebuild" action in settings). */
@@ -899,6 +900,24 @@ export class FarmStore {
     const online = Boolean(this.snapshot.syncServer);
     const files = this.sql.all<{ n: number }>("SELECT count(*) AS n FROM attachments WHERE farm_id = ? AND upload_status = 'local'", [farm.id])[0]?.n ?? 0;
     return { online, events: online ? this.snapshot.pending : this.snapshot.events.length, files, rejected: this.snapshot.rejected.length };
+  }
+
+  /**
+   * The farm is no longer online (its owner removed it from the server): it becomes a farm on
+   * this device only, with everything it holds. Every entry and file is marked unsent, so putting
+   * it online again sends the whole register.
+   */
+  async detachFromServer(): Promise<void> {
+    const farm = this.requireFarm();
+    this.sql.transaction(() => {
+      for (const key of ['server', 'cursor', 'authors_sent', 'settings_dirty']) this.setSyncValue(key, undefined);
+      this.sql.run("UPDATE events SET sync_status = 'local' WHERE farm_id = ? AND sync_status = 'synced'", [farm.id]);
+      this.sql.run("UPDATE attachments SET upload_status = 'local' WHERE farm_id = ?", [farm.id]);
+      this.sql.run('DELETE FROM known_authors WHERE farm_id = ?', [farm.id]);
+    });
+    this.remoteAttachment = undefined;
+    await this.persist();
+    this.reload();
   }
 
   /** Deletes this farm's database and files from the device (access removed, or the user asked: ADR 0010). */

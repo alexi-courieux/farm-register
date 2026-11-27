@@ -178,6 +178,12 @@ type CreatedInvitation struct {
 	Token string `json:"token"`
 }
 
+// DeleteFarmRequest defines model for DeleteFarmRequest.
+type DeleteFarmRequest struct {
+	// ConfirmName The farm's name, typed by the owner.
+	ConfirmName string `json:"confirm_name"`
+}
+
 // Device defines model for Device.
 type Device struct {
 	ClientDeviceId string             `json:"client_device_id"`
@@ -491,6 +497,9 @@ type PostV1AuthEmailVerifyJSONRequestBody = EmailVerifyRequest
 
 // PostV1FarmsJSONRequestBody defines body for PostV1Farms for application/json ContentType.
 type PostV1FarmsJSONRequestBody = CreateFarmRequest
+
+// DeleteV1FarmsFarmIdJSONRequestBody defines body for DeleteV1FarmsFarmId for application/json ContentType.
+type DeleteV1FarmsFarmIdJSONRequestBody = DeleteFarmRequest
 
 // PatchV1FarmsFarmIdJSONRequestBody defines body for PatchV1FarmsFarmId for application/json ContentType.
 type PatchV1FarmsFarmIdJSONRequestBody = UpdateFarmRequest

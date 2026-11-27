@@ -136,6 +136,8 @@ export class ApiClient {
 
   createFarm = (body: { id: string; name: string; settings?: Record<string, unknown> }) => this.json<FarmAccess>('POST', '/v1/farms', body);
   getFarm = (farmId: string) => this.json<FarmAccess>('GET', this.farm(farmId));
+  /** Removes the farm from the server, for everyone (a full owner, who types the farm's name). */
+  deleteFarm = (farmId: string, confirmName: string) => this.json<void>('DELETE', this.farm(farmId), { confirm_name: confirmName });
   updateFarm = (farmId: string, body: { name?: string; settings?: Record<string, unknown> }) => this.json<unknown>('PATCH', this.farm(farmId), body);
 
   members = (farmId: string) => this.json<MembershipPeriod[]>('GET', this.farm(farmId, '/members'));

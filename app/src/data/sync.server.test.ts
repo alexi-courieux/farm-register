@@ -221,4 +221,44 @@ describe.skipIf(!SERVER)('sync with the server', () => {
     await b.wipe();
     expect(await (await a.getAttachment(ref.id))?.text()).toBe('photo A');
   });
+
+  it('removes the online farm: the owner keeps it here, members lose it, and it can go online again', async () => {
+    const owner = await ownerWithFarm();
+    const account = await signIn(owner, uniqueEmail('alex'), 'Alex');
+    await owner.sync.connectFarm(owner.store, account, owner.store.getSnapshot().currentUser!.id);
+    await owner.store.appendEvents([registeredNow()]);
+    await owner.sync.sync();
+    const farmId = owner.store.getSnapshot().farm!.id;
+    const entries = owner.store.getSnapshot().events.length;
+
+    // The owner's laptop and an employee's phone hold the farm too.
+    const laptop = await device();
+    const again = await signIn(laptop, account.email);
+    await laptop.sync.joinFarm(again, (await laptop.sync.farmsToJoin(again))[0]!);
+    const inv = await owner.sync.api(SERVER as string, account.token).invite(farmId, { role: 'employee' });
+    const phone = await device();
+    const emp = await signIn(phone, uniqueEmail('emp'), 'Sam', inv.token);
+    await phone.sync.joinFarm(emp, await phone.sync.acceptInvitation(emp, inv.token));
+
+    // The wrong name is refused; the right one removes it, and this device keeps everything.
+    await expect(owner.sync.removeOnline(owner.store, account, 'Wrong')).rejects.toMatchObject({ code: 'confirm_name_mismatch' });
+    await owner.sync.removeOnline(owner.store, account, 'La Chèvrerie');
+    expect(owner.store.getSnapshot()).toMatchObject({ syncServer: undefined, status: 'ready' });
+    expect(owner.store.getSnapshot().events).toHaveLength(entries);
+    await expect(owner.sync.api(SERVER as string, account.token).getFarm(farmId)).rejects.toMatchObject({ code: 'not_found' });
+
+    await laptop.sync.sync();
+    expect(laptop.farms.getSnapshot().notice).toEqual({ kind: 'farm_offline', name: 'La Chèvrerie' });
+    expect(laptop.farms.current!.getSnapshot()).toMatchObject({ syncServer: undefined });
+    expect(laptop.farms.current!.getSnapshot().events).toHaveLength(entries);
+
+    await phone.sync.sync();
+    expect(phone.farms.getSnapshot().notice).toEqual({ kind: 'farm_deleted_online', name: 'La Chèvrerie' });
+    expect(phone.farms.device.farms).toEqual([]);
+
+    // Online again: the whole register is sent.
+    await owner.sync.connectFarm(owner.store, account, owner.store.getSnapshot().currentUser!.id);
+    const pulled = await owner.sync.api(SERVER as string, account.token).pull(farmId, 0);
+    expect(pulled.events).toHaveLength(entries);
+  });
 });

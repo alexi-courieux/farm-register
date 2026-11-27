@@ -185,3 +185,46 @@ func TestFarmSettingsAreClosed(t *testing.T) {
 		}
 	}
 }
+
+func TestOwnerRemovesTheFarmFromTheServer(t *testing.T) {
+	h := newHarness(t, "open")
+	owner := h.signIn("owner@example.org", "phone-1", nil)
+	farm := owner.createFarm("Ferme")
+	other := owner.createFarm("Autre")
+	emp := h.invite(owner, farm, "emp@example.org", "employee", nil)
+	expectStatus(t, owner.push(farm, registration(owner, farm, goat, time.Now().Add(-time.Hour))), "accepted")
+	expectStatus(t, owner.push(other, registration(owner, other, goat, time.Now().Add(-time.Hour))), "accepted")
+	fileID := uuid.Must(uuid.NewV7()).String()
+	if res := h.request("PUT", "/v1/farms/"+farm+"/attachments/"+fileID, owner.token, "photo", "image/jpeg"); res.status != 201 {
+		t.Fatalf("upload: %d %s", res.status, res.body)
+	}
+
+	// Not an employee, and not without the farm's name.
+	if res := emp.do("DELETE", "/v1/farms/"+farm, map[string]any{"confirm_name": "Ferme"}); res.status != 403 {
+		t.Errorf("employee removing the farm: %d", res.status)
+	}
+	if res := owner.do("DELETE", "/v1/farms/"+farm, map[string]any{"confirm_name": "ferme"}); res.status != 400 || res.errorCode() != "confirm_name_mismatch" {
+		t.Errorf("wrong name: %d %s", res.status, res.body)
+	}
+	if res := owner.do("DELETE", "/v1/farms/"+farm, map[string]any{"confirm_name": "Ferme"}); res.status != 204 {
+		t.Fatalf("remove: %d %s", res.status, res.body)
+	}
+
+	// Gone for everyone; the owner's other farm is untouched.
+	for _, c := range []*client{owner, emp} {
+		if res := c.do("GET", "/v1/farms/"+farm, nil); res.status != 404 {
+			t.Errorf("farm still reachable: %d", res.status)
+		}
+	}
+	if res := owner.do("GET", "/v1/farms/"+farm+"/attachments/"+fileID, nil); res.status != 404 {
+		t.Errorf("file still reachable: %d", res.status)
+	}
+	var pulled struct{ Events []any }
+	if err := json.Unmarshal(owner.do("GET", "/v1/farms/"+other+"/events", nil).body, &pulled); err != nil || len(pulled.Events) != 1 {
+		t.Errorf("other farm's log: %v %v", pulled, err)
+	}
+	// Its id is free again: the owner can put the farm back online later.
+	if res := owner.do("POST", "/v1/farms", map[string]any{"id": farm, "name": "Ferme"}); res.status != 201 {
+		t.Errorf("put back online: %d %s", res.status, res.body)
+	}
+}

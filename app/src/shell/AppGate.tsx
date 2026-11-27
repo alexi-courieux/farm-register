@@ -23,7 +23,7 @@ function FarmRemovedNotice() {
   return (
     <div className="mx-auto max-w-5xl px-4 pt-4">
       <Notice tone="warning">
-        {t('farms.removed', { name: notice.name })}{' '}
+        {t(notice.kind === 'farm_offline' ? 'farms.offline' : notice.kind === 'farm_deleted_online' ? 'farms.deletedOnline' : 'farms.removed', { name: notice.name })}{' '}
         <Button variant="link" className="h-auto p-0" onClick={() => farms.dismissNotice()}>
           {t('farms.understood')}
         </Button>

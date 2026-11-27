@@ -109,6 +109,16 @@ func TestS3StoresAndReadsFiles(t *testing.T) {
 		t.Error("a file with the wrong digest was stored")
 	}
 
+	// Deleted (its farm was removed), twice without error.
+	for range 2 {
+		if err := s.Delete(ctx, farm, id, sum); err != nil {
+			t.Fatalf("delete: %v", err)
+		}
+	}
+	if _, err := s.Open(ctx, farm, id, sum); !errors.Is(err, storage.ErrNotFound) {
+		t.Errorf("deleted file: %v", err)
+	}
+
 	// Wrong credentials are refused at start-up.
 	bad := s
 	bad.SecretKey = "wrong"

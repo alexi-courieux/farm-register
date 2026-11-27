@@ -643,7 +643,9 @@
     "backToFarm": "Revenir à mon élevage",
     "removed": "Votre accès à {{name}} a été retiré. Ses données ont été supprimées de cet appareil.",
     "understood": "J'ai compris",
-    "switchFrom": "{{name}} : élevages sur cet appareil"
+    "switchFrom": "{{name}} : élevages sur cet appareil",
+    "offline": "{{name}} a été retiré du serveur par son exploitant. Il reste sur cet appareil, uniquement ici.",
+    "deletedOnline": "{{name}} a été retiré du serveur par son exploitant. Ses données ont été supprimées de cet appareil."
   },
   "removeFarm": {
     "title": "Retirer de cet appareil",
@@ -752,7 +754,8 @@
       "invalid_role": "Rôle inconnu.",
       "no_account": "Personne n'est connecté à cet élevage sur cet appareil.",
       "sync_failed": "Un problème est survenu pendant la synchronisation.",
-      "already_linked": "Cette personne a déjà un compte."
+      "already_linked": "Cette personne a déjà un compte.",
+      "confirm_name_mismatch": "Le nom ne correspond pas à celui de l'élevage."
     },
     "localNothingSent": "Rien n'est envoyé tant que vous ne l'avez pas choisi.",
     "localAllSent": "Tout ce que vous avez déjà saisi sera envoyé.",
@@ -781,7 +784,14 @@
     "memberIntro": "Connectez-vous avec l'adresse e-mail de votre compte pour ouvrir vos élevages.",
     "joinEmail": "Votre adresse e-mail : un code y est envoyé pour créer votre compte (ou vous y connecter).",
     "joinFarm": "Rejoindre l'élevage",
-    "alreadyMemberHelp": "Votre élevage est déjà en ligne (vous l'avez mis en ligne, ou rejoint avant) ? Pas besoin d'invitation : connectez-vous."
+    "alreadyMemberHelp": "Votre élevage est déjà en ligne (vous l'avez mis en ligne, ou rejoint avant) ? Pas besoin d'invitation : connectez-vous.",
+    "removeOnline": "Retirer la version en ligne",
+    "removeOnlineWhat": "Le serveur supprime tout ce qu'il garde de cet élevage : le registre, les photos et documents, les personnes et les invitations.",
+    "removeOnlineHere": "Ce téléphone récupère d'abord tout et garde le registre complet : l'élevage reste ici, sur cet appareil seulement.",
+    "removeOnlineMembers": "Les personnes invitées perdent l'accès, et l'élevage est supprimé de leurs appareils à leur prochaine connexion. Vos autres appareils le gardent, sur l'appareil seulement.",
+    "removeOnlineAgain": "Vous pourrez remettre l'élevage en ligne plus tard ; tout sera envoyé à nouveau.",
+    "removeOnlineConfirm": "Pour confirmer, saisissez le nom de l'élevage : {{name}}",
+    "removeOnlineButton": "Retirer la version en ligne"
   },
   "members": {
     "title": "Personnes et accès",

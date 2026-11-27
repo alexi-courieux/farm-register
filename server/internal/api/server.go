@@ -106,6 +106,7 @@ func (s *Server) Handler(web http.Handler) http.Handler {
 	}
 	farm("GET /v1/farms/{farmId}", "", s.getFarm)
 	farm("PATCH /v1/farms/{farmId}", "farm.settings", s.patchFarm)
+	farm("DELETE /v1/farms/{farmId}", "farm.settings", s.deleteFarm)
 	farm("GET /v1/farms/{farmId}/authors", "register.read", s.listAuthors)
 	farm("PUT /v1/farms/{farmId}/authors/{authorId}", "members.manage", s.putAuthor)
 	farm("GET /v1/farms/{farmId}/members", "register.read", s.listMembers)
