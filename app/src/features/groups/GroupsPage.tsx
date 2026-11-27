@@ -2,37 +2,22 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { ArrowRightLeft } from 'lucide-react';
-import { uuidv7 } from '@farm-register/core';
-import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { ActionFeedback, useAction } from '@/components/ActionFeedback';
-import { Field, PageHeader } from '@/components/form';
+import { PageHeader } from '@/components/form';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { useCan, useFarm, useFarmStore } from '@/data/farm-context';
-import { toLocalIso } from '@/data/time';
+import { useCan, useFarm } from '@/data/farm-context';
 import { animalTitle } from '@/features/animals/display';
+import { GroupForm } from './GroupForm';
 import { useGroups } from '@/shell/forms/pickers';
 
 export function GroupsPage() {
   const { t } = useTranslation();
-  const store = useFarmStore();
   const { projection, registry } = useFarm();
   const can = useCan();
   const groups = useGroups();
-  const [name, setName] = useState('');
   const created = useAction();
-
-  const create = async (e: FormEvent) => {
-    e.preventDefault();
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    const result = await store.appendEvents([{ type: 'core.subject_registered', occurred_at: toLocalIso(new Date()), subjects: [{ kind: 'group', id: uuidv7() }], payload: { name: trimmed } }]);
-    if (!result.ok) return created.fail(t('common.notAllowed'));
-    setName('');
-    created.done(t('groups.created', { name: trimmed }));
-  };
 
   return (
     <section className="space-y-6">
@@ -51,24 +36,8 @@ export function GroupsPage() {
       />
       {can('register.write') ? (
         <div className="max-w-xl">
-        <form onSubmit={create} className="flex items-end gap-2">
-          <div className="flex-1">
-            <Field label={t('groups.name')} htmlFor="group-name">
-              <Input
-                id="group-name"
-                value={name}
-                onChange={(e) => {
-                  setName(e.target.value);
-                  created.reset();
-                }}
-              />
-            </Field>
-          </div>
-          <Button type="submit" disabled={!name.trim()}>
-            {t('groups.create')}
-          </Button>
-        </form>
-        <ActionFeedback action={created} />
+          <GroupForm onSaved={(_, name) => created.done(t('groups.created', { name }))} onChange={() => created.reset()} />
+          <ActionFeedback action={created} />
         </div>
       ) : null}
 

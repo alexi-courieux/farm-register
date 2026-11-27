@@ -6,7 +6,7 @@
  * Also used to correct an existing event (which records a core.correction).
  */
 import { effectiveEvents, normalizeIdentifier, stateCheckIssues, uuidv7, type AttachmentRef, type FarmEvent, type SubjectRef, type ValidationIssue } from '@farm-register/core';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useId, useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChoiceButtons, Field, FormActions, Notice } from '@/components/form';
 import { Button } from '@/components/ui/button';
@@ -21,6 +21,7 @@ import { useWarningText } from '@/shell/Flash';
 import { addDays, daysBetween, occurredAtFor, today } from '@/data/time';
 import { AttachmentInput } from './AttachmentInput';
 import { CORE_UI } from './core-ui';
+import { WithNewGroup } from './CreateNew';
 import { FieldInput } from './FieldInput';
 import { animalTitle } from '@/features/animals/display';
 import { AnimalMultiSelect, AnimalSelect, GroupSelect } from './pickers';
@@ -60,6 +61,8 @@ export interface EventFormProps {
   /** The event to correct, with its current (already corrected) values. */
   correcting?: FarmEvent;
   onDone: (result: Extract<AppendResult, { ok: true }>) => void;
+  /** In a "New" dialog over another form: the save button stays in the dialog, and pickers offer no "New" of their own. */
+  inDialog?: boolean;
 }
 
 export function useIssueText() {
@@ -67,7 +70,7 @@ export function useIssueText() {
   return (issue: ValidationIssue) => t(`errors.${issue.code}`, { defaultValue: issue.message });
 }
 
-export function EventForm({ type, initialAnimals = [], initialValues = {}, addRowTo, initialReason = '', correcting, onDone }: EventFormProps) {
+export function EventForm({ type, initialAnimals = [], initialValues = {}, addRowTo, initialReason = '', correcting, onDone, inDialog = false }: EventFormProps) {
   const { t } = useTranslation();
   const store = useFarmStore();
   const { registry, modules, projection, events } = useFarm();
@@ -75,6 +78,8 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
   const issueText = useIssueText();
   const warningText = useWarningText();
   const info = registry?.eventType(type);
+  // Unique per form: a form in a dialog sits over another one with the same fields.
+  const uid = useId();
 
   const ui: AppUiSchema | undefined = CORE_UI[type] ?? modules.find((m) => m.id === info?.moduleId)?.uiSchemas?.[type];
   const fields = useMemo(() => (info ? formFields(info, ui) : []), [info, ui]);
@@ -214,11 +219,13 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
   /** An exit takes animals out of the herd and the register: confirm it in plain words first. */
   const submit = (e: FormEvent, next = false) => {
     e.preventDefault();
+    // A form in a dialog (a new prescription) is portalled, but React still bubbles its submit to the form below.
+    e.stopPropagation();
     if (type === 'core.exit' && !correcting && typeof values['cause'] === 'string' && values['cause']) setConfirming(true);
     else void save(next);
   };
   // "Save and next" for a run of single animals (weighing the kids one by one).
-  const offerNext = !correcting && singleAnimal && type !== 'core.exit';
+  const offerNext = !correcting && singleAnimal && type !== 'core.exit' && !inDialog;
 
   return (
     <form onSubmit={submit} className="space-y-5" noValidate>
@@ -227,8 +234,8 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
       {run?.warnings.length ? <Notice tone="warning">{t('record.warnings', { list: run.warnings.map(warningText).join(' ') })}</Notice> : null}
       {errors.length ? <Notice tone="error">{otherErrors.length ? otherErrors.map(issueText).join(' ') : t('common.fixErrors')}</Notice> : null}
 
-      <Field label={t('common.date')} htmlFor="event-date" required>
-        <Input id="event-date" type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} required />
+      <Field label={t('common.date')} htmlFor={`${uid}-date`} required>
+        <Input id={`${uid}-date`} type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} required />
       </Field>
 
       {eitherKind ? (
@@ -246,8 +253,8 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
 
       {animalRule && (!eitherKind || subjectKind === 'animal') ? (
         singleAnimal ? (
-          <Field label={t('record.animal')} htmlFor="event-animal" required error={subjectError ? issueText(subjectError) : undefined}>
-            <AnimalSelect key={round} focusOnMount={round > 0 || !initialAnimals.length} id="event-animal" value={animalIds[0] ?? ''} onChange={(v) => setAnimalIds(v ? [v] : [])} required filter={{ includeExited: !!correcting || type === 'core.movement' }} />
+          <Field label={t('record.animal')} htmlFor={`${uid}-animal`} required error={subjectError ? issueText(subjectError) : undefined}>
+            <AnimalSelect key={round} focusOnMount={round > 0 || !initialAnimals.length} id={`${uid}-animal`} value={animalIds[0] ?? ''} onChange={(v) => setAnimalIds(v ? [v] : [])} required filter={{ includeExited: !!correcting || type === 'core.movement' }} />
           </Field>
         ) : (
           <fieldset className="space-y-2">
@@ -262,8 +269,12 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
       ) : null}
 
       {kinds['group'] && !fixedSubjects && (!eitherKind || subjectKind === 'group') ? (
-        <Field label={t('record.group')} htmlFor="event-group" required>
-          <GroupSelect id="event-group" value={groupId} onChange={setGroupId} required />
+        <Field label={t('record.group')} htmlFor={`${uid}-group`} required>
+          {inDialog ? (
+            <GroupSelect id={`${uid}-group`} value={groupId} onChange={setGroupId} required />
+          ) : (
+            <WithNewGroup field={t('record.group')} onCreated={setGroupId} picker={<GroupSelect id={`${uid}-group`} value={groupId} onChange={setGroupId} required />} />
+          )}
         </Field>
       ) : null}
 
@@ -280,19 +291,19 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
       ) : null}
 
       {fields.filter((f) => !f.ui.subjectKind || f.ui.subjectKind === (eitherKind ? subjectKind : currentSubjects[0]?.kind)).map((f) => (
-        <FieldInput key={f.name} eventType={type} field={f} value={values[f.name]} onChange={(v: FormValue) => setValues((prev) => ({ ...prev, [f.name]: v }))} error={fieldError(f.name)} hiddenValues={hidden[f.name]} values={values} eventDate={date} />
+        <FieldInput key={f.name} eventType={type} field={f} value={values[f.name]} onChange={(v: FormValue) => setValues((prev) => ({ ...prev, [f.name]: v }))} error={fieldError(f.name)} hiddenValues={hidden[f.name]} values={values} eventDate={date} noCreate={inDialog} />
       ))}
 
       {correcting ? (
-        <Field label={t('record.correctReason')} htmlFor="correct-reason" required>
+        <Field label={t('record.correctReason')} htmlFor={`${uid}-reason`} required>
           <ReasonChips onPick={setReason} />
-          <Textarea id="correct-reason" value={reason} onChange={(e) => setReason(e.target.value)} required rows={2} />
+          <Textarea id={`${uid}-reason`} value={reason} onChange={(e) => setReason(e.target.value)} required rows={2} />
         </Field>
       ) : (
         <AttachmentInput files={files} onChange={setFiles} />
       )}
 
-      <FormActions>
+      <FormActions sticky={!inDialog}>
         <Button type="submit" size="lg" disabled={busy || (!!correcting && !reason.trim())}>
           {t('common.save')}
         </Button>

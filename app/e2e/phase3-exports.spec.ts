@@ -27,7 +27,7 @@ test('phase 3: print the register and download its tables', async ({ page }) => 
   await openAnimal(page, 'Blanchette');
   await page.getByRole('link', { name: 'Exit (sale, death…)' }).click();
   await page.getByLabel('Cause').selectOption({ label: 'Sale' });
-  await page.getByLabel('Contact').selectOption({ label: 'Martin · 87654321' });
+  await page.getByLabel('Contact', { exact: true }).selectOption({ label: 'Martin · 87654321' });
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByRole('button', { name: 'Confirm the exit' }).click();
   await expect(page.getByText('Exit (sale, death…) saved on this phone.')).toBeVisible();

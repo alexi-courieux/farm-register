@@ -197,7 +197,8 @@
     "line1": "Address",
     "postalCode": "Postal code",
     "city": "Town",
-    "added": "{{name}} added to contacts"
+    "added": "{{name}} added to contacts",
+    "moreDetails": "More details (holding, phone, address)"
   },
   "record": {
     "title": "Record",
@@ -504,7 +505,16 @@
     "added_other": "Added: {{name}} ({{count}} animals)",
     "already": "Already in the list: {{name}}",
     "notFound": "No animal with this number: {{query}}",
-    "tapOne": "Several animals match {{query}}: tap the right one."
+    "tapOne": "Several animals match {{query}}: tap the right one.",
+    "new": "New",
+    "newContactFor": "New contact for: {{field}}",
+    "newGroupFor": "New group for: {{field}}",
+    "newHelp": "It will be picked in your form. Nothing you typed is lost.",
+    "newPrescription": "New prescription",
+    "created": "{{name}} added and picked.",
+    "prescriptionName": "Prescription from {{name}}",
+    "discardTitle": "Leave without saving? What you typed here will be lost.",
+    "discard": "Leave without saving"
   },
   "reasons": {
     "typo": "Typing error",

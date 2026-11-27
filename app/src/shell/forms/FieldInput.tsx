@@ -11,6 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useFarm } from '@/data/farm-context';
 import { addDays } from '@/data/time';
 import { useLabels } from '@/lib/labels';
+import { WithNewGroup, WithNewParty, WithNewPrescription } from './CreateNew';
 import { AnimalSelect, GroupSelect, PartySelect, PrescriptionSelect } from './pickers';
 import { resolve, type FormField, type FormValue, type FormValues } from './schema';
 
@@ -26,9 +27,11 @@ interface Props {
   values?: FormValues;
   /** The event's date (YYYY-MM-DD), for `daysAfter` fields. */
   eventDate?: string;
+  /** No "New" beside pickers: the form is itself in a "New" dialog (no dialog over a dialog over a form). */
+  noCreate?: boolean;
 }
 
-export function FieldInput({ eventType, field, value, onChange, error, hiddenValues = [], values = {}, eventDate }: Props) {
+export function FieldInput({ eventType, field, value, onChange, error, hiddenValues = [], values = {}, eventDate, noCreate = false }: Props) {
   const { t } = useTranslation();
   const labels = useLabels();
   const { registry } = useFarm();
@@ -40,9 +43,16 @@ export function FieldInput({ eventType, field, value, onChange, error, hiddenVal
 
   let control;
   if (ui.widget === 'animal') control = <AnimalSelect id={id} value={str} onChange={set} filter={{ includeExited: true }} />;
-  else if (ui.widget === 'party') control = <PartySelect id={id} value={str} onChange={set} roles={ui.partyRoles} />;
-  else if (ui.widget === 'group') control = <GroupSelect id={id} value={str} onChange={set} />;
-  else if (ui.widget === 'prescription') control = <PrescriptionSelect id={id} value={str} onChange={set} />;
+  else if (ui.widget === 'party') {
+    const picker = <PartySelect id={id} value={str} onChange={set} roles={ui.partyRoles} />;
+    control = noCreate ? picker : <WithNewParty field={label} roles={ui.partyRoles} onCreated={set} picker={picker} />;
+  } else if (ui.widget === 'group') {
+    const picker = <GroupSelect id={id} value={str} onChange={set} />;
+    control = noCreate ? picker : <WithNewGroup field={label} onCreated={set} picker={picker} />;
+  } else if (ui.widget === 'prescription') {
+    const picker = <PrescriptionSelect id={id} value={str} onChange={set} />;
+    control = noCreate ? picker : <WithNewPrescription onCreated={set} picker={picker} />;
+  }
   else if (ui.widget === 'species' || ui.widget === 'breed') {
     const species = typeof values['species'] === 'string' ? values['species'] : '';
     const options =

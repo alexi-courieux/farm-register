@@ -92,7 +92,7 @@ test('phase 2: a goat herd recorded offline', async ({ page, context }) => {
     await page.goto('/record?type=core.group_assigned');
     await page.getByRole('checkbox', { name: /Blanchette/ }).check();
     await page.getByRole('combobox', { name: 'Group', exact: true }).selectOption({ label: 'Dry' });
-    await page.getByLabel('From group').selectOption({ label: 'Milking' });
+    await page.getByLabel('From group', { exact: true }).selectOption({ label: 'Milking' });
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Blanchette' })).toBeVisible();
 
@@ -148,7 +148,7 @@ test('phase 2: a goat herd recorded offline', async ({ page, context }) => {
     await openAnimal(page, 'Noisette');
     await page.getByRole('link', { name: 'Exit (sale, death…)' }).click();
     await page.getByLabel('Cause').selectOption({ label: 'Sale' });
-    await page.getByLabel('Contact').selectOption({ label: 'Martin · 87654321' });
+    await page.getByLabel('Contact', { exact: true }).selectOption({ label: 'Martin · 87654321' });
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('dialog')).toContainText('Mark 1 animal as "Sale"');
     await page.getByRole('button', { name: 'Confirm the exit' }).click();
@@ -209,7 +209,7 @@ test('phase 2: a goat herd recorded offline', async ({ page, context }) => {
     await showOut.uncheck();
     await expect(page.getByRole('checkbox', { name: /Noisette/ })).toBeVisible();
     await expect(page.getByRole('checkbox', { name: /Clochette/ })).toBeVisible();
-    await page.getByLabel('Contact').selectOption({ label: 'Martin · 87654321' });
+    await page.getByLabel('Contact', { exact: true }).selectOption({ label: 'Martin · 87654321' });
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Noisette' })).toBeVisible();
     await expect(page.getByText('Left', { exact: true })).toHaveCount(0);

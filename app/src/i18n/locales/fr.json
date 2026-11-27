@@ -197,7 +197,8 @@
     "line1": "Adresse",
     "postalCode": "Code postal",
     "city": "Commune",
-    "added": "Contact ajouté : {{name}}"
+    "added": "Contact ajouté : {{name}}",
+    "moreDetails": "Plus de détails (exploitation, téléphone, adresse)"
   },
   "record": {
     "title": "Noter",
@@ -504,7 +505,16 @@
     "added_other": "Ajouté : {{name}} ({{count}} animaux)",
     "already": "Déjà dans la liste : {{name}}",
     "notFound": "Aucun animal avec ce numéro : {{query}}",
-    "tapOne": "Plusieurs animaux correspondent à {{query}} : touchez le bon."
+    "tapOne": "Plusieurs animaux correspondent à {{query}} : touchez le bon.",
+    "new": "Nouveau",
+    "newContactFor": "Nouveau contact pour : {{field}}",
+    "newGroupFor": "Nouveau lot pour : {{field}}",
+    "newHelp": "Il sera choisi dans votre saisie. Rien de ce que vous avez tapé n'est perdu.",
+    "newPrescription": "Nouvelle ordonnance",
+    "created": "{{name}} est maintenant dans le formulaire.",
+    "prescriptionName": "Ordonnance de {{name}}",
+    "discardTitle": "Quitter sans enregistrer ? Ce que vous avez tapé ici sera perdu.",
+    "discard": "Quitter sans enregistrer"
   },
   "reasons": {
     "typo": "Erreur de saisie",
