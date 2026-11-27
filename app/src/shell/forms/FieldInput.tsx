@@ -29,7 +29,11 @@ interface Props {
   values?: FormValues;
   /** The event's date (YYYY-MM-DD), for `daysAfter` fields. */
   eventDate?: string;
-  /** No "New" beside pickers: the form is itself in a "New" dialog (no dialog over a dialog over a form). */
+  /**
+   * The form is itself in a "New" dialog: no "New" beside its pickers, to keep dialogs from
+   * piling up, except for contacts (only the right roles are offered: with no vet yet, a
+   * prescription would be stuck).
+   */
   noCreate?: boolean;
   /** The form's animals, for what is created from it (a prescription for the treated animals). */
   animalIds?: string[];
@@ -53,7 +57,7 @@ export function FieldInput({ eventType, field, value, onChange, error, hiddenVal
   if (ui.widget === 'animal') control = <AnimalSelect noCreate={noCreate} id={id} value={str} onChange={set} filter={{ includeExited: true }} />;
   else if (ui.widget === 'party') {
     const picker = <PartySelect id={id} value={str} onChange={set} roles={ui.partyRoles} />;
-    control = noCreate ? picker : <WithNewParty field={label} roles={ui.partyRoles} onCreated={set} picker={picker} />;
+    control = <WithNewParty field={label} roles={ui.partyRoles} onCreated={set} picker={picker} />;
   } else if (ui.widget === 'group') {
     const picker = <GroupSelect id={id} value={str} onChange={set} />;
     control = noCreate ? picker : <WithNewGroup field={label} onCreated={set} picker={picker} />;

@@ -79,21 +79,29 @@ test('create a missing contact, group, prescription or animal from the event for
     await page.getByRole('textbox', { name: 'Date', exact: true }).fill(day);
     await page.getByLabel('Product').fill('Oxytetracycline');
     await page.getByRole('button', { name: 'New prescription' }).click();
-    const dialog = page.getByRole('dialog');
+    const dialog = page.getByRole('dialog', { name: 'New prescription' });
     await expect(dialog.getByRole('checkbox', { name: /Blanchette/ })).toBeChecked();
     await expect(dialog.getByRole('textbox', { name: 'Date', exact: true })).toHaveValue(day);
-    // No "New" in a form that is itself in a dialog.
-    await expect(dialog.getByRole('button', { name: /^New contact/ })).toHaveCount(0);
     // Only vets are offered; picking one fills in the vet's name.
     const vet = dialog.getByLabel('Vet', { exact: true });
     await expect(vet.locator('option')).toHaveText(['Choose…', 'Dr Roux']);
     await vet.selectOption({ label: 'Dr Roux' });
     await expect(dialog.getByLabel("Vet's name")).toHaveValue('Dr Roux');
+    // Another vet, created over the prescription: picked, and its name follows.
+    await dialog.getByRole('button', { name: 'New contact for: Vet' }).click();
+    const contact = page.getByRole('dialog', { name: 'Add a contact' });
+    await expect(contact.getByRole('checkbox', { name: 'Vet' })).toBeChecked();
+    await contact.getByLabel('Name').fill('Dr Blanc');
+    await contact.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(contact).toBeHidden();
+    await expect(dialog).toBeVisible();
+    await expect(vet.locator('option:checked')).toHaveText('Dr Blanc');
+    await expect(dialog.getByLabel("Vet's name")).toHaveValue('Dr Blanc');
     await dialog.getByLabel('Product').fill('Oxytetracycline');
     await dialog.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByLabel('Product')).toHaveValue('Oxytetracycline');
-    await expect(page.getByLabel('Prescription', { exact: true }).locator('option:checked')).toContainText('Dr Roux · Oxytetracycline');
+    await expect(page.getByLabel('Prescription', { exact: true }).locator('option:checked')).toContainText('Dr Blanc · Oxytetracycline');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Blanchette' })).toBeVisible();
   });

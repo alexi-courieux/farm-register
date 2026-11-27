@@ -174,7 +174,8 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
 
   /** A contact picked: its name goes into the `nameTo` field, unless something else was typed there. */
   const partyName = (id: FormValue) => {
-    const p = typeof id === 'string' && id ? projection?.subjects.get(id) : undefined;
+    // The store's latest state: a contact just created in a "New" dialog isn't in this render's yet.
+    const p = typeof id === 'string' && id ? store.getSnapshot().projection?.subjects.get(id) : undefined;
     return p?.kind === 'party' ? p.name : '';
   };
   const withName = (nameTo: string | undefined, prev: FormValues, name: string, v: FormValue): FormValues => {
