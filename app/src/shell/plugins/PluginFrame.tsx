@@ -97,7 +97,7 @@ export function PluginFrame({ manifest, entry, code, title }: { manifest: Module
   return (
     <div className="space-y-3">
       {toast ? <Notice tone={toast.tone}>{toast.message}</Notice> : null}
-      <iframe ref={frame} title={title} sandbox="allow-scripts" referrerPolicy="no-referrer" srcDoc={documentFor(code, theme)} className="w-full rounded-md border bg-background" style={{ height }} />
+      <iframe ref={frame} title={title} sandbox="allow-scripts" referrerPolicy="no-referrer" srcDoc={documentFor(code, theme)} className="w-full rounded-xl border bg-background" style={{ height }} />
     </div>
   );
 }

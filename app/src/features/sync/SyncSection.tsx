@@ -8,6 +8,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { useConfirm } from '@/components/ConfirmDialog';
 import { CheckboxRow, Field, Notice, PageHeader } from '@/components/form';
 import { BackgroundSync, backgroundSyncAvailable } from '@/data/background-sync';
 import { Button } from '@/components/ui/button';
@@ -81,6 +82,7 @@ export function SyncSection() {
   const [connecting, setConnecting] = useState(false);
   const [connected, setConnected] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
   const owner = can('farm.settings') && can('members.manage');
 
   if (!syncServer) {
@@ -129,10 +131,10 @@ export function SyncSection() {
             ? t('sync.state.pending', { count: pending })
             : t('sync.state.synced');
 
-  const removeAccount = (a: Account) => {
+  const removeAccount = async (a: Account) => {
     const own = accounts.length === 1 && pending > 0;
     const text = own ? t('sync.removeAccountConfirmPending', { name: a.display_name || a.email, count: pending }) : t('sync.removeAccountConfirm', { name: a.display_name || a.email });
-    if (window.confirm(text)) void sync.signOut(a);
+    if (await confirm({ title: t('sync.removeAccount'), text, action: t('sync.removeAccount'), destructive: true })) void sync.signOut(a);
   };
 
   return (
@@ -181,7 +183,7 @@ export function SyncSection() {
               <span className="block font-medium">{a.display_name || a.email}</span>
               <span className="block text-sm text-muted-foreground">{a.email}</span>
             </span>
-            <Button variant="outline" onClick={() => removeAccount(a)}>
+            <Button variant="destructive-outline" onClick={() => void removeAccount(a)}>
               {t('sync.removeAccount')}
             </Button>
           </li>
@@ -205,6 +207,7 @@ export function SyncSection() {
         </div>
       )}
       <RemoveOnline />
+      {confirmDialog}
     </div>
   );
 }

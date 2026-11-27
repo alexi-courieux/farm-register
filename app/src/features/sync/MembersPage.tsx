@@ -8,8 +8,9 @@
 import { ROLES } from '@farm-register/core';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useConfirm } from '@/components/ConfirmDialog';
 import { ActionFeedback, useAction } from '@/components/ActionFeedback';
-import { Field, NativeSelect, Notice, PageHeader } from '@/components/form';
+import { Field, FormActions, NativeSelect, Notice, PageHeader } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { FarmDevice, Invitation, MembershipPeriod } from '@/data/api';
@@ -45,6 +46,7 @@ function currentMembers(periods: readonly MembershipPeriod[], now = Date.now()):
 
 export function MembersPage() {
   const { t, i18n } = useTranslation();
+  const [confirm, confirmDialog] = useConfirm();
   const sync = useSyncEngine();
   const account = useCurrentAccount();
   const errorText = useApiErrorText();
@@ -130,6 +132,7 @@ export function MembersPage() {
 
   return (
     <div className="max-w-2xl space-y-4">
+      {confirmDialog}
       <PageHeader title={t('members.title')} />
       <Notice>{t('members.needsNetwork')}</Notice>
 
@@ -163,9 +166,11 @@ export function MembersPage() {
           <Field label={t('common.labelOptional', { label: t('members.until') })} htmlFor="invite-until" help={t('members.untilHelp')}>
             <Input id="invite-until" type="date" value={invite.until} onChange={(e) => setInvite({ ...invite, until: e.target.value })} />
           </Field>
-          <Button type="submit" disabled={busy}>
-            {invite.email.trim() ? t('members.sendInvitation') : t('members.makeLink')}
-          </Button>
+          <FormActions sticky={false}>
+            <Button type="submit" size="lg" disabled={busy}>
+              {invite.email.trim() ? t('members.sendInvitation') : t('members.makeLink')}
+            </Button>
+          </FormActions>
         </form>
         {link ? (
           <div className="space-y-2 rounded-xl border bg-secondary p-3">
@@ -230,8 +235,8 @@ export function MembersPage() {
                   <Button
                     variant="outline"
                     disabled={busy}
-                    onClick={() => {
-                      if (d.blocked || window.confirm(t('members.blockConfirm'))) void act('devices', () => client.blockDevice(farmId, d.id, !d.blocked), d.blocked ? t('members.unblocked') : t('members.blockedDone'));
+                    onClick={async () => {
+                      if (d.blocked || (await confirm({ title: t('members.block'), text: t('members.blockConfirm'), action: t('members.block'), destructive: true }))) void act('devices', () => client.blockDevice(farmId, d.id, !d.blocked), d.blocked ? t('members.unblocked') : t('members.blockedDone'));
                     }}
                   >
                     {d.blocked ? t('members.unblock') : t('members.block')}
@@ -247,12 +252,14 @@ export function MembersPage() {
 
 function MemberRow({ member, self, busy, onSave, onRemove }: { member: Member; self: boolean; busy: boolean; onSave: (role: string, until?: string) => Promise<void>; onRemove: () => Promise<void> }) {
   const { t, i18n } = useTranslation();
+  const [confirm, confirmDialog] = useConfirm();
   const showDate = (iso?: string) => (iso ? new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: 'medium' }).format(new Date(iso)) : '');
   const [role, setRole] = useState(member.current.role);
   const [until, setUntil] = useState(dayOf(member.current.valid_until));
   const changed = role !== member.current.role || until !== dayOf(member.current.valid_until);
   return (
     <li className="space-y-2 py-3">
+      {confirmDialog}
       <div>
         <span className="block font-medium">
           {member.name}
@@ -282,10 +289,10 @@ function MemberRow({ member, self, busy, onSave, onRemove }: { member: Member; s
             {t('common.save')}
           </Button>
           <Button
-            variant="outline"
+            variant="destructive-outline"
             disabled={busy}
-            onClick={() => {
-              if (window.confirm(t('members.removeConfirm', { name: member.name }))) void onRemove();
+            onClick={async () => {
+              if (await confirm({ title: t('members.remove'), text: t('members.removeConfirm', { name: member.name }), action: t('members.remove'), destructive: true })) void onRemove();
             }}
           >
             {t('members.remove')}

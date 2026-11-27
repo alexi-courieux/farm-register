@@ -189,8 +189,8 @@ test('phase 6: owner, employee and vet on three devices', async ({ page: owner, 
 
   await test.step("a removed member's copy is deleted at the next connection", async () => {
     await owner.goto('/members');
-    owner.once('dialog', (d) => void d.accept());
     await owner.getByRole('listitem').filter({ hasText: 'Sam' }).getByRole('button', { name: 'Remove' }).click();
+    await owner.getByRole('dialog').getByRole('button', { name: 'Remove', exact: true }).click();
     await expect(owner.getByText('Sam no longer has access to the farm.')).toBeVisible();
     // The sync deletes the farm from Sam's browser, settings page included.
     await go(sam, 'Settings');

@@ -143,8 +143,8 @@ test('phase 3: find animals and record a run of them', async ({ page }) => {
     await expect(page.getByRole('link', { name: 'Record: Booster for 2 animals (enterotoxaemia)' })).toHaveAttribute('href', /type=core\.vaccination&animals=.+%2C.+&disease=enterotoxaemia&product=Coglavax/);
 
     // Removing several at once asks first: it is for everyone on the farm.
-    page.once('dialog', (dialog) => void dialog.accept());
     await page.getByRole('button', { name: 'Remove all 2 from the list: Booster for 2 animals (enterotoxaemia)' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Remove from list' }).click();
     await expect(row).toHaveCount(0);
     await expect(page.getByText("Removed from everyone's To do: Booster for 2 animals (enterotoxaemia)")).toBeVisible();
     await page.getByRole('button', { name: 'Undo' }).click();

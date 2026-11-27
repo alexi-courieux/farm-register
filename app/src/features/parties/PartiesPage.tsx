@@ -6,7 +6,7 @@ import { uuidv7, type PartyState, type ValidationIssue } from '@farm-register/co
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionFeedback, useAction } from '@/components/ActionFeedback';
-import { Field, Notice, PageHeader } from '@/components/form';
+import { Field, FormActions, Notice, PageHeader } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useCan, useFarmStore } from '@/data/farm-context';
@@ -100,9 +100,11 @@ export function PartiesPage() {
                 </Field>
               </div>
             </div>
-            <Button type="submit" size="lg" disabled={!form.name.trim() || !form.roles.length}>
-              {t('common.save')}
-            </Button>
+            <FormActions sticky={false}>
+              <Button type="submit" size="lg" disabled={!form.name.trim() || !form.roles.length}>
+                {t('common.save')}
+              </Button>
+            </FormActions>
           </form>
         </details>
       ) : null}

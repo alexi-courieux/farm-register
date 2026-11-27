@@ -9,7 +9,7 @@
  */
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Field, Notice } from '@/components/form';
+import { Field, FormActions, Notice } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { normalizeServerUrl, type FarmAccess } from '@/data/api';
@@ -168,12 +168,14 @@ export function JoinFarm({ invitation: initialInvitation = '' }: { invitation?: 
         <Input id="join-invitation" value={input} onChange={(e) => setInput(e.target.value)} autoComplete="off" autoCapitalize="off" spellCheck={false} />
       </Field>
       <ServerField key={parsed.server ?? defaultServer} value={server} onChange={setTypedServer} />
-      <Button type="submit" size="lg" className="w-full" disabled={!parsed.token}>
-        {t('sync.continue')}
-      </Button>
+      <FormActions sticky={false}>
+        <Button type="submit" size="lg" disabled={!parsed.token}>
+          {t('sync.continue')}
+        </Button>
+      </FormActions>
       <div className="space-y-2 border-t pt-4">
         <p className="text-sm text-muted-foreground">{t('sync.alreadyMemberHelp')}</p>
-        <Button type="button" variant="outline" size="lg" className="w-full" onClick={() => setStep('member')}>
+        <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={() => setStep('member')}>
           {t('sync.alreadyMember')}
         </Button>
       </div>

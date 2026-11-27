@@ -132,7 +132,11 @@ export function ChoiceButtons({
  *   is always under the thumb, even on a long form. The main action is the wider one.
  * - Wider screens: a row at the end of the form, the main action on the left where the eye
  *   lands after the last field.
- * Destructive actions never go here; they get their own confirmation.
+ * Short forms (a few fields, in a settings card, or on a screen without the tab bar) pass
+ * `sticky={false}`: same row, at the end of the form. The main action is `size="lg"`, the others
+ * the normal size. Exception: one field and its button on one line (Find, a new group's name)
+ * use a normal-size button, level with the field.
+ * Destructive actions never go here; they get their own confirmation (Cancel, then the action).
  */
 export function FormActions({ children, sticky = true }: { children: ReactNode; sticky?: boolean }) {
   return (

@@ -5,7 +5,7 @@ import { ROLES } from '@farm-register/core';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionFeedback, useAction } from '@/components/ActionFeedback';
-import { CheckboxRow, ChoiceButtons, Field, NativeSelect, PageHeader } from '@/components/form';
+import { CheckboxRow, ChoiceButtons, Field, FormActions, NativeSelect, PageHeader } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -118,12 +118,12 @@ export function SettingsPage() {
             <Field label={t('settings.holder')} htmlFor="farm-holder">
               <Input id="farm-holder" value={farmForm.holder} onChange={(e) => editFarm({ holder: e.target.value })} />
             </Field>
-            <div className="flex flex-wrap items-center gap-3">
-              <Button type="submit" className="min-w-28" disabled={farmSave.busy}>
+            <FormActions sticky={false}>
+              <Button type="submit" size="lg" disabled={farmSave.busy}>
                 {t('common.save')}
               </Button>
-              <ActionFeedback action={farmSave} />
-            </div>
+            </FormActions>
+            <ActionFeedback action={farmSave} />
           </form>
         </Section>
       ) : null}
@@ -185,12 +185,12 @@ export function SettingsPage() {
             <Field label={t('common.labelOptional', { label: t('users.pin') })} htmlFor="user-pin" help={t('setup.pinHelp')}>
               <Input id="user-pin" type="password" inputMode="numeric" autoComplete="new-password" value={user.pin} onChange={(e) => editUser({ pin: e.target.value })} />
             </Field>
-            <div className="flex flex-wrap items-center gap-3">
-              <Button type="submit" className="min-w-28" disabled={!user.name.trim() || userAdd.busy}>
+            <FormActions sticky={false}>
+              <Button type="submit" size="lg" disabled={!user.name.trim() || userAdd.busy}>
                 {t('common.add')}
               </Button>
-              <ActionFeedback action={userAdd} />
-            </div>
+            </FormActions>
+            <ActionFeedback action={userAdd} />
           </form>
         ) : null}
       </Section>

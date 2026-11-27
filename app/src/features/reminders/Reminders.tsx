@@ -12,6 +12,7 @@ import { ChevronDownIcon } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
+import { useConfirm } from '@/components/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import { useCan, useFarm, useFarmStore } from '@/data/farm-context';
 import { addDays, today } from '@/data/time';
@@ -112,6 +113,7 @@ function ReminderLink({ r, label }: { r: Reminder; label: string }) {
 
 export function RemindersList() {
   const { t } = useTranslation();
+  const [confirm, confirmDialog] = useConfirm();
   const store = useFarmStore();
   const { projection, registry } = useFarm();
   const labels = useLabels();
@@ -130,7 +132,7 @@ export function RemindersList() {
 
   const remove = async (list: readonly Reminder[], label: string) => {
     // Several at once hides them for everyone: say so first.
-    if (list.length > 1 && !window.confirm(t('reminders.removeAllConfirm', { count: list.length, what: label }))) return;
+    if (list.length > 1 && !(await confirm({ title: t('reminders.remove'), text: t('reminders.removeAllConfirm', { count: list.length, what: label }), action: t('reminders.remove') }))) return;
     setFailed(false);
     const result = await store.markRemindersDone(list.filter(canMarkReminder));
     if (result.ok) setJustDone({ events: result.events, text: label });
@@ -263,6 +265,7 @@ export function RemindersList() {
 
   return (
     <div className="space-y-2">
+      {confirmDialog}
       <h2 className="text-lg font-semibold">{t('reminders.title')}</h2>
       {failed ? (
         <p role="alert" className="text-sm font-medium text-destructive">

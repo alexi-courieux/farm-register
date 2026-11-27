@@ -8,6 +8,7 @@
 import { authorizeEvent } from '@farm-register/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useConfirm } from '@/components/ConfirmDialog';
 import { Notice, PageHeader } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { useEventsById, useFarm, useFarmStore } from '@/data/farm-context';
@@ -18,6 +19,7 @@ import { useLabels } from '@/lib/labels';
 
 export function ReviewPage() {
   const { t } = useTranslation();
+  const [confirm, confirmDialog] = useConfirm();
   const store = useFarmStore();
   const labels = useLabels();
   const { rejected, currentUser, registry, projection } = useFarm();
@@ -54,6 +56,7 @@ export function ReviewPage() {
 
   return (
     <div className="max-w-2xl space-y-4">
+      {confirmDialog}
       <PageHeader title={t('review.title')} />
       <p className="text-muted-foreground">{t('review.intro')}</p>
       {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
@@ -79,8 +82,8 @@ export function ReviewPage() {
               ) : null}
               <Button
                 variant="outline"
-                onClick={() => {
-                  if (window.confirm(t('review.dismissConfirm'))) void store.dismissRejection(r.event.id);
+                onClick={async () => {
+                  if (await confirm({ title: t('review.dismiss'), text: t('review.dismissConfirm'), action: t('review.dismiss'), destructive: true })) void store.dismissRejection(r.event.id);
                 }}
               >
                 {t('review.dismiss')}

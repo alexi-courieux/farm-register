@@ -60,8 +60,9 @@ export const dairyModule = defineModule({
       // One animal after another: keep the milking and destination, empty the litres.
       clearOnNext: ['volume_l', 'note', 'animal_count'],
       forSex: 'female',
+      icon: 'milk',
     },
-    'dairy.lactation_started': { forSex: 'female' },
+    'dairy.lactation_started': { forSex: 'female', icon: 'drop' },
   },
   // Milk from an animal under milk withdrawal must not go to the tank (the treatment's
   // withdrawal end date, recorded with it).
@@ -154,6 +155,7 @@ export const dairyModule = defineModule({
       {
         id: 'milk',
         title: 'tab.milk',
+        icon: 'milk',
         record: { kind: 'milk' },
         columns: [
           { field: 'last_l', label: 'field.last_l', format: 'number' },
@@ -163,7 +165,7 @@ export const dairyModule = defineModule({
         ],
       },
     ],
-    codeTabs: [{ id: 'curve', title: 'tab.curve', entry: 'curve' }],
+    codeTabs: [{ id: 'curve', title: 'tab.curve', entry: 'curve', icon: 'chart' }],
   },
   i18n: {
     en: {

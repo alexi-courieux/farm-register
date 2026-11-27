@@ -7,7 +7,7 @@
  */
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CheckboxRow, Field, NativeSelect, Notice } from '@/components/form';
+import { CheckboxRow, Field, FormActions, NativeSelect, Notice } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useFarmStore } from '@/data/farm-context';
@@ -109,9 +109,11 @@ export function SetupPage({ invitation }: { invitation?: string } = {}) {
         <Field label={t('common.labelOptional', { label: t('setup.pin') })} htmlFor="setup-pin" help={t('setup.pinHelp')}>
           <Input id="setup-pin" type="password" inputMode="numeric" pattern="\d{4,8}" autoComplete="new-password" value={form.pin} onChange={(e) => set({ pin: e.target.value })} />
         </Field>
-        <Button type="submit" size="lg" className="w-full" disabled={busy || !form.name.trim() || !form.owner.trim()}>
-          {t('setup.submit')}
-        </Button>
+        <FormActions sticky={false}>
+          <Button type="submit" size="lg" disabled={busy || !form.name.trim() || !form.owner.trim()}>
+            {t('setup.submit')}
+          </Button>
+        </FormActions>
       </form>
       <section className="space-y-2 border-t pt-6">
         <h2 className="text-lg font-semibold">{t('backup.restoreTitle')}</h2>

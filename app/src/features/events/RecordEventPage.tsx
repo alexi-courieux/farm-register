@@ -35,7 +35,7 @@ export function RecordEventPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const labels = useLabels();
-  const { events, projection } = useFarm();
+  const { events, projection, modules } = useFarm();
   const types = useRecordableTypes();
   const type = params.get('type');
   const animal = params.get('animal') ?? undefined;
@@ -101,7 +101,7 @@ export function RecordEventPage() {
         {types.length === 0 ? <Notice>{t('record.noTypes')}</Notice> : null}
         <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {types.map((ty) => {
-            const Icon = eventTypeIcon(ty);
+            const Icon = eventTypeIcon(ty, modules);
             return (
               <li key={ty}>
                 <Button asChild variant="outline" size="lg" className="min-h-16 w-full justify-start gap-3 whitespace-normal text-left">

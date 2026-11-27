@@ -4,7 +4,7 @@
 /** Shared farm phone: pick who is recording (with a PIN if they set one), so each entry gets the right author. */
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Field, Notice } from '@/components/form';
+import { Field, FormActions, Notice } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useFarm, useFarmStore } from '@/data/farm-context';
@@ -45,14 +45,14 @@ export function WhoIsRecording() {
           <Field label={t('users.pin')} htmlFor="pin">
             <Input id="pin" type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value)} className="text-lg" />
           </Field>
-          <div className="flex gap-2">
-            <Button type="submit" size="lg" className="flex-1" disabled={!pin}>
+          <FormActions sticky={false}>
+            <Button type="submit" size="lg" disabled={!pin}>
               {t('users.continue')}
             </Button>
-            <Button type="button" variant="outline" size="lg" onClick={() => setChosen(undefined)}>
+            <Button type="button" variant="outline" onClick={() => setChosen(undefined)}>
               {t('common.back')}
             </Button>
-          </div>
+          </FormActions>
         </form>
       ) : (
         <ul className="space-y-2">

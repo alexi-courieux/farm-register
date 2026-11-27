@@ -64,7 +64,7 @@ export function GroupsPage() {
               />
             </Field>
           </div>
-          <Button type="submit" size="lg" disabled={!name.trim()}>
+          <Button type="submit" disabled={!name.trim()}>
             {t('groups.create')}
           </Button>
         </form>

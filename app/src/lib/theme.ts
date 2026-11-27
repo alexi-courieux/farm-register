@@ -6,6 +6,7 @@
  * the office), not of the farm: kept in local storage, never in the event log. "system" follows
  * the phone's own dark mode. index.html applies the same rule before the first paint.
  */
+import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { useSyncExternalStore } from 'react';
 
 export type ThemePref = 'system' | 'light' | 'dark';
@@ -34,6 +35,12 @@ function apply() {
   const theme = resolveTheme();
   document.documentElement.classList.toggle('dark', theme === 'dark');
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLOR[theme]);
+  // Android/iOS: the clock and battery icons follow the app's theme, not the phone's, so they
+  // stay readable when someone forces dark on a light phone. "Dark" means light icons. The
+  // bar's background is the page's own (body::before in index.css).
+  if (Capacitor.isNativePlatform()) {
+    void SystemBars.setStyle({ style: theme === 'dark' ? SystemBarsStyle.Dark : SystemBarsStyle.Light }).catch(() => undefined);
+  }
   for (const listener of listeners) listener();
 }
 

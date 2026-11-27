@@ -18,6 +18,40 @@ export type JsonValue = JsonPrimitive | JsonValue[] | { [key: string]: JsonValue
 /** A JSON Schema (draft 2020-12) object. */
 export type JsonSchema = Readonly<Record<string, unknown>>;
 
+/**
+ * Icons a module can name for its entries and tabs. The app draws them in its own style, beside
+ * the label (never instead of it), so every module looks at home. Data only: no image is loaded.
+ * New names may be added; a name the app doesn't know shows a generic icon.
+ */
+export const ICON_NAMES = [
+  'baby',
+  'beaker',
+  'calendar',
+  'chart',
+  'clipboard',
+  'drop',
+  'egg',
+  'file',
+  'heart',
+  'house',
+  'leaf',
+  'list',
+  'milk',
+  'milk-off',
+  'pill',
+  'scale',
+  'scissors',
+  'shield',
+  'sprout',
+  'stethoscope',
+  'syringe',
+  'tag',
+  'thermometer',
+  'truck',
+  'wheat',
+] as const;
+export type IconName = (typeof ICON_NAMES)[number];
+
 /** A key into the module's own `i18n` strings, e.g. `species.goat`. */
 export type I18nKey = string;
 
@@ -174,6 +208,8 @@ export interface EventUiSchema {
   prefillFromLast?: readonly string[];
   /** Offered on the page of animals of this sex only (milk on females). */
   forSex?: 'female' | 'male';
+  /** Shown beside the entry's name, e.g. in the "What happened?" list. */
+  icon?: IconName;
 }
 
 /** A value shown from a module record. */
@@ -200,6 +236,8 @@ export interface RecordTableTab {
   title: I18nKey;
   record: { kind: string };
   columns: readonly RecordField[];
+  /** Shown beside the tab's name in the navigation. */
+  icon?: IconName;
 }
 
 /**
@@ -211,6 +249,8 @@ export interface CodeTab {
   title: I18nKey;
   /** The code entry of the plugin package that draws the page. */
   entry: string;
+  /** Shown beside the tab's name in the navigation. */
+  icon?: IconName;
 }
 
 export interface Contributions {

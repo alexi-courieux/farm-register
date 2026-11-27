@@ -4,7 +4,7 @@
 /** Sign in to a sync server with an emailed code (ADR 0009): address, then the code. */
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Field, Notice } from '@/components/form';
+import { Field, FormActions, Notice } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ApiError, NetworkError, normalizeServerUrl } from '@/data/api';
@@ -157,7 +157,7 @@ export function SignInForm({
   };
 
   const cancel = onCancel ? (
-    <Button type="button" variant="outline" size="lg" onClick={onCancel}>
+    <Button type="button" variant="outline" onClick={onCancel}>
       {t('common.cancel')}
     </Button>
   ) : null;
@@ -170,14 +170,14 @@ export function SignInForm({
         <Field label={t('sync.code')} htmlFor="signin-code" help={t('sync.codeHelp')}>
           <Input id="signin-code" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} className="text-lg tracking-widest" />
         </Field>
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" size="lg" className="flex-1" disabled={busy || code.replace(/\D/g, '').length < 8}>
+        <FormActions sticky={false}>
+          <Button type="submit" size="lg" disabled={busy || code.replace(/\D/g, '').length < 8}>
             {busy ? t('sync.working') : (submitLabel ?? t('sync.signIn'))}
           </Button>
-          <Button type="button" variant="outline" size="lg" onClick={() => setPending(undefined)}>
+          <Button type="button" variant="outline" onClick={() => setPending(undefined)}>
             {t('common.back')}
           </Button>
-        </div>
+        </FormActions>
         <Button
           type="button"
           variant="link"
@@ -210,12 +210,12 @@ export function SignInForm({
           <Input id="signin-name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
       ) : null}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" size="lg" className="flex-1" disabled={busy || !email.includes('@')}>
+      <FormActions sticky={false}>
+        <Button type="submit" size="lg" disabled={busy || !email.includes('@')}>
           {busy ? t('sync.working') : t('sync.sendCode')}
         </Button>
         {cancel}
-      </div>
+      </FormActions>
     </form>
   );
 }

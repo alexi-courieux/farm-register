@@ -8,8 +8,9 @@
  */
 
 const TOKENS = {
-  light: { background: '#ffffff', foreground: '#0a0a0a', muted: '#737373', border: '#e5e5e5', secondary: '#f5f5f5', primary: '#171717', primaryForeground: '#fafafa', accent: '#3f6212', danger: '#dc2626' },
-  dark: { background: '#0a0a0a', foreground: '#fafafa', muted: '#a3a3a3', border: '#262626', secondary: '#262626', primary: '#fafafa', primaryForeground: '#171717', accent: '#a3e635', danger: '#f87171' },
+  // The app's "pasture" palette (app/src/index.css): keep the two in step.
+  light: { background: '#f7f4ec', foreground: '#2b2620', muted: '#5e5648', border: '#ddd4c1', input: '#8c8270', secondary: '#e9dfc4', primary: '#3f6212', primaryForeground: '#ffffff', accent: '#3f6212', danger: '#a8321e', card: '#fdfbf6' },
+  dark: { background: '#1c1a16', foreground: '#f1ece0', muted: '#b5ac99', border: '#3d382f', input: '#7a705e', secondary: '#3a3428', primary: '#9cc25f', primaryForeground: '#1c1a16', accent: '#9cc25f', danger: '#f08a72', card: '#26231d' },
 } as const;
 
 export type Theme = keyof typeof TOKENS;
@@ -20,7 +21,8 @@ export function applyTheme(theme: Theme = 'light', doc: Document = document): vo
   const css = `
 :root { --fr-bg: ${t.background}; --fr-fg: ${t.foreground}; --fr-muted: ${t.muted}; --fr-border: ${t.border};
   --fr-secondary: ${t.secondary}; --fr-primary: ${t.primary}; --fr-primary-fg: ${t.primaryForeground};
-  --fr-accent: ${t.accent}; --fr-danger: ${t.danger}; --fr-radius: 10px; color-scheme: ${theme}; }
+  --fr-accent: ${t.accent}; --fr-danger: ${t.danger}; --fr-input: ${t.input}; --fr-card: ${t.card};
+  --fr-radius: 12px; color-scheme: ${theme}; }
 * { box-sizing: border-box; }
 body { margin: 0; padding: 4px 0; background: var(--fr-bg); color: var(--fr-fg);
   font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
@@ -28,11 +30,12 @@ h1, h2, h3 { margin: 0 0 12px; line-height: 1.25; }
 h1 { font-size: 1.5rem; } h2 { font-size: 1.125rem; }
 p { margin: 0 0 12px; }
 .fr-muted { color: var(--fr-muted); font-size: 0.875rem; }
-.fr-card { border: 1px solid var(--fr-border); border-radius: var(--fr-radius); padding: 16px; margin-bottom: 16px; }
+.fr-card { border: 1px solid var(--fr-border); border-radius: var(--fr-radius); background: var(--fr-card); padding: 16px; margin-bottom: 16px; }
 .fr-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin-bottom: 12px; }
 .fr-field { display: flex; flex-direction: column; gap: 4px; font-weight: 500; }
-.fr-select, .fr-button { min-height: 48px; border-radius: 8px; font: inherit; padding: 0 12px; }
-.fr-select { border: 1px solid var(--fr-border); background: var(--fr-bg); color: var(--fr-fg); }
+.fr-select, .fr-button { min-height: 48px; border-radius: 10px; font: inherit; padding: 0 12px; }
+.fr-select:focus-visible, .fr-button:focus-visible { outline: 3px solid var(--fr-accent); outline-offset: 2px; }
+.fr-select { border: 2px solid var(--fr-input); background: var(--fr-card); color: var(--fr-fg); }
 .fr-button { border: 0; background: var(--fr-primary); color: var(--fr-primary-fg); font-weight: 600; cursor: pointer; }
 .fr-chart { width: 100%; height: auto; display: block; }
 .fr-chart text { fill: var(--fr-fg); font-size: 14px; }

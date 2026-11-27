@@ -10,6 +10,7 @@ import { useCan, useFarm, useFarmStore } from '@/data/farm-context';
 import { useSyncStatus } from '@/data/sync-context';
 import { useRecordableTypes } from '@/features/events/RecordEventPage';
 import { useReminderNotifications } from '@/features/reminders/notifications';
+import { moduleIcon } from '@/lib/icons';
 import { useLabels } from '@/lib/labels';
 import { cn } from '@/lib/utils';
 
@@ -37,7 +38,7 @@ export function useSecondaryLinks(): { to: string; label: string; icon: LucideIc
     { to: '/contacts', label: t('nav.contacts'), icon: Users },
     { to: '/history', label: t('nav.history'), icon: History },
     ...(canExport ? [{ to: '/exports', label: t('nav.exports'), icon: Download }] : []),
-    ...modules.flatMap((m) => [...(m.contributions?.navTabs ?? []), ...(m.contributions?.codeTabs ?? [])].map((tab) => ({ to: `/m/${m.id}/${tab.id}`, label: labels.module(m.id, tab.title), icon: Puzzle }))),
+    ...modules.flatMap((m) => [...(m.contributions?.navTabs ?? []), ...(m.contributions?.codeTabs ?? [])].map((tab) => ({ to: `/m/${m.id}/${tab.id}`, label: labels.module(m.id, tab.title), icon: moduleIcon(tab.icon) ?? Puzzle }))),
     { to: '/settings', label: t('nav.settings'), icon: Settings },
   ];
 }
