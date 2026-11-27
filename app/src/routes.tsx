@@ -5,6 +5,7 @@ import type { RouteObject } from 'react-router';
 import { AnimalDetailPage } from '@/features/animals/AnimalDetailPage';
 import { AnimalListPage } from '@/features/animals/AnimalListPage';
 import { RegisterAnimalPage } from '@/features/animals/RegisterAnimalPage';
+import { HistoryPage } from '@/features/events/HistoryPage';
 import { RecordEventPage } from '@/features/events/RecordEventPage';
 import { ExportsPage } from '@/features/exports/ExportsPage';
 import { GroupsPage } from '@/features/groups/GroupsPage';
@@ -32,6 +33,7 @@ export const routes: RouteObject[] = [
       { path: 'import', element: <ImportPage /> },
       { path: 'exports', element: <ExportsPage /> },
       { path: 'contacts', element: <PartiesPage /> },
+      { path: 'history', element: <HistoryPage /> },
       { path: 'record', element: <RecordEventPage /> },
       { path: 'settings', element: <SettingsPage /> },
       { path: 'members', element: <MembersPage /> },

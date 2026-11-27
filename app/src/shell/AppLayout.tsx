@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: Farm Register contributors
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { NavLink, Outlet } from 'react-router';
+import { useEffect, useRef } from 'react';
+import { NavLink, Outlet, ScrollRestoration } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { useCan, useFarm, useFarmStore } from '@/data/farm-context';
@@ -26,6 +27,7 @@ export function useSecondaryLinks(): { to: string; label: string }[] {
   return [
     { to: '/groups', label: t('nav.groups') },
     { to: '/contacts', label: t('nav.contacts') },
+    { to: '/history', label: t('nav.history') },
     ...(canExport ? [{ to: '/exports', label: t('nav.exports') }] : []),
     ...modules.flatMap((m) => [...(m.contributions?.navTabs ?? []), ...(m.contributions?.codeTabs ?? [])].map((tab) => ({ to: `/m/${m.id}/${tab.id}`, label: labels.module(m.id, tab.title) }))),
     { to: '/settings', label: t('nav.settings') },
@@ -75,10 +77,23 @@ export function AppLayout() {
   const canRecord = useRecordableTypes().length > 0;
   const canSwitch = users.filter((u) => !u.disabled_at).length > 1 || currentUser?.hasPin;
   useReminderNotifications();
+  // The header's height, for the search bars that stick right under it.
+  const header = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = header.current;
+    if (!el) return;
+    const root = document.documentElement;
+    const observer = new ResizeObserver(() => root.style.setProperty('--app-header-h', `${el.offsetHeight}px`));
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty('--app-header-h');
+    };
+  }, []);
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-[var(--safe-top)] z-10 border-b bg-background">
+      <header ref={header} className="sticky top-[var(--safe-top)] z-10 border-b bg-background">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-2">
           <span className="flex min-w-0 items-baseline gap-2">
             {/* The farm name opens the farm list: a vet switches farms from here. */}
@@ -120,6 +135,8 @@ export function AppLayout() {
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-24 sm:pb-6">
         <Outlet />
       </main>
+      {/* A new page opens at the top; Back returns to where the list was. */}
+      <ScrollRestoration />
 
       <nav aria-label={t('nav.main')} className="fixed inset-x-0 bottom-0 z-10 flex items-stretch border-t bg-background pb-[var(--safe-bottom)] sm:hidden">
         <NavLink to="/" end className={bottomLink}>

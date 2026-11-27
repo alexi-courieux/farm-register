@@ -220,7 +220,7 @@ export function AnimalDetailPage() {
       </div>
 
       <Section title={t('animals.timeline')}>
-        <Timeline eventIds={a.event_ids} />
+        <Timeline eventIds={a.event_ids} limit={5} seeAllTo={`/history?animal=${a.id}`} />
       </Section>
     </div>
   );

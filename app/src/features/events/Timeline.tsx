@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: Farm Register contributors
 // SPDX-License-Identifier: AGPL-3.0-only
 
-/** History of a subject: effective events (corrections applied, cancelled ones hidden), newest first. */
-import { effectiveEvents, requiredScope, type AttachmentRef, type FarmEvent } from '@farm-register/core';
+/** History entries: effective events (corrections applied, cancelled ones hidden), newest first. */
+import { effectiveEvents, requiredScope, type AnimalState, type AttachmentRef, type FarmEvent } from '@farm-register/core';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -72,68 +72,88 @@ export function AttachmentLink({ attachment }: { attachment: AttachmentRef }) {
   );
 }
 
-export function Timeline({ eventIds }: { eventIds: readonly string[] }) {
+/**
+ * Entries as cards, with what the current profile may do to each: correct it, add a newborn to
+ * a birth, or cancel it (with a reason; the entry stays in the log). `showSubjects` names the
+ * animals an entry is about, for lists that mix animals (the farm's History).
+ */
+export function EventList({ events, showSubjects = false }: { events: readonly FarmEvent[]; showSubjects?: boolean }) {
   const { t } = useTranslation();
   const store = useFarmStore();
-  const { events, registry, projection } = useFarm();
+  const { registry, projection } = useFarm();
   const byId = useEventsById();
   const labels = useLabels();
   const can = useCan();
   const summary = useSummary();
   const [voiding, setVoiding] = useState<FarmEvent>();
   const [reason, setReason] = useState('');
-  const effective = useMemo(() => new Map(effectiveEvents(events).events.map((e) => [e.id, e])), [events]);
-  const list = eventIds.map((id) => effective.get(id)).filter((e): e is FarmEvent => !!e).toReversed();
 
   const mayChange = (e: FarmEvent) => {
     if (!registry) return false;
     const r = requiredScope(e, registry, (id) => byId.get(id));
     return r.ok && can(r.scope);
   };
+  const animalsOf = (e: FarmEvent) =>
+    [...e.subjects.map((s) => s.id), ...((e.payload['offspring'] as { id?: string }[] | undefined) ?? []).flatMap((o) => (o.id ? [o.id] : []))]
+      .map((id) => projection?.subjects.get(id))
+      .filter((s, n, all): s is AnimalState => s?.kind === 'animal' && all.indexOf(s) === n);
 
   return (
     <>
       <ol className="space-y-2">
-        {list.map((e) => (
-          <li key={e.id} className="rounded-md border p-3">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <span className="font-medium">
-                {labels.eventType(e.type)}
-                {projection?.corrected_by.has(e.id) ? (
-                  <Badge variant="secondary" className="ml-2">
-                    {t('record.corrected')}
-                  </Badge>
-                ) : null}
-              </span>
-              <span className="text-sm text-muted-foreground">
-                {labels.date(e.occurred_at)} · {t('common.by', { name: labels.user(e.author) })}
-              </span>
-            </div>
-            {summary(e) ? <p className="mt-1 text-sm">{summary(e)}</p> : null}
-            {e.attachments?.length ? (
-              <div className="mt-2 flex flex-wrap gap-3">
-                {e.attachments.map((a) => (
-                  <AttachmentLink key={a.id} attachment={a} />
-                ))}
+        {events.map((e) => {
+          const animals = showSubjects ? animalsOf(e) : [];
+          return (
+            <li key={e.id} className="rounded-md border p-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <span className="font-medium">
+                  {labels.eventType(e.type)}
+                  {projection?.corrected_by.has(e.id) ? (
+                    <Badge variant="secondary" className="ml-2">
+                      {t('record.corrected')}
+                    </Badge>
+                  ) : null}
+                </span>
+                <span className="text-sm text-muted-foreground">
+                  {labels.date(e.occurred_at)} · {t('common.by', { name: labels.user(e.author) })}
+                </span>
               </div>
-            ) : null}
-            {mayChange(e) ? (
-              <div className="mt-3 flex flex-wrap gap-3">
-                <Button asChild variant="outline" className="h-11">
-                  <Link to={`/record?correct=${e.id}`}>{t('record.correct')}</Link>
-                </Button>
-                {e.type === 'core.birth' ? (
+              {animals.length ? (
+                <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                  {animals.slice(0, 8).map((a) => (
+                    <Link key={a.id} to={`/animals/${a.id}`} className="inline-flex min-h-12 items-center rounded-md border px-3 text-base font-medium hover:bg-secondary">
+                      {animalTitle(a, registry)}
+                    </Link>
+                  ))}
+                  {animals.length > 8 ? <span className="text-muted-foreground">{t('history.moreAnimals', { count: animals.length - 8 })}</span> : null}
+                </p>
+              ) : null}
+              {summary(e) ? <p className="mt-1 text-sm">{summary(e)}</p> : null}
+              {e.attachments?.length ? (
+                <div className="mt-2 flex flex-wrap gap-3">
+                  {e.attachments.map((a) => (
+                    <AttachmentLink key={a.id} attachment={a} />
+                  ))}
+                </div>
+              ) : null}
+              {mayChange(e) ? (
+                <div className="mt-3 flex flex-wrap gap-3">
                   <Button asChild variant="outline" className="h-11">
-                    <Link to={`/record?correct=${e.id}&add=offspring`}>{t('record.addOffspring')}</Link>
+                    <Link to={`/record?correct=${e.id}`}>{t('record.correct')}</Link>
                   </Button>
-                ) : null}
-                <Button variant="outline" className="h-11" onClick={() => setVoiding(e)}>
-                  {t('record.void')}
-                </Button>
-              </div>
-            ) : null}
-          </li>
-        ))}
+                  {e.type === 'core.birth' ? (
+                    <Button asChild variant="outline" className="h-11">
+                      <Link to={`/record?correct=${e.id}&add=offspring`}>{t('record.addOffspring')}</Link>
+                    </Button>
+                  ) : null}
+                  <Button variant="outline" className="h-11" onClick={() => setVoiding(e)}>
+                    {t('record.void')}
+                  </Button>
+                </div>
+              ) : null}
+            </li>
+          );
+        })}
       </ol>
 
       <Dialog open={!!voiding} onOpenChange={(open) => !open && setVoiding(undefined)}>
@@ -165,6 +185,25 @@ export function Timeline({ eventIds }: { eventIds: readonly string[] }) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </>
+  );
+}
+
+/** A subject's history, newest first; with `limit`, only the latest entries and a link to all of them. */
+export function Timeline({ eventIds, limit, seeAllTo }: { eventIds: readonly string[]; limit?: number; seeAllTo?: string }) {
+  const { t } = useTranslation();
+  const { events } = useFarm();
+  const effective = useMemo(() => new Map(effectiveEvents(events).events.map((e) => [e.id, e])), [events]);
+  const list = eventIds.map((id) => effective.get(id)).filter((e): e is FarmEvent => !!e).toReversed();
+  const shown = limit !== undefined ? list.slice(0, limit) : list;
+  return (
+    <>
+      <EventList events={shown} />
+      {seeAllTo && list.length > shown.length ? (
+        <Button asChild variant="outline" className="h-12 w-full">
+          <Link to={seeAllTo}>{t('history.seeAll', { count: list.length })}</Link>
+        </Button>
+      ) : null}
     </>
   );
 }

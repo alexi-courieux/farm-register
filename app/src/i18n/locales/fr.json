@@ -13,7 +13,8 @@
     "settings": "Réglages",
     "record": "Noter",
     "more": "Plus",
-    "exports": "Registre et exports"
+    "exports": "Registre et exports",
+    "history": "Historique"
   },
   "language": {
     "label": "Langue",
@@ -131,7 +132,6 @@
       "exited": "Sorti",
       "stillborn": "Mort-né"
     },
-    "showExited": "Afficher les animaux sortis",
     "age": "{{count}} mois",
     "details": "Informations",
     "identifiers": "Identifiants",
@@ -165,7 +165,11 @@
     "leftEarlier": "Sortie précédente",
     "pastExit": "{{cause}} le {{date}}, revenu le {{back}}",
     "idBelongsToExited": "Cette boucle appartient à {{name}}, sorti de l'exploitation. Si c'est le même animal qui revient, faites-le revenir au lieu de l'enregistrer une seconde fois.",
-    "idBelongsTo": "Cette boucle appartient déjà à {{name}}."
+    "idBelongsTo": "Cette boucle appartient déjà à {{name}}.",
+    "count_one": "{{count}} animal",
+    "count_other": "{{count}} animaux",
+    "leftOn": "{{name}} : {{cause}} le {{date}}",
+    "hiddenByFilters": "{{name}} (masqué par les filtres)"
   },
   "groups": {
     "title": "Lots",
@@ -175,7 +179,8 @@
     "members_one": "{{count}} animal",
     "members_other": "{{count}} animaux",
     "move": "Changer de lot",
-    "all": "Tous les lots"
+    "all": "Tous les lots",
+    "unknown": "Lot inconnu"
   },
   "parties": {
     "title": "Contacts",
@@ -870,5 +875,47 @@
   },
   "warnings": {
     "birth_already_recorded": "Une mise bas de cette mère est déjà enregistrée le {{date}}. Si un petit est né plus tard, ajoutez-le à cette mise bas (« Ajouter un petit ») plutôt que d'en enregistrer une autre."
+  },
+  "history": {
+    "title": "Historique",
+    "titleFor": "Historique de {{name}}",
+    "unknownSubject": "Animal inconnu",
+    "searchPlaceholder": "N° de travail, boucle ou nom",
+    "count_one": "{{count}} enregistrement",
+    "count_other": "{{count}} enregistrements",
+    "empty": "Aucun enregistrement ne correspond.",
+    "seeAll_one": "Voir tout l'historique ({{count}} enregistrement)",
+    "seeAll_other": "Voir tout l'historique ({{count}} enregistrements)",
+    "showMore_one": "Afficher {{count}} de plus",
+    "showMore_other": "Afficher {{count}} de plus",
+    "moreAnimals_one": "et {{count}} autre",
+    "moreAnimals_other": "et {{count}} autres"
+  },
+  "filters": {
+    "button": "Filtres",
+    "buttonCount": "Filtres ({{count}})",
+    "remove": "Retirer le filtre {{label}}",
+    "clear": "Effacer les filtres",
+    "done": "Terminé",
+    "statusLabel": "Où",
+    "status": {
+      "herd": "Sur l'exploitation ou à l'extérieur",
+      "present": "Sur l'exploitation",
+      "away": "À l'extérieur",
+      "exited": "Sortis",
+      "all": "Tous, sortis compris"
+    },
+    "reproLabel": "Reproduction",
+    "repro": {
+      "pregnant": "Gestantes",
+      "bred": "Mises à la reproduction, gestation non vérifiée"
+    },
+    "withdrawal": "En délai d'attente",
+    "type": "Type d'enregistrement",
+    "author": "Noté par",
+    "from": "Du",
+    "to": "Au",
+    "fromDate": "Depuis le {{date}}",
+    "toDate": "Jusqu'au {{date}}"
   }
 }

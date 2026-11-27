@@ -13,7 +13,8 @@
     "settings": "Settings",
     "record": "Record",
     "more": "More",
-    "exports": "Register and exports"
+    "exports": "Register and exports",
+    "history": "History"
   },
   "language": {
     "label": "Language",
@@ -131,7 +132,6 @@
       "exited": "Left",
       "stillborn": "Stillborn"
     },
-    "showExited": "Show animals that left",
     "age": "{{count}} months",
     "details": "Details",
     "identifiers": "Identifiers",
@@ -165,7 +165,11 @@
     "leftEarlier": "Left earlier",
     "pastExit": "{{cause}} on {{date}}, back on {{back}}",
     "idBelongsToExited": "This ear tag belongs to {{name}}, who left the farm. If it is the same animal coming back, bring it back instead of registering it again.",
-    "idBelongsTo": "This ear tag already belongs to {{name}}."
+    "idBelongsTo": "This ear tag already belongs to {{name}}.",
+    "count_one": "{{count}} animal",
+    "count_other": "{{count}} animals",
+    "leftOn": "{{name}}: {{cause}} on {{date}}",
+    "hiddenByFilters": "{{name}} (hidden by the filters)"
   },
   "groups": {
     "title": "Groups",
@@ -175,7 +179,8 @@
     "members_one": "{{count}} animal",
     "members_other": "{{count}} animals",
     "move": "Move animals",
-    "all": "All groups"
+    "all": "All groups",
+    "unknown": "Unknown group"
   },
   "parties": {
     "title": "Contacts",
@@ -870,5 +875,47 @@
   },
   "warnings": {
     "birth_already_recorded": "A birth of this mother is already recorded on {{date}}. If a newborn came later, add it to that birth (\"Add a newborn\") instead of recording another one."
+  },
+  "history": {
+    "title": "History",
+    "titleFor": "History of {{name}}",
+    "unknownSubject": "Unknown animal",
+    "searchPlaceholder": "Work number, ID or name",
+    "count_one": "{{count}} entry",
+    "count_other": "{{count}} entries",
+    "empty": "No entry matches.",
+    "seeAll_one": "See the full history ({{count}} entry)",
+    "seeAll_other": "See the full history ({{count}} entries)",
+    "showMore_one": "Show {{count}} more",
+    "showMore_other": "Show {{count}} more",
+    "moreAnimals_one": "and {{count}} other",
+    "moreAnimals_other": "and {{count}} others"
+  },
+  "filters": {
+    "button": "Filters",
+    "buttonCount": "Filters ({{count}})",
+    "remove": "Remove the filter {{label}}",
+    "clear": "Clear filters",
+    "done": "Done",
+    "statusLabel": "Where",
+    "status": {
+      "herd": "On the farm or away",
+      "present": "On the farm",
+      "away": "Away",
+      "exited": "Left the farm",
+      "all": "All, including those that left"
+    },
+    "reproLabel": "Reproduction",
+    "repro": {
+      "pregnant": "Pregnant",
+      "bred": "Bred, not checked yet"
+    },
+    "withdrawal": "Withdrawal period running",
+    "type": "What happened",
+    "author": "Recorded by",
+    "from": "From",
+    "to": "To",
+    "fromDate": "From {{date}}",
+    "toDate": "Until {{date}}"
   }
 }

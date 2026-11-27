@@ -160,11 +160,36 @@ test('phase 2: a goat herd recorded offline', async ({ page, context }) => {
     await go(page, 'Animals');
     await expect(page.getByRole('link', { name: /Blanchette/ })).toBeVisible();
     await expect(page.getByRole('link', { name: /Noisette/ })).toHaveCount(0);
-    await page.getByRole('checkbox', { name: 'Show animals that left' }).check();
+    // Her tag read while she is filtered out: she is pointed to, not offered as a new animal.
+    await page.getByLabel('Search').fill('FR12345600002');
+    await expect(page.getByRole('link', { name: /^Noisette: Sale on / })).toBeVisible();
+    await expect(page.getByRole('link', { name: /FR12345600002/ })).toHaveCount(0);
+    await page.getByLabel('Search').fill('');
+    await page.getByRole('button', { name: /^Filters/ }).click();
+    await page.getByLabel('Where').selectOption({ label: 'All, including those that left' });
     await expect(page.getByRole('link', { name: /Noisette/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Remove the filter All, including those that left' })).toBeVisible();
     await openAnimal(page, 'Blanchette');
     await expect(page.getByRole('link', { name: 'Open prescription.jpg' })).toBeVisible();
     await expect(page.getByText('Kids born')).toBeVisible();
+  });
+
+  await test.step("the farm history, with filters, and an animal's full history", async () => {
+    // The animal page shows only the latest entries, then links to all of them.
+    await page.getByRole('link', { name: /See the full history/ }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'History of Blanchette' })).toBeVisible();
+    const entries = page.getByRole('main').getByRole('listitem');
+    await expect(entries).toHaveCount(6);
+    await expect(page.getByText(/^Newborns: 4/)).toBeVisible();
+
+    await go(page, 'History');
+    await page.getByRole('button', { name: /^Filters/ }).click();
+    await page.getByLabel('What happened').selectOption({ label: 'Treatment' });
+    await expect(entries).toHaveCount(1);
+    await expect(entries.getByRole('link', { name: 'Blanchette' })).toBeVisible();
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+    await page.getByLabel('Search').fill('Noisette');
+    await expect(entries.filter({ hasText: 'Exit (sale, death…)' })).toHaveCount(1);
   });
 
   await test.step('a sold animal is bought back: same animal, sale kept in its history', async () => {

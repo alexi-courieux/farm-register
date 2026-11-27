@@ -4,15 +4,20 @@
 import { normalizeIdentifier, type AnimalState } from '@farm-register/core';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useSearchParams } from 'react-router';
-import { CheckboxRow, NativeSelect, PageHeader } from '@/components/form';
+import { Link, useNavigate } from 'react-router';
+import { FilterPanel, type FilterChip } from '@/components/FilterPanel';
+import { CheckboxRow, Field, NativeSelect, PageHeader } from '@/components/form';
+import { StickyToolbar } from '@/components/StickyToolbar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useCan, useFarm } from '@/data/farm-context';
+import { today } from '@/data/time';
 import { useLabels } from '@/lib/labels';
+import { useParamState } from '@/lib/use-param-state';
 import { useGroups } from '@/shell/forms/pickers';
-import { activeId, ageInMonths, animalTitle, isInHerd, registerParamFor, searchAnimals, uniqueMatch, workNumberOf } from './display';
+import { activeId, ageInMonths, animalTitle, registerParamFor, searchAnimals, uniqueMatch, workNumberOf } from './display';
+import { filterAnimals, REPRO_FILTERS, STATUS_FILTERS, type AnimalFilters } from './filter';
 
 export function AnimalListPage() {
   const { t } = useTranslation();
@@ -20,28 +25,44 @@ export function AnimalListPage() {
   const labels = useLabels();
   const can = useCan();
   const groups = useGroups();
-  const [params, setParams] = useSearchParams();
+  const { get, set, params } = useParamState();
   const navigate = useNavigate();
-  const [query, setQuery] = useState(params.get('q') ?? '');
-  const [showExited, setShowExited] = useState(false);
-  const species = params.get('species') ?? '';
-  const group = params.get('group') ?? '';
+  const [query, setQuery] = useState(get('q'));
+  const filters: AnimalFilters = useMemo(() => {
+    const status = params.get('status');
+    const repro = REPRO_FILTERS.find((x) => x === params.get('repro'));
+    return {
+      species: params.get('species') ?? '',
+      group: params.get('group') ?? '',
+      sex: params.get('sex') ?? '',
+      status: STATUS_FILTERS.find((x) => x === status) ?? 'herd',
+      withdrawal: params.get('withdrawal') === '1',
+      ...(repro ? { repro } : {}),
+    };
+  }, [params]);
 
   const animals = useMemo(() => {
     const all = [...(projection?.subjects.values() ?? [])].filter((s): s is AnimalState => s.kind === 'animal');
-    const filtered = all
-      .filter((a) => (showExited ? a.status !== 'stillborn' : isInHerd(a)))
-      .filter((a) => !species || a.species === species)
-      .filter((a) => !group || a.group_ids.includes(group));
-    return searchAnimals(filtered, query, registry);
-  }, [projection, registry, query, showExited, species, group]);
+    return searchAnimals(filterAnimals(all, filters, today()), query, registry);
+  }, [projection, registry, query, filters]);
 
-  const setParam = (key: string, value: string) => {
-    const next = new URLSearchParams(params);
-    if (value) next.set(key, value);
-    else next.delete(key);
-    setParams(next, { replace: true });
-  };
+  // Nothing shown: the same search without filters, so a tag of an animal that left (or one
+  // hidden by a filter) points to that animal instead of offering to register it again.
+  const hiddenByFilters = useMemo(() => {
+    if (animals.length || !query.trim()) return [];
+    const all = [...(projection?.subjects.values() ?? [])].filter((s): s is AnimalState => s.kind === 'animal' && s.status !== 'stillborn');
+    return searchAnimals(all, query, registry).slice(0, 5);
+  }, [animals, projection, registry, query]);
+
+  const chip = (key: string, label: string): FilterChip => ({ key, label, onRemove: () => set({ [key]: undefined }) });
+  const chips: FilterChip[] = [
+    ...(filters.status !== 'herd' ? [chip('status', t(`filters.status.${filters.status ?? 'herd'}`))] : []),
+    ...(filters.species ? [chip('species', labels.species(filters.species))] : []),
+    ...(filters.sex ? [chip('sex', labels.enumValue('sex', filters.sex))] : []),
+    ...(filters.group ? [chip('group', groups.find((g) => g.id === filters.group)?.name ?? t('groups.unknown'))] : []),
+    ...(filters.repro ? [chip('repro', t(`filters.repro.${filters.repro}`))] : []),
+    ...(filters.withdrawal ? [chip('withdrawal', t('filters.withdrawal'))] : []),
+  ];
 
   return (
     <section>
@@ -60,7 +81,7 @@ export function AnimalListPage() {
           ) : null
         }
       />
-      <div className="mb-4 grid gap-2 sm:grid-cols-3">
+      <StickyToolbar>
         <Input
           type="search"
           inputMode="search"
@@ -69,43 +90,107 @@ export function AnimalListPage() {
           enterKeyHint="go"
           autoComplete="off"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            set({ q: e.target.value.trim() });
+          }}
           onKeyDown={(e) => {
             // A stick reader in keyboard mode types the number then Enter: open the animal straight away.
             const one = e.key === 'Enter' ? uniqueMatch(animals, query, registry) : undefined;
-            if (one) navigate(`/animals/${one.id}`);
+            if (!one) return;
+            // Cleared, so Back is ready for the next read.
+            setQuery('');
+            set({ q: undefined });
+            navigate(`/animals/${one.id}`);
           }}
-          className="h-12 text-base sm:col-span-3"
+          onFocus={(e) => e.currentTarget.select()}
+          className="h-12 text-base"
         />
-        {(registry?.species.length ?? 0) > 1 ? (
-          <NativeSelect aria-label={t('fields.species')} value={species} onChange={(e) => setParam('species', e.target.value)}>
-            <option value="">{t('common.all')}</option>
-            {registry?.species.map((s) => (
-              <option key={s.id} value={s.id}>
-                {labels.species(s.id)}
-              </option>
-            ))}
-          </NativeSelect>
-        ) : null}
-        {groups.length ? (
-          <NativeSelect aria-label={t('groups.title')} value={group} onChange={(e) => setParam('group', e.target.value)}>
-            <option value="">{t('groups.all')}</option>
-            {groups.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.name}
-              </option>
-            ))}
-          </NativeSelect>
-        ) : null}
-        <CheckboxRow label={t('animals.showExited')} checked={showExited} onChange={setShowExited} />
-      </div>
+        <FilterPanel
+          chips={chips}
+          onClear={() => set({ species: undefined, group: undefined, sex: undefined, status: undefined, withdrawal: undefined, repro: undefined })}
+          summary={t('animals.count', { count: animals.length })}
+        >
+          <Field label={t('filters.statusLabel')} htmlFor="animals-status">
+            <NativeSelect id="animals-status" value={filters.status} onChange={(e) => set({ status: e.target.value === 'herd' ? undefined : e.target.value })}>
+              {STATUS_FILTERS.map((x) => (
+                <option key={x} value={x}>
+                  {t(`filters.status.${x}`)}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+          {(registry?.species.length ?? 0) > 1 ? (
+            <Field label={t('fields.species')} htmlFor="animals-species">
+              <NativeSelect id="animals-species" value={filters.species} onChange={(e) => set({ species: e.target.value })}>
+                <option value="">{t('common.all')}</option>
+                {registry?.species.map((sp) => (
+                  <option key={sp.id} value={sp.id}>
+                    {labels.species(sp.id)}
+                  </option>
+                ))}
+              </NativeSelect>
+            </Field>
+          ) : null}
+          <Field label={labels.field('core.subject_registered', 'sex')} htmlFor="animals-sex">
+            <NativeSelect id="animals-sex" value={filters.sex} onChange={(e) => set({ sex: e.target.value })}>
+              <option value="">{t('common.all')}</option>
+              {(['female', 'male', 'unknown'] as const).map((x) => (
+                <option key={x} value={x}>
+                  {labels.enumValue('sex', x)}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+          {groups.length ? (
+            <Field label={t('groups.title')} htmlFor="animals-group">
+              <NativeSelect id="animals-group" value={filters.group} onChange={(e) => set({ group: e.target.value })}>
+                <option value="">{t('groups.all')}</option>
+                {groups.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name}
+                  </option>
+                ))}
+              </NativeSelect>
+            </Field>
+          ) : null}
+          <Field label={t('filters.reproLabel')} htmlFor="animals-repro">
+            <NativeSelect id="animals-repro" value={filters.repro ?? ''} onChange={(e) => set({ repro: e.target.value })}>
+              <option value="">{t('common.all')}</option>
+              {REPRO_FILTERS.map((x) => (
+                <option key={x} value={x}>
+                  {t(`filters.repro.${x}`)}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+          <CheckboxRow label={t('filters.withdrawal')} checked={!!filters.withdrawal} onChange={(v) => set({ withdrawal: v ? '1' : undefined })} />
+        </FilterPanel>
+      </StickyToolbar>
 
       {animals.length === 0 ? (
         <div className="space-y-3 rounded-lg border border-dashed p-8 text-center text-muted-foreground">
           <p>{t('animals.noMatch')}</p>
-          {can('register.write') && registerParamFor(query, registry) && !showExited ? (
-            <Button asChild variant="outline" className="h-11">
+          {hiddenByFilters.length ? (
+            <ul className="space-y-2 text-foreground">
+              {hiddenByFilters.map((a) => (
+                <li key={a.id}>
+                  <Link to={`/animals/${a.id}`} className="inline-flex min-h-12 items-center rounded-md border px-4 text-base font-medium hover:bg-secondary">
+                    {a.exit && a.status === 'exited'
+                      ? t('animals.leftOn', { name: animalTitle(a, registry), cause: labels.enumValue('cause', a.exit.cause), date: labels.date(a.exit.at) })
+                      : t('animals.hiddenByFilters', { name: animalTitle(a, registry) })}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : can('register.write') && registerParamFor(query, registry) ? (
+            <Button asChild variant="outline" className="h-12">
               <Link to={`/animals/new?${registerParamFor(query, registry) ?? ''}`}>{t('picker.registerNumber', { number: normalizeIdentifier(query) })}</Link>
+            </Button>
+          ) : null}
+          {chips.length ? (
+            <Button variant="outline" className="h-12" onClick={() => set({ species: undefined, group: undefined, sex: undefined, status: undefined, withdrawal: undefined, repro: undefined })}>
+              {t('filters.clear')}
             </Button>
           ) : null}
         </div>
