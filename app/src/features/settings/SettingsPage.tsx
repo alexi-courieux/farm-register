@@ -14,6 +14,7 @@ import { moduleNamespace } from '@/i18n/modules';
 import { LanguageSwitch } from '@/shell/LanguageSwitch';
 import { FarmsSection, ProfileAccountButton, SyncSection } from '@/features/sync/SyncSection';
 import { BackupSection } from './Backup';
+import { RemoveFarmSection } from './RemoveFarm';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -27,7 +28,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 export function SettingsPage() {
   const { t } = useTranslation();
   const store = useFarmStore();
-  const { farm, enabledModules, users, events } = useFarm();
+  const { farm, enabledModules, users, events, syncServer } = useFarm();
   const can = useCan();
   const manage = can('farm.settings');
   const members = can('members.manage');
@@ -173,6 +174,12 @@ export function SettingsPage() {
           {t('settings.rebuild')}
         </Button>
       </Section>
+      ) : null}
+
+      {manage || syncServer ? (
+        <Section title={t('removeFarm.title')}>
+          <RemoveFarmSection />
+        </Section>
       ) : null}
     </div>
   );

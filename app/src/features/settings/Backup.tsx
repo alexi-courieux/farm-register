@@ -49,39 +49,47 @@ export function ImportBackupInput({ onDone }: { onDone?: (text: string) => void 
   );
 }
 
-export function BackupSection() {
+/** Downloads the farm's full backup (event log and attachments) as one .zip file. */
+export function ExportBackupButton() {
   const { t } = useTranslation();
   const store = useFarmStore();
   const { farm } = useFarm();
-  const can = useCan();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  return (
+    <>
+      {failed ? <Notice tone="error">{t('common.fileFailed')}</Notice> : null}
+      <Button
+        variant="outline"
+        className="h-11"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setFailed(false);
+          try {
+            await downloadFile(fileName(farm?.name, 'backup', today(), 'zip'), await store.exportBackup(), 'application/zip');
+          } catch (error) {
+            console.error('Backup failed', error instanceof Error ? error.name : 'unknown');
+            setFailed(true);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        {t('backup.export')}
+      </Button>
+    </>
+  );
+}
+
+export function BackupSection() {
+  const { t } = useTranslation();
+  const can = useCan();
   if (!can('exports.run') && !can('farm.settings')) return null;
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">{t('backup.help')}</p>
-      {failed ? <Notice tone="error">{t('common.fileFailed')}</Notice> : null}
-      {can('exports.run') ? (
-        <Button
-          variant="outline"
-          className="h-11"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            setFailed(false);
-            try {
-              await downloadFile(fileName(farm?.name, 'backup', today(), 'zip'), await store.exportBackup(), 'application/zip');
-            } catch (error) {
-              console.error('Backup failed', error instanceof Error ? error.name : 'unknown');
-              setFailed(true);
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          {t('backup.export')}
-        </Button>
-      ) : null}
+      {can('exports.run') ? <ExportBackupButton /> : null}
       {can('farm.settings') ? (
         <>
           <p className="text-sm text-muted-foreground">{t('backup.importHelp')}</p>

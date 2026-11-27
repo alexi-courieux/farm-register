@@ -889,7 +889,19 @@ export class FarmStore {
     await this.persist();
   }
 
-  /** Deletes this farm's database and files from the device (access removed: ADR 0010). */
+  /**
+   * What only this device holds, so would be lost if its copy were deleted now: on a farm that
+   * isn't on a server, everything; otherwise the records and files not sent yet, and the
+   * records the server refused (kept here for review).
+   */
+  unsentData(): { online: boolean; events: number; files: number; rejected: number } {
+    const farm = this.requireFarm();
+    const online = Boolean(this.snapshot.syncServer);
+    const files = this.sql.all<{ n: number }>("SELECT count(*) AS n FROM attachments WHERE farm_id = ? AND upload_status = 'local'", [farm.id])[0]?.n ?? 0;
+    return { online, events: online ? this.snapshot.pending : this.snapshot.events.length, files, rejected: this.snapshot.rejected.length };
+  }
+
+  /** Deletes this farm's database and files from the device (access removed, or the user asked: ADR 0010). */
   async wipe(): Promise<void> {
     const farmId = this.snapshot.farm?.id;
     this.remoteAttachment = undefined;
