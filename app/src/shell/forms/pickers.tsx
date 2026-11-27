@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { useCan, useFarm } from '@/data/farm-context';
 import { animalTitle, activeId, isInHerd, registerParamFor, searchAnimals, uniqueMatch } from '@/features/animals/display';
 import { useLabels } from '@/lib/labels';
+import { NewAnimalDialog } from './CreateNew';
 
 const MAX_SHOWN = 8;
 
@@ -43,6 +44,12 @@ export function useParties(roles?: readonly string[]): PartyState[] {
   );
 }
 
+/** What to fill in when registering an animal a search didn't find: its number, and the sex and species the picker wants. */
+function registerInitial(param: string, filter: AnimalFilter = {}) {
+  const p = new URLSearchParams(param);
+  return { national: p.get('national') ?? undefined, eid: p.get('eid') ?? undefined, sex: filter.sex, species: filter.species };
+}
+
 function useAnimalOptionLabel() {
   const { registry } = useFarm();
   const labels = useLabels();
@@ -56,9 +63,10 @@ function useAnimalOptionLabel() {
 /**
  * Search-first animal picker: type a work number, an ear tag or a name, or let a stick
  * reader in keyboard mode type the electronic ID. Enter picks the only match. When
- * nothing matches a number, offers to register the animal with that number.
+ * nothing matches a number, offers to register the animal with that number, over the
+ * form being filled in, and picks it (`noCreate`: not in a form that is itself in a dialog).
  */
-export function AnimalSelect({ id, value, onChange, filter, required, focusOnMount }: { id?: string; value: string; onChange: (v: string) => void; filter?: AnimalFilter; required?: boolean; focusOnMount?: boolean }) {
+export function AnimalSelect({ id, value, onChange, filter, required, focusOnMount, noCreate = false }: { id?: string; value: string; onChange: (v: string) => void; filter?: AnimalFilter; required?: boolean; focusOnMount?: boolean; noCreate?: boolean }) {
   const { t } = useTranslation();
   const { registry } = useFarm();
   const can = useCan();
@@ -77,6 +85,7 @@ export function AnimalSelect({ id, value, onChange, filter, required, focusOnMou
   // Nothing in the list, but the number belongs to an animal that left: say so, don't offer a duplicate.
   const outside = !matches.length && query.trim() ? uniqueMatch(everyone, query, registry) : undefined;
   const registerParam = registerParamFor(query, registry);
+  const [registering, setRegistering] = useState<string>();
 
   const pick = (a: AnimalState) => {
     onChange(a.id);
@@ -145,13 +154,22 @@ export function AnimalSelect({ id, value, onChange, filter, required, focusOnMou
                 {t('animals.openNamed', { name: animalTitle(outside, registry) })}
               </Link>
             </p>
-          ) : can('register.write') && registerParam ? (
-            <Button asChild variant="outline">
-              <Link to={`/animals/new?${registerParam}`}>{t('picker.registerNumber', { number: normalizeIdentifier(query) })}</Link>
+          ) : can('register.write') && registerParam && !noCreate ? (
+            <Button type="button" variant="outline" onClick={() => setRegistering(registerParam)}>
+              {t('picker.registerNumber', { number: normalizeIdentifier(query) })}
             </Button>
           ) : null}
         </div>
       ) : null}
+      <NewAnimalDialog
+        open={!!registering}
+        onClose={() => setRegistering(undefined)}
+        initial={registerInitial(registering ?? '', filter)}
+        onSaved={(newId) => {
+          onChange(newId);
+          setQuery('');
+        }}
+      />
     </div>
   );
 }
@@ -161,9 +179,13 @@ export function AnimalSelect({ id, value, onChange, filter, required, focusOnMou
  * With `outToggle` (movements), only animals on the farm are listed unless "Show animals
  * that are out" is ticked; it starts ticked when an animal already selected is out.
  */
-export function AnimalMultiSelect({ value, onChange, filter, outToggle = false }: { value: string[]; onChange: (v: string[]) => void; filter?: AnimalFilter; outToggle?: boolean }) {
+export function AnimalMultiSelect({ value, onChange, filter, outToggle = false, noCreate = false }: { value: string[]; onChange: (v: string[]) => void; filter?: AnimalFilter; outToggle?: boolean; noCreate?: boolean }) {
   const { t } = useTranslation();
   const { registry } = useFarm();
+  const can = useCan();
+  /** A number read or typed that no animal has: offered for registering, then added. */
+  const [unknown, setUnknown] = useState<{ number: string; param: string }>();
+  const [registering, setRegistering] = useState(false);
   const animals = useAnimals(filter);
   const groups = useGroups();
   const label = useAnimalOptionLabel();
@@ -181,8 +203,11 @@ export function AnimalMultiSelect({ value, onChange, filter, outToggle = false }
     const one = uniqueMatch(matches, query, registry);
     if (!one) {
       setFeedback({ tone: 'error', text: t(matches.length ? 'picker.tapOne' : 'picker.notFound', { query: query.trim() }) });
+      const param = matches.length ? undefined : registerParamFor(query, registry);
+      setUnknown(param && can('register.write') && !noCreate ? { number: normalizeIdentifier(query), param } : undefined);
       return;
     }
+    setUnknown(undefined);
     const name = animalTitle(one, registry);
     if (value.includes(one.id)) setFeedback({ tone: 'info', text: t('picker.already', { name }) });
     else {
@@ -203,7 +228,10 @@ export function AnimalMultiSelect({ value, onChange, filter, outToggle = false }
           aria-label={t('common.search')}
           placeholder={t('animals.searchPlaceholder')}
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setUnknown(undefined);
+          }}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
               e.preventDefault();
@@ -244,6 +272,22 @@ export function AnimalMultiSelect({ value, onChange, filter, outToggle = false }
           {feedback.text}
         </p>
       ) : null}
+      {unknown ? (
+        <Button type="button" variant="outline" onClick={() => setRegistering(true)}>
+          {t('picker.registerNumber', { number: unknown.number })}
+        </Button>
+      ) : null}
+      <NewAnimalDialog
+        open={registering}
+        onClose={() => setRegistering(false)}
+        initial={registerInitial(unknown?.param ?? '', filter)}
+        onSaved={(newId, name) => {
+          onChange([...value, newId]);
+          setFeedback({ tone: 'success', text: t('picker.added', { name, count: value.length + 1 }) });
+          setUnknown(undefined);
+          setQuery('');
+        }}
+      />
       <ul className="max-h-72 space-y-0.5 overflow-y-auto">
         {shown.map((a) => (
           <li key={a.id}>

@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useCan, useFarm } from '@/data/farm-context';
 import { GroupForm } from '@/features/groups/GroupForm';
 import { PartyForm } from '@/features/parties/PartyForm';
+import { RegisterAnimalForm, type RegisterAnimalInitial } from '@/features/animals/RegisterAnimalForm';
 import { EventForm } from './EventForm';
 
 function useCanRecord(type: string): boolean {
@@ -23,31 +24,62 @@ function useCanRecord(type: string): boolean {
   return !!scope && can(scope.scope);
 }
 
+/**
+ * The dialog a "New" opens, full screen on a phone. Something typed in it and a stray tap
+ * on the overlay, Escape or Back: it asks before throwing that away.
+ */
+export function CreateDialog({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+  const { t } = useTranslation();
+  const [dirty, setDirty] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
+  const close = async () => {
+    if (!dirty || (await confirm({ title: t('picker.discardTitle'), action: t('picker.discard'), destructive: true }))) {
+      setDirty(false);
+      onClose();
+    }
+  };
+  return (
+    <>
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          if (!next) void close();
+        }}
+      >
+        <DialogContent className="max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none max-sm:content-start max-sm:rounded-none max-sm:p-4 max-sm:pt-[calc(1rem+var(--safe-top))] max-sm:pb-[calc(1rem+var(--safe-bottom))]">
+          <DialogHeader className="text-left">
+            <DialogTitle>{title}</DialogTitle>
+            <DialogDescription>{t('picker.newHelp')}</DialogDescription>
+          </DialogHeader>
+          <div onChangeCapture={() => setDirty(true)}>{open ? children : null}</div>
+        </DialogContent>
+      </Dialog>
+      {confirmDialog}
+    </>
+  );
+}
+
 /** The picker with a "New" button beside it, and the dialog it opens. */
 function WithNew({ type, title, buttonName, picker, children }: { type: string; title: string; buttonName: string; picker: ReactNode; children: (done: (name: string) => void) => ReactNode }) {
   const { t } = useTranslation();
   const allowed = useCanRecord(type);
   const [open, setOpen] = useState(false);
-  // Something typed in the dialog: a stray tap on the overlay or Back mustn't throw it away.
-  const [dirty, setDirty] = useState(false);
   const [saved, setSaved] = useState('');
-  const [confirm, confirmDialog] = useConfirm();
   if (!allowed) return <>{picker}</>;
-
-  const show = (next: boolean) => {
-    setOpen(next);
-    if (next) setSaved('');
-    setDirty(false);
-  };
-  const close = async () => {
-    if (!dirty || (await confirm({ title: t('picker.discardTitle'), action: t('picker.discard'), destructive: true }))) show(false);
-  };
-
   return (
     <div className="space-y-1">
       <div className="flex flex-wrap items-start gap-2">
         <div className="min-w-[min(100%,12rem)] flex-1">{picker}</div>
-        <Button type="button" variant="outline" className="shrink-0" onClick={() => show(true)} aria-label={buttonName}>
+        <Button
+          type="button"
+          variant="outline"
+          className="shrink-0"
+          aria-label={buttonName}
+          onClick={() => {
+            setSaved('');
+            setOpen(true);
+          }}
+        >
           <Plus aria-hidden="true" />
           {t('picker.new')}
         </Button>
@@ -55,25 +87,30 @@ function WithNew({ type, title, buttonName, picker, children }: { type: string; 
       <p className="text-sm font-medium text-success" aria-live="polite">
         {saved ? t('picker.created', { name: saved }) : ''}
       </p>
-      <Dialog open={open} onOpenChange={(next) => (next ? show(true) : void close())}>
-        {/* Full screen on a phone: the form gets the whole width and scrolls under the keyboard. */}
-        <DialogContent className="max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none max-sm:content-start max-sm:rounded-none max-sm:p-4 max-sm:pt-[calc(1rem+var(--safe-top))] max-sm:pb-[calc(1rem+var(--safe-bottom))]">
-          <DialogHeader className="text-left">
-            <DialogTitle>{title}</DialogTitle>
-            <DialogDescription>{t('picker.newHelp')}</DialogDescription>
-          </DialogHeader>
-          <div onChangeCapture={() => setDirty(true)}>
-            {open
-              ? children((name) => {
-                  show(false);
-                  setSaved(name);
-                })
-              : null}
-          </div>
-        </DialogContent>
-      </Dialog>
-      {confirmDialog}
+      <CreateDialog open={open} onClose={() => setOpen(false)} title={title}>
+        {children((name) => {
+          setOpen(false);
+          setSaved(name);
+        })}
+      </CreateDialog>
     </div>
+  );
+}
+
+/** Register an animal that a search didn't find, with the number typed or read, then pick it. */
+export function NewAnimalDialog({ open, onClose, initial, onSaved }: { open: boolean; onClose: () => void; initial: RegisterAnimalInitial; onSaved: (id: string, name: string) => void }) {
+  const { t } = useTranslation();
+  return (
+    <CreateDialog open={open} onClose={onClose} title={t('animals.registerTitle')}>
+      <RegisterAnimalForm
+        inDialog
+        initial={initial}
+        onSaved={(id, name) => {
+          onClose();
+          onSaved(id, name);
+        }}
+      />
+    </CreateDialog>
   );
 }
 
@@ -114,7 +151,8 @@ export function WithNewGroup({ field, picker, onCreated }: { field: string; pick
   );
 }
 
-export function WithNewPrescription({ picker, onCreated }: { picker: ReactNode; onCreated: (id: string) => void }) {
+/** Opened from a treatment: the prescription starts with its animals and date. */
+export function WithNewPrescription({ picker, onCreated, animalIds = [], date }: { picker: ReactNode; onCreated: (id: string) => void; animalIds?: string[]; date?: string }) {
   const { t } = useTranslation();
   return (
     <WithNew type="core.prescription" title={t('picker.newPrescription')} buttonName={t('picker.newPrescription')} picker={picker}>
@@ -122,6 +160,9 @@ export function WithNewPrescription({ picker, onCreated }: { picker: ReactNode; 
         <EventForm
           type="core.prescription"
           inDialog
+          initialAnimals={animalIds}
+          initialDate={date}
+          initialValues={date ? { issued_on: date } : {}}
           onDone={(result) => {
             const event = result.events[0];
             if (event) onCreated(event.id);

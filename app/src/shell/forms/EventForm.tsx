@@ -58,6 +58,8 @@ export interface EventFormProps {
   /** Correction only: open with an extra empty row in this list (e.g. "offspring" for a newborn that came later). */
   addRowTo?: string;
   initialReason?: string;
+  /** The date to start from (YYYY-MM-DD), e.g. the treatment's when a prescription is added from it. */
+  initialDate?: string;
   /** The event to correct, with its current (already corrected) values. */
   correcting?: FarmEvent;
   onDone: (result: Extract<AppendResult, { ok: true }>) => void;
@@ -70,7 +72,7 @@ export function useIssueText() {
   return (issue: ValidationIssue) => t(`errors.${issue.code}`, { defaultValue: issue.message });
 }
 
-export function EventForm({ type, initialAnimals = [], initialValues = {}, addRowTo, initialReason = '', correcting, onDone, inDialog = false }: EventFormProps) {
+export function EventForm({ type, initialAnimals = [], initialValues = {}, addRowTo, initialReason = '', correcting, onDone, inDialog = false, initialDate }: EventFormProps) {
   const { t } = useTranslation();
   const store = useFarmStore();
   const { registry, modules, projection, events } = useFarm();
@@ -99,7 +101,7 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
   const singleAnimal = animalRule?.max === 1;
   const initialSubjects = correcting?.subjects ?? initialAnimals.map((id) => ({ kind: 'animal', id }));
 
-  const [date, setDate] = useState(correcting ? correcting.occurred_at.slice(0, 10) : today());
+  const [date, setDate] = useState(correcting ? correcting.occurred_at.slice(0, 10) : (initialDate ?? today()));
   const [animalIds, setAnimalIds] = useState<string[]>(initialSubjects.filter((s) => s.kind === 'animal').map((s) => s.id));
   const [groupId, setGroupId] = useState(initialSubjects.find((s) => s.kind === 'group')?.id ?? '');
   // An entry about one animal or one group (milk): pick which, then only that picker shows.
@@ -254,7 +256,7 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
       {animalRule && (!eitherKind || subjectKind === 'animal') ? (
         singleAnimal ? (
           <Field label={t('record.animal')} htmlFor={`${uid}-animal`} required error={subjectError ? issueText(subjectError) : undefined}>
-            <AnimalSelect key={round} focusOnMount={round > 0 || !initialAnimals.length} id={`${uid}-animal`} value={animalIds[0] ?? ''} onChange={(v) => setAnimalIds(v ? [v] : [])} required filter={{ includeExited: !!correcting || type === 'core.movement' }} />
+            <AnimalSelect key={round} focusOnMount={round > 0 || !initialAnimals.length} noCreate={inDialog} id={`${uid}-animal`} value={animalIds[0] ?? ''} onChange={(v) => setAnimalIds(v ? [v] : [])} required filter={{ includeExited: !!correcting || type === 'core.movement' }} />
           </Field>
         ) : (
           <fieldset className="space-y-2">
@@ -262,7 +264,7 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
               {t('record.animals')}
               {animalRule.min ? ' *' : ''}
             </legend>
-            <AnimalMultiSelect value={animalIds} onChange={setAnimalIds} filter={{ includeExited: !!correcting || type === 'core.movement' }} outToggle={type === 'core.movement'} />
+            <AnimalMultiSelect noCreate={inDialog} value={animalIds} onChange={setAnimalIds} filter={{ includeExited: !!correcting || type === 'core.movement' }} outToggle={type === 'core.movement'} />
             {subjectError ? <p className="text-sm text-destructive">{issueText(subjectError)}</p> : null}
           </fieldset>
         )
@@ -291,7 +293,7 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
       ) : null}
 
       {fields.filter((f) => !f.ui.subjectKind || f.ui.subjectKind === (eitherKind ? subjectKind : currentSubjects[0]?.kind)).map((f) => (
-        <FieldInput key={f.name} eventType={type} field={f} value={values[f.name]} onChange={(v: FormValue) => setValues((prev) => ({ ...prev, [f.name]: v }))} error={fieldError(f.name)} hiddenValues={hidden[f.name]} values={values} eventDate={date} noCreate={inDialog} />
+        <FieldInput key={f.name} eventType={type} field={f} value={values[f.name]} onChange={(v: FormValue) => setValues((prev) => ({ ...prev, [f.name]: v }))} error={fieldError(f.name)} hiddenValues={hidden[f.name]} values={values} eventDate={date} animalIds={animalIds} noCreate={inDialog} />
       ))}
 
       {correcting ? (

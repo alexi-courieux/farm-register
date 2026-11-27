@@ -29,9 +29,11 @@ interface Props {
   eventDate?: string;
   /** No "New" beside pickers: the form is itself in a "New" dialog (no dialog over a dialog over a form). */
   noCreate?: boolean;
+  /** The form's animals, for what is created from it (a prescription for the treated animals). */
+  animalIds?: string[];
 }
 
-export function FieldInput({ eventType, field, value, onChange, error, hiddenValues = [], values = {}, eventDate, noCreate = false }: Props) {
+export function FieldInput({ eventType, field, value, onChange, error, hiddenValues = [], values = {}, eventDate, noCreate = false, animalIds }: Props) {
   const { t } = useTranslation();
   const labels = useLabels();
   const { registry } = useFarm();
@@ -42,7 +44,7 @@ export function FieldInput({ eventType, field, value, onChange, error, hiddenVal
   const set = (v: string) => onChange(v);
 
   let control;
-  if (ui.widget === 'animal') control = <AnimalSelect id={id} value={str} onChange={set} filter={{ includeExited: true }} />;
+  if (ui.widget === 'animal') control = <AnimalSelect noCreate={noCreate} id={id} value={str} onChange={set} filter={{ includeExited: true }} />;
   else if (ui.widget === 'party') {
     const picker = <PartySelect id={id} value={str} onChange={set} roles={ui.partyRoles} />;
     control = noCreate ? picker : <WithNewParty field={label} roles={ui.partyRoles} onCreated={set} picker={picker} />;
@@ -51,7 +53,7 @@ export function FieldInput({ eventType, field, value, onChange, error, hiddenVal
     control = noCreate ? picker : <WithNewGroup field={label} onCreated={set} picker={picker} />;
   } else if (ui.widget === 'prescription') {
     const picker = <PrescriptionSelect id={id} value={str} onChange={set} />;
-    control = noCreate ? picker : <WithNewPrescription onCreated={set} picker={picker} />;
+    control = noCreate ? picker : <WithNewPrescription onCreated={set} picker={picker} animalIds={animalIds} date={eventDate} />;
   }
   else if (ui.widget === 'species' || ui.widget === 'breed') {
     const species = typeof values['species'] === 'string' ? values['species'] : '';

@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * A contact or a group that doesn't exist yet is created from the event form ("New"
- * beside the picker): what was already filled in stays, and the new one is picked.
+ * A contact, group, prescription or animal that doesn't exist yet is created from the
+ * event form, over it: what was already filled in stays, and the new one is picked.
  */
 import { expect, test } from '@playwright/test';
 import { go, openAnimal, registerGoat, setUpGoatFarm } from './helpers';
 
-test('create a missing contact and group from the event form', async ({ page }) => {
+test('create a missing contact, group, prescription or animal from the event form', async ({ page }) => {
   await setUpGoatFarm(page);
   await go(page, 'Animals');
   await page.getByRole('link', { name: 'Register an animal' }).click();
@@ -58,5 +58,55 @@ test('create a missing contact and group from the event form', async ({ page }) 
     // One animal: back on its page, now in the new group.
     await expect(page.getByRole('heading', { level: 1, name: 'Blanchette' })).toBeVisible();
     await expect(page.getByRole('main').getByText('Milking')).toBeVisible();
+  });
+
+  await test.step("a new prescription starts with the treatment's animal and date", async () => {
+    await page.getByRole('link', { name: 'Treatment' }).click();
+    const day = new Date(Date.now() - 2 * 86_400_000).toLocaleDateString('sv');
+    await page.getByRole('textbox', { name: 'Date', exact: true }).fill(day);
+    await page.getByLabel('Product').fill('Oxytetracycline');
+    await page.getByRole('button', { name: 'New prescription' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('checkbox', { name: /Blanchette/ })).toBeChecked();
+    await expect(dialog.getByRole('textbox', { name: 'Date', exact: true })).toHaveValue(day);
+    // No "New" in a form that is itself in a dialog.
+    await expect(dialog.getByRole('button', { name: /^New contact/ })).toHaveCount(0);
+    await dialog.getByLabel("Vet's name").fill('Dr Roux');
+    await dialog.getByLabel('Product').fill('Oxytetracycline');
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByLabel('Product')).toHaveValue('Oxytetracycline');
+    await expect(page.getByLabel('Prescription', { exact: true }).locator('option:checked')).toContainText('Dr Roux');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Blanchette' })).toBeVisible();
+  });
+
+  await test.step('an animal not found is registered from the picker, then picked', async () => {
+    await page.goto('/record?type=core.weighing');
+    await page.getByLabel('Weight (kg)').fill('30');
+    await page.getByRole('searchbox', { name: 'Animal', exact: true }).fill('FR 123456 00777');
+    await page.getByRole('button', { name: 'Register animal no. FR12345600777' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByLabel('Official ID (ear tag)')).toHaveValue('FR12345600777');
+    await dialog.getByRole('radio', { name: 'Female', exact: true }).check();
+    await dialog.getByLabel('Name').fill('Perle');
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByTestId('picked-animal')).toContainText('Perle');
+    await expect(page.getByLabel('Weight (kg)')).toHaveValue('30');
+  });
+
+  await test.step('the same in a list of animals: read, not found, registered, added', async () => {
+    await page.goto('/record?type=core.group_assigned');
+    const search = page.getByRole('searchbox', { name: 'Search' });
+    await search.fill('FR 123456 00888');
+    await search.press('Enter');
+    await page.getByRole('button', { name: 'Register animal no. FR12345600888' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('radio', { name: 'Female', exact: true }).check();
+    await dialog.getByLabel('Name').fill('Prune');
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('checkbox', { name: /Prune/ })).toBeChecked();
   });
 });
