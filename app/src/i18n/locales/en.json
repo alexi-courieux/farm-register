@@ -669,7 +669,7 @@
     "yourFarms": "Your farms",
     "noFarmYet": "No farm to open with this account yet. Ask the farm owner for an invitation.",
     "invitationCode": "Invitation code or link",
-    "invitationHelp": "From the invitation email or the message the owner sent you.",
+    "invitationHelp": "From the invitation email or the message the farm owner sent you. Paste the whole link if you have one.",
     "joinWithInvitation": "Join with this invitation",
     "state": {
       "syncing": "Sending and receiving…",
@@ -745,7 +745,13 @@
     "removeAccountConfirmPending_one": "Remove {{name}}'s account from this phone? {{count}} entry is still waiting to be sent: without a signed-in account it stays on this phone.",
     "removeAccountConfirmPending_other": "Remove {{name}}'s account from this phone? {{count}} entries are still waiting to be sent: without a signed-in account they stay on this phone.",
     "addPersonHelp": "For someone who already has access to this farm (an employee, a vet) and records on this phone.",
-    "sendCodeTo": "Send a code to {{name}}"
+    "sendCodeTo": "Send a code to {{name}}",
+    "advancedServer": "Advanced: server ({{server}})",
+    "continue": "Continue",
+    "alreadyMember": "I already belong to a farm on a server",
+    "memberIntro": "Sign in with the email address of your account to open your farms.",
+    "joinEmail": "Your email address: a code is sent there to create your account (or sign in to it).",
+    "joinFarm": "Join the farm"
   },
   "members": {
     "title": "People and access",

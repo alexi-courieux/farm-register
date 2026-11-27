@@ -669,7 +669,7 @@
     "yourFarms": "Vos élevages",
     "noFarmYet": "Aucun élevage à ouvrir avec ce compte pour l'instant. Demandez une invitation à l'exploitant.",
     "invitationCode": "Code ou lien d'invitation",
-    "invitationHelp": "Dans l'e-mail d'invitation ou le message envoyé par l'exploitant.",
+    "invitationHelp": "Dans l'e-mail d'invitation ou le message envoyé par l'exploitant. Collez le lien entier si vous l'avez.",
     "joinWithInvitation": "Rejoindre avec cette invitation",
     "state": {
       "syncing": "Envoi et réception…",
@@ -745,7 +745,13 @@
     "removeAccountConfirmPending_one": "Retirer le compte de {{name}} de ce téléphone ? Il reste {{count}} saisie à envoyer : sans compte connecté, elle restera sur ce téléphone.",
     "removeAccountConfirmPending_other": "Retirer le compte de {{name}} de ce téléphone ? Il reste {{count}} saisies à envoyer : sans compte connecté, elles resteront sur ce téléphone.",
     "addPersonHelp": "Pour quelqu'un qui a déjà accès à cet élevage (salarié, vétérinaire) et saisit sur ce téléphone.",
-    "sendCodeTo": "Envoyer un code à {{name}}"
+    "sendCodeTo": "Envoyer un code à {{name}}",
+    "advancedServer": "Avancé : serveur ({{server}})",
+    "continue": "Continuer",
+    "alreadyMember": "Je fais déjà partie d'un élevage en ligne",
+    "memberIntro": "Connectez-vous avec l'adresse e-mail de votre compte pour ouvrir vos élevages.",
+    "joinEmail": "Votre adresse e-mail : un code y est envoyé pour créer votre compte (ou vous y connecter).",
+    "joinFarm": "Rejoindre l'élevage"
   },
   "members": {
     "title": "Personnes et accès",

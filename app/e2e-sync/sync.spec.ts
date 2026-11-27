@@ -40,8 +40,9 @@ async function signIn(page: Page, email: string, submit: string, name?: string) 
 
 async function syncNow(page: Page) {
   await go(page, 'Settings');
-  await page.getByRole('button', { name: 'Sync now' }).click();
-  await expect(page.getByRole('button', { name: 'Sync now' })).toBeEnabled();
+  const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Online sharing and copy' }) });
+  await section.getByRole('button', { name: 'Sync now' }).click();
+  await expect(section.getByRole('button', { name: 'Sync now' })).toBeEnabled();
 }
 
 async function makeInvitation(owner: Page, role: string, until?: string): Promise<string> {
@@ -49,16 +50,35 @@ async function makeInvitation(owner: Page, role: string, until?: string): Promis
   await owner.getByLabel('Role', { exact: true }).last().selectOption({ label: role });
   if (until) await owner.getByLabel('Access until (optional)').fill(until);
   await owner.getByRole('button', { name: 'Make an invitation link' }).click();
-  const link = await owner.locator('.font-mono').first().textContent();
-  return new URLSearchParams(new URL(link ?? '').hash.slice(1)).get('token') ?? '';
+  return (await owner.locator('.font-mono').first().textContent()) ?? '';
 }
 
-async function join(browser: Browser, token: string, email: string, name: string): Promise<Page> {
+/**
+ * Joins with an invitation: pasted as the whole link in "Join a farm" (the link says which
+ * server, so the server field stays hidden), or opened as a link to the app (/join#token=…).
+ */
+async function join(browser: Browser, link: string, email: string, name: string, how: 'paste' | 'open'): Promise<Page> {
   const page = await (await browser.newContext()).newPage();
-  await page.goto(`/join#token=${encodeURIComponent(token)}`);
-  await expect(page.getByRole('radio', { name: /Join a farm/ })).toBeChecked();
-  // The invitation from the link is accepted right after sign-in.
-  await signIn(page, email, 'Sign in', name);
+  if (how === 'paste') {
+    await page.goto('/');
+    await page.getByRole('radio', { name: /Join a farm/ }).check();
+    await page.getByLabel('Invitation code or link').fill(link);
+    await expect(page.getByText(/Advanced: server \(127.0.0.1:8099\)/)).toBeVisible();
+    await expect(page.getByLabel('Server address')).toBeHidden();
+  } else {
+    await page.goto(`/join${new URL(link).hash}`);
+    await expect(page.getByRole('radio', { name: /Join a farm/ })).toBeChecked();
+    await expect(page.getByLabel('Invitation code or link')).not.toHaveValue('');
+    // No server known on this device yet: the field is open to type it.
+    await page.getByLabel('Server address').fill(SERVER);
+  }
+  await page.getByRole('button', { name: 'Continue' }).click();
+  // The invitation comes first; then the email, a code, and the farm opens.
+  await page.getByLabel('Email address').fill(email);
+  await page.getByLabel('Your name').fill(name);
+  await page.getByRole('button', { name: 'Email me a code' }).click();
+  await page.getByLabel('Code from the email').fill(await mailCode(page, email));
+  await page.getByRole('button', { name: 'Join the farm' }).click();
   await expect(page.getByRole('heading', { name: 'La Chèvrerie' })).toBeVisible();
   return page;
 }
@@ -88,8 +108,8 @@ test('phase 6: owner, employee and vet on three devices', async ({ page: owner, 
   let sam: Page;
   let vet: Page;
   await test.step('Sam and the vet join with invitation links', async () => {
-    sam = await join(browser, await makeInvitation(owner, 'Owner'), emails.sam, 'Sam');
-    vet = await join(browser, await makeInvitation(owner, 'Vet', today), emails.vet, 'Dr Martin');
+    sam = await join(browser, await makeInvitation(owner, 'Owner'), emails.sam, 'Sam', 'paste');
+    vet = await join(browser, await makeInvitation(owner, 'Vet', today), emails.vet, 'Dr Martin', 'open');
     for (const p of [sam, vet]) {
       await go(p, 'Animals');
       await expect(p.getByRole('link', { name: /Blanchette/ })).toBeVisible();
@@ -158,7 +178,7 @@ test('phase 6: owner, employee and vet on three devices', async ({ page: owner, 
     await expect(owner.getByText('Sam no longer has access to the farm.')).toBeVisible();
     // The sync deletes the farm from Sam's browser, settings page included.
     await go(sam, 'Settings');
-    await sam.getByRole('button', { name: 'Sync now' }).click();
+    await sam.locator('section').filter({ has: sam.getByRole('heading', { name: 'Online sharing and copy' }) }).getByRole('button', { name: 'Sync now' }).click();
     await expect(sam.getByText('Your access to La Chèvrerie was removed.')).toBeVisible();
     await expect(sam.getByRole('radio', { name: /Start a farm on this device/ })).toBeVisible();
   });

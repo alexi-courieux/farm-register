@@ -9,15 +9,19 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ApiError, NetworkError, normalizeServerUrl } from '@/data/api';
 import type { Account } from '@/data/device';
-import { useSyncEngine } from '@/data/sync-context';
+import { useFarms, useSyncEngine } from '@/data/sync-context';
 import type { PendingSignIn } from '@/data/sync';
 
 /**
  * The server people connect to by default: the one this web app came from when it is a farm
- * server (the self-hosted image serves both), else the build's VITE_SERVER_URL (the SaaS).
+ * server (the self-hosted image serves both), else the build's VITE_SERVER_URL (the SaaS), else
+ * the server last used on this device.
  */
 export function useDefaultServer(): string {
-  const [server, setServer] = useState<string>(() => normalizeServerUrl(import.meta.env['VITE_SERVER_URL'] ?? ''));
+  const { device } = useFarms();
+  const lastUsed = device.accounts.at(-1)?.server ?? '';
+  const [probed, setServer] = useState<string>(() => normalizeServerUrl(import.meta.env['VITE_SERVER_URL'] ?? ''));
+  const server = probed || lastUsed;
   useEffect(() => {
     const origin = globalThis.location?.origin;
     if (!origin?.startsWith('http')) return;
@@ -51,6 +55,27 @@ export function useApiErrorText(): (err: unknown) => string {
       return t('common.error', { message: err instanceof Error ? err.message : String(err) });
     },
     [t],
+  );
+}
+
+/**
+ * The server address, tucked away under "Advanced" when it is already known: most people never
+ * need to see it. Open when there is nothing to prefill.
+ */
+export function ServerField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const { t } = useTranslation();
+  const [open] = useState(() => !value);
+  const field = (
+    <Field label={t('sync.server')} htmlFor="signin-server" help={t('sync.serverHelp')}>
+      <Input id="signin-server" type="url" inputMode="url" autoComplete="url" placeholder="https://" value={value} onChange={(e) => onChange(e.target.value)} className="h-11 text-base" />
+    </Field>
+  );
+  if (open) return field;
+  return (
+    <details className="rounded-md border px-3 py-2">
+      <summary className="flex min-h-11 cursor-pointer items-center text-sm text-muted-foreground">{t('sync.advancedServer', { server: hostOf(value) })}</summary>
+      <div className="pt-2">{field}</div>
+    </details>
   );
 }
 
@@ -88,8 +113,7 @@ export function SignInForm({
   const sync = useSyncEngine();
   const errorText = useApiErrorText();
   const defaultServer = useDefaultServer();
-  const [server, setServer] = useState('');
-  const [editServer, setEditServer] = useState(false);
+  const [server, setServer] = useState<string>();
   const [email, setEmail] = useState(defaultEmail);
   const [name, setName] = useState(defaultName);
   const [code, setCode] = useState('');
@@ -97,8 +121,7 @@ export function SignInForm({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [resent, setResent] = useState(false);
-  const serverValue = lockServer ?? (server || defaultServer);
-  const showServerField = !lockServer && (editServer || !defaultServer);
+  const serverValue = lockServer ?? server ?? defaultServer;
   const language = i18n.resolvedLanguage === 'fr' ? 'fr' : 'en';
 
   const run = async (fn: () => Promise<void>) => {
@@ -177,20 +200,7 @@ export function SignInForm({
   return (
     <form onSubmit={start} className="space-y-4">
       {error ? <Notice tone="error">{error}</Notice> : null}
-      {showServerField ? (
-        <Field label={t('sync.server')} htmlFor="signin-server" help={t('sync.serverHelp')}>
-          <Input id="signin-server" type="url" inputMode="url" autoComplete="url" placeholder="https://" value={serverValue} onChange={(e) => setServer(e.target.value)} className="h-11 text-base" />
-        </Field>
-      ) : (
-        <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-          {t('sync.serverIs', { server: hostOf(serverValue) })}
-          {!lockServer ? (
-            <Button type="button" variant="link" className="h-11 px-0" onClick={() => setEditServer(true)}>
-              {t('sync.changeServer')}
-            </Button>
-          ) : null}
-        </p>
-      )}
+      {lockServer ? null : <ServerField key={defaultServer} value={serverValue} onChange={setServer} />}
       {serverValue.startsWith('http://') ? <Notice tone="warning">{t('sync.plainHttp')}</Notice> : null}
       <Field label={t('sync.email')} htmlFor="signin-email">
         <Input id="signin-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required className="h-11 text-base" />
