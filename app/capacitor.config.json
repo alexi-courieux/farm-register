@@ -3,6 +3,11 @@
   "appName": "Farm Register",
   "webDir": "dist",
   "plugins": {
-    "LocalNotifications": { "iconColor": "#3f6212" }
+    "LocalNotifications": {
+      "iconColor": "#3f6212"
+    },
+    "SystemBars": {
+      "initialViewportFitValueHint": "cover"
+    }
   }
 }
