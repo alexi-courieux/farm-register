@@ -21,6 +21,8 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
     command: `pnpm build && pnpm preview --port ${PORT} --strictPort`,
+    // No default server: these tests drive their own local server (FARM_E2E_SERVER).
+    env: { VITE_SERVER_URL: '' },
     port: PORT,
     reuseExistingServer: !process.env['CI'],
   },
