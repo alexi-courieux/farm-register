@@ -309,7 +309,8 @@
       "party_registered": "Nouveau contact",
       "party_updated": "Contact modifié",
       "correction": "Correction",
-      "void": "Annulation"
+      "void": "Annulation",
+      "reminder_done": "Retiré de la liste À faire"
     }
   },
   "fields": {
@@ -507,8 +508,6 @@
   },
   "reminders": {
     "title": "À faire",
-    "done": "Fait",
-    "doneNamed": "Marquer fait : {{what}}",
     "source": "source officielle",
     "status": {
       "upcoming": "Avant le {{date}}",
@@ -522,8 +521,33 @@
       "expected_birth": "Mise bas prévue pour {{animal}}",
       "reprint": "Imprimer et classer : {{what}}"
     },
-    "markedDone": "Marqué fait : {{what}}",
-    "undo": "Annuler"
+    "markedDone": "Retiré de la liste À faire de tout le monde : {{what}}",
+    "undo": "Annuler",
+    "between": "Entre le {{from}} et le {{to}}",
+    "showAnimals_one": "Voir l'animal",
+    "showAnimals_other": "Voir les {{count}} animaux",
+    "recordForAll": "Noter pour tous",
+    "undoReason": "Marqué fait par erreur",
+    "doneSummary_one": "{{count}} tâche retirée de la liste À faire",
+    "doneSummary_other": "{{count}} tâches retirées de la liste À faire",
+    "group": {
+      "booster_one": "Rappel de vaccin pour {{count}} animal ({{what}})",
+      "booster_other": "Rappel de vaccin pour {{count}} animaux ({{what}})",
+      "expected_birth_one": "{{count}} mise bas prévue",
+      "expected_birth_other": "{{count}} mises bas prévues"
+    },
+    "record": "Noter",
+    "remove": "Retirer de la liste",
+    "removeNamed": "Retirer de la liste : {{what}}",
+    "removeAll_one": "Retirer {{count}} de la liste",
+    "removeAll_other": "Retirer les {{count}} de la liste",
+    "removeAllNamed_one": "Retirer de la liste : {{what}}",
+    "removeAllNamed_other": "Retirer les {{count}} de la liste : {{what}}",
+    "removeAllConfirm_one": "Retirer « {{what}} » de la liste À faire de tout le monde ?",
+    "removeAllConfirm_other": "Retirer ces {{count}} de la liste À faire de tout le monde ? ({{what}}) Rien n'est noté : pour noter le travail fait, utilisez Noter.",
+    "hideAnimals": "Masquer les animaux",
+    "failed": "L'enregistrement n'a pas pu se faire. Réessayez.",
+    "recordNamed": "Noter : {{what}}"
   },
   "backup": {
     "title": "Sauvegarde",

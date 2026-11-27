@@ -70,6 +70,39 @@
         }
       ]
     },
+    "core.reminder_done": {
+      "scope": "register.write",
+      "when": [
+        {
+          "field": "scope",
+          "in": [
+            "health.write"
+          ],
+          "scope": "health.write"
+        },
+        {
+          "field": "scope",
+          "in": [
+            "movement.write"
+          ],
+          "scope": "movement.write"
+        },
+        {
+          "field": "scope",
+          "in": [
+            "sales.write"
+          ],
+          "scope": "sales.write"
+        },
+        {
+          "field": "scope",
+          "in": [
+            "production.write"
+          ],
+          "scope": "production.write"
+        }
+      ]
+    },
     "core.correction": {
       "scope": "$target"
     },

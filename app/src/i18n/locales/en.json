@@ -309,7 +309,8 @@
       "party_registered": "New contact",
       "party_updated": "Contact updated",
       "correction": "Correction",
-      "void": "Cancellation"
+      "void": "Cancellation",
+      "reminder_done": "Removed from To do"
     }
   },
   "fields": {
@@ -507,8 +508,6 @@
   },
   "reminders": {
     "title": "To do",
-    "done": "Done",
-    "doneNamed": "Mark done: {{what}}",
     "source": "official source",
     "status": {
       "upcoming": "By {{date}}",
@@ -522,8 +521,33 @@
       "expected_birth": "{{animal}} is due to give birth",
       "reprint": "Print and file: {{what}}"
     },
-    "markedDone": "Marked done: {{what}}",
-    "undo": "Undo"
+    "markedDone": "Removed from everyone's To do: {{what}}",
+    "undo": "Undo",
+    "between": "Between {{from}} and {{to}}",
+    "showAnimals_one": "See the animal",
+    "showAnimals_other": "See the {{count}} animals",
+    "recordForAll": "Record for all",
+    "undoReason": "Marked done by mistake",
+    "doneSummary_one": "{{count}} item removed from To do",
+    "doneSummary_other": "{{count}} items removed from To do",
+    "group": {
+      "booster_one": "Booster for {{count}} animal ({{what}})",
+      "booster_other": "Booster for {{count}} animals ({{what}})",
+      "expected_birth_one": "{{count}} animal due to give birth",
+      "expected_birth_other": "{{count}} animals due to give birth"
+    },
+    "record": "Record",
+    "remove": "Remove from list",
+    "removeNamed": "Remove from the list: {{what}}",
+    "removeAll_one": "Remove {{count}} from list",
+    "removeAll_other": "Remove all {{count}} from list",
+    "removeAllNamed_one": "Remove from the list: {{what}}",
+    "removeAllNamed_other": "Remove all {{count}} from the list: {{what}}",
+    "removeAllConfirm_one": "Remove \"{{what}}\" from everyone's To do list?",
+    "removeAllConfirm_other": "Remove these {{count}} from everyone's To do list? ({{what}}) Nothing is recorded: to record the work itself, use Record.",
+    "hideAnimals": "Hide the animals",
+    "failed": "This could not be saved. Try again.",
+    "recordNamed": "Record: {{what}}"
   },
   "backup": {
     "title": "Backup",

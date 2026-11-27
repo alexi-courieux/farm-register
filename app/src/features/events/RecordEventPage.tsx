@@ -38,11 +38,17 @@ export function RecordEventPage() {
   const types = useRecordableTypes();
   const type = params.get('type');
   const animal = params.get('animal') ?? undefined;
+  // Several animals at once ("Record for all" on a group of reminders).
+  const animalList = params.get('animals')?.split(',').filter(Boolean) ?? [];
   const scheme = params.get('scheme') ?? undefined;
   const correctId = params.get('correct');
 
   /** Prefilled values from the link that opened the form ("Add the official ID", "Back on the farm"). */
   const initialValuesFor = (ty: string): Record<string, string> => {
+    // A booster for a group of reminders: the vaccine and disease of the earlier vaccination.
+    if (ty === 'core.vaccination' && (params.get('product') || params.get('disease'))) {
+      return { ...(params.get('product') ? { product_name: params.get('product') as string } : {}), ...(params.get('disease') ? { disease: params.get('disease') as string } : {}) };
+    }
     if (ty === 'core.identification' && scheme) return { scheme, reason: 'initial', ...(scheme === 'national_id' ? { carrier: 'ear_tag' } : {}) };
     if (ty === 'core.movement' && params.get('direction') === 'in') {
       const s = animal ? projection?.subjects.get(animal) : undefined;
@@ -108,7 +114,7 @@ export function RecordEventPage() {
   return (
     <section className="max-w-xl">
       <PageHeader title={labels.eventType(type)} />
-      {type === 'core.birth' ? <BirthForm damId={animal} onDone={done} /> : <EventForm key={type} type={type} initialAnimals={animal ? [animal] : []} initialValues={initialValuesFor(type)} onDone={done} />}
+      {type === 'core.birth' ? <BirthForm damId={animal} onDone={done} /> : <EventForm key={type} type={type} initialAnimals={animal ? [animal] : animalList} initialValues={initialValuesFor(type)} onDone={done} />}
     </section>
   );
 }

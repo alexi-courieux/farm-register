@@ -17,13 +17,16 @@ import { animalTitle } from '@/features/animals/display';
 import { useLabels, type Labels } from '@/lib/labels';
 import { ReasonChips } from '@/shell/forms/ReasonChips';
 
-const SKIP = new Set(['offspring', 'items', 'attributes', 'product_ref', 'prescription_id', 'target_event_id', 'changes', 'address']);
+const SKIP = new Set(['offspring', 'items', 'attributes', 'product_ref', 'prescription_id', 'target_event_id', 'changes', 'address', 'reminders', 'scope']);
 
 /** One line summarising an event's payload, with ids turned into names. */
 export function useSummary(): (e: FarmEvent) => string {
+  const { t } = useTranslation();
   const { projection, registry } = useFarm();
   const labels = useLabels();
   return (e) => {
+    // Reminders marked done: how many (their keys mean nothing to a reader).
+    if (e.type === 'core.reminder_done') return t('reminders.doneSummary', { count: (e.payload['reminders'] as unknown[]).length });
     const parts: string[] = [];
     for (const [k, v] of Object.entries(e.payload)) {
       if (SKIP.has(k) || v === undefined || v === null) continue;

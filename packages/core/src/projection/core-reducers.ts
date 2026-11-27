@@ -257,6 +257,10 @@ const reducers: { [K in CoreEvent['type']]?: Reducer<K> } = {
     }
   },
 
+  // Not a register fact: it only hides reminders, for everyone on the farm (ADR 0012).
+  'core.reminder_done': (state, e) => {
+    for (const r of e.payload.reminders) state.reminders_done.set(r.key, e.payload.scope);
+  },
   'core.party_registered': (state, e) => {
     const ref = e.subjects[0];
     if (!ref) return;
@@ -279,7 +283,8 @@ const reducers: { [K in CoreEvent['type']]?: Reducer<K> } = {
 
 /** Events that create their subjects, so those subjects aren't "unknown" before them. */
 const CREATES_SUBJECTS = new Set(['core.subject_registered', 'core.party_registered', 'core.birth']);
-const ALLOWED_AFTER_EXIT = new Set(['core.note', 'core.identification']);
+// A reminder can be about an animal that left: an exit still has to be notified.
+const ALLOWED_AFTER_EXIT = new Set(['core.note', 'core.identification', 'core.reminder_done']);
 
 /** Bookkeeping shared by every event: timelines, unknown subjects, events after an exit. */
 export function trackSubjects(state: ProjectionState, event: FarmEvent): void {

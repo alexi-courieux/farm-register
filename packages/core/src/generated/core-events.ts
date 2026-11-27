@@ -67,6 +67,7 @@ export interface CoreEventPayloads {
   'core.party_updated': PartyUpdatedPayload;
   'core.pregnancy_check': PregnancyCheckPayload;
   'core.prescription': PrescriptionPayload;
+  'core.reminder_done': ReminderDonePayload;
   'core.subject_registered': SubjectRegisteredPayload;
   'core.treatment': TreatmentPayload;
   'core.vaccination': VaccinationPayload;
@@ -273,6 +274,26 @@ export interface PrescriptionItem {
   milk_withdrawal_days?: number;
 }
 /**
+ * Reminders marked done, for everyone on the farm (ADR 0012). Not a register fact: it only hides the reminders; striking it out (core.void) shows them again. Subjects are the animals the reminders are about, if any.
+ */
+export interface ReminderDonePayload {
+  /**
+   * @minItems 1
+   * @maxItems 2000
+   */
+  reminders: {
+    /**
+     * The reminder's stable key (module, rule, animal or event, what, due date).
+     */
+    key: string;
+    due: string;
+  }[];
+  /**
+   * The permission needed to mark these reminders done: the reminder's own write scope, or register.write for any other (read and export scopes don't write to the log). The app honours a mark only when this matches the reminder (ADR 0012).
+   */
+  scope: 'register.write' | 'health.write' | 'movement.write' | 'sales.write' | 'production.write';
+}
+/**
  * Registers an animal or a group. Animals need species and sex; groups need a name.
  */
 export interface SubjectRegisteredPayload {
@@ -381,6 +402,7 @@ export const CORE_EVENT_VERSIONS = {
   "core.party_updated": 1,
   "core.pregnancy_check": 1,
   "core.prescription": 1,
+  "core.reminder_done": 1,
   "core.subject_registered": 1,
   "core.treatment": 1,
   "core.vaccination": 1,

@@ -10,6 +10,7 @@
  */
 import type { ReminderRule } from '@farm-register/module-sdk';
 import { dateOf, type FarmEvent } from './events.ts';
+import { CORE_PAYLOAD_SCHEMAS } from './generated/schemas.ts';
 import { getPath } from './paths.ts';
 import { effectiveEvents } from './projection/effective.ts';
 import type { AnimalState, ProjectionState } from './projection/state.ts';
@@ -51,6 +52,7 @@ function inHerd(a: AnimalState): boolean {
 function make(input: Omit<Reminder, 'key' | 'status'>, today: string, window: { before: number; after: number }): Reminder | undefined {
   if (today < addDays(input.due, -window.before) || today > addDays(input.due, window.after)) return undefined;
   const status = input.due > today ? 'upcoming' : input.due === today ? 'due' : 'overdue';
+  // Stored in core.reminder_done entries (ADR 0012): this format must not change, or old marks stop matching.
   const key = [input.moduleId, input.rule, input.animal_id ?? input.event_id ?? '', input.params?.['what'] ?? '', input.due].join('/');
   return { ...input, key, status };
 }
@@ -135,4 +137,79 @@ export function evaluateReminders(state: ProjectionState, log: readonly FarmEven
   for (const s of state.subjects.values()) if (s.kind === 'animal' && inHerd(s)) out.push(...coreReminders(s, today));
   for (const rule of registry.reminders) out.push(...moduleReminders(rule, state, events, today));
   return out.toSorted((a, b) => a.due.localeCompare(b.due) || a.key.localeCompare(b.key));
+}
+
+/** Scopes a `core.reminder_done` can name: the enum of its schema. */
+export const REMINDER_DONE_SCOPES: readonly string[] = (CORE_PAYLOAD_SCHEMAS['core.reminder_done'] as { properties: { scope: { enum: string[] } } }).properties.scope.enum;
+const DONE_SCOPES = new Set(REMINDER_DONE_SCOPES);
+/** Longest key an entry can carry (the schema's maxLength): a longer one can't be marked done. */
+export const REMINDER_KEY_MAX = 300;
+
+/**
+ * The permission needed to mark a reminder done for the whole farm (ADR 0012): its own scope when
+ * that is a write scope (a vet marks a booster), else register.write (seeing or printing isn't
+ * enough to hide it from everyone, and read-only roles never write to the log).
+ */
+export function reminderDoneScope(reminderScope: string): string {
+  return DONE_SCOPES.has(reminderScope) ? reminderScope : 'register.write';
+}
+
+/**
+ * Whether a reminder was marked done for the farm: by a mark that declared the scope this reminder
+ * needs. A mark claiming another scope (a vet's mark on a birth reminder) is ignored.
+ */
+export function isReminderDone(done: ReadonlyMap<string, string>, reminder: Pick<Reminder, 'key' | 'scope'>): boolean {
+  return done.get(reminder.key) === reminderDoneScope(reminder.scope);
+}
+
+/** Whether a reminder can be marked done at all (its key fits in an entry). */
+export const canMarkReminder = (reminder: Pick<Reminder, 'key'>): boolean => reminder.key.length <= REMINDER_KEY_MAX;
+
+export interface ReminderGroup {
+  /** Stable while the same reminders are in it. */
+  key: string;
+  /** What the group is about, the same while its animals are ticked one by one; undefined for a reminder on its own. */
+  kind?: string;
+  /** Soonest first; one reminder when there is nothing to group it with. */
+  reminders: Reminder[];
+  /** The earliest and the latest due date. */
+  due: string;
+  last_due: string;
+  /** The most urgent status in the group. */
+  status: Reminder['status'];
+}
+
+const URGENCY = { overdue: 2, due: 1, upcoming: 0 } as const;
+
+/**
+ * Reminders that read the same for several animals and can be grouped. Not withdrawal ends: their
+ * date is the point (a grouped "ends on" date would be wrong for some animals), nor module rules,
+ * whose titles may carry a deadline.
+ */
+const GROUPABLE = new Set(['core/booster', 'core/expected_birth']);
+
+/**
+ * Groups the reminders that are the same thing for several animals within the same few days
+ * (the boosters of a whole group, the births of a batch), so a long list stays readable and can
+ * be acted on at once. Same rule, `what` (case and spaces aside) and scope; a group spans
+ * `spanDays` from its earliest due date. Other reminders stay on their own.
+ */
+export function groupReminders(reminders: readonly Reminder[], spanDays = 7): ReminderGroup[] {
+  const groups: ReminderGroup[] = [];
+  const open = new Map<string, ReminderGroup>();
+  for (const r of reminders.toSorted((a, b) => a.due.localeCompare(b.due) || a.key.localeCompare(b.key))) {
+    const groupable = !!r.animal_id && GROUPABLE.has(`${r.moduleId}/${r.rule}`);
+    const kind = groupable ? [r.moduleId, r.rule, (r.params?.['what'] ?? '').trim().toLowerCase().replace(/\s+/g, ' '), r.scope].join('/') : undefined;
+    const current = kind ? open.get(kind) : undefined;
+    if (current && r.due <= addDays(current.due, spanDays - 1)) {
+      current.reminders.push(r);
+      current.last_due = r.due;
+      if (URGENCY[r.status] > URGENCY[current.status]) current.status = r.status;
+      continue;
+    }
+    const group: ReminderGroup = { key: kind ? `${kind}/${r.due}` : r.key, ...(kind ? { kind } : {}), reminders: [r], due: r.due, last_due: r.due, status: r.status };
+    groups.push(group);
+    if (kind) open.set(kind, group);
+  }
+  return groups.toSorted((a, b) => a.due.localeCompare(b.due) || a.key.localeCompare(b.key));
 }

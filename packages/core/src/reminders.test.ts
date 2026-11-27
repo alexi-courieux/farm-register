@@ -6,8 +6,9 @@ import { describe, expect, it } from 'vitest';
 import type { FarmEvent } from './events.ts';
 import { project } from './projection/index.ts';
 import { createRegistry, RegistryError } from './registry.ts';
-import { evaluateReminders } from './reminders.ts';
-import { animal, builtInRegistry, ev, uid } from './test/helpers.ts';
+import { PERMISSIONS } from './generated/schemas.ts';
+import { evaluateReminders, groupReminders, isReminderDone, REMINDER_DONE_SCOPES, reminderDoneScope, type Reminder } from './reminders.ts';
+import { animal, builtInRegistry, ev, expectValid, shuffled, uid } from './test/helpers.ts';
 
 const DOE = uid(1);
 const BUCK = uid(2);
@@ -122,5 +123,107 @@ describe('reminders', () => {
       expect(fr([cow, death], '2025-05-10')).toEqual([['cattle_exit_final', '2025-05-08', COW]]);
       expect(fr([cow, death], '2025-05-23')).toEqual([]);
     });
+  });
+});
+
+const vaccinate = (id: string) => ev('core.vaccination', { at: '2025-01-10', subjects: [animal(id)], payload: { product_name: 'V', disease: 'enterotoxaemia', next_due_on: '2025-07-10' } });
+
+describe('reminders marked done for the whole farm (core.reminder_done, ADR 0012)', () => {
+  const registry = builtInRegistry();
+  const herd = [reg(DOE), reg(BUCK, 'male'), vaccinate(DOE), vaccinate(BUCK)];
+  const boosters = remindersOn(herd, '2025-07-08');
+  const done = (keys: string[], extra: { id?: string; at?: string } = {}) =>
+    ev('core.reminder_done', { at: extra.at ?? '2025-07-08T09:00:00Z', ...(extra.id ? { id: extra.id } : {}), subjects: [animal(DOE)], payload: { reminders: keys.map((key) => ({ key, due: '2025-07-10' })), scope: 'health.write' } });
+
+  it('projects the keys marked done', () => {
+    const doeKey = boosters.find((r) => r.animal_id === DOE)!.key;
+    const log = [...herd, done([doeKey])];
+    expectValid(registry, log);
+    const state = project(log, registry);
+    expect([...state.reminders_done]).toEqual([[doeKey, 'health.write']]);
+    expect(boosters.filter((x) => isReminderDone(state.reminders_done, x)).map((x) => x.animal_id)).toEqual([DOE]);
+    // On the animal's timeline, like any entry about it.
+    expect((state.subjects.get(DOE) as { event_ids: string[] }).event_ids).toContain(log.at(-1)!.id);
+  });
+
+  it('shows the reminder again once the mark is struck out', () => {
+    const mark = done([boosters[0]!.key], { id: uid(90) });
+    const log = [...herd, mark, ev('core.void', { at: '2025-07-08T09:05:00Z', subjects: [animal(DOE)], payload: { target_event_id: uid(90), reason: 'Not done yet' } })];
+    expectValid(registry, log);
+    expect(project(log, registry).reminders_done.size).toBe(0);
+  });
+
+  it('follows a correction of the keys, and any arrival order', () => {
+    const [a, b] = boosters.map((r) => r.key);
+    const log = [...herd, done([a!], { id: uid(91) }), ev('core.correction', { at: '2025-07-08T09:10:00Z', subjects: [animal(DOE)], payload: { target_event_id: uid(91), changes: { payload: { reminders: [{ key: b, due: '2025-07-10' }], scope: 'health.write' } }, reason: 'Wrong animal' } })];
+    expectValid(registry, log);
+    for (const seed of [1, 2, 3]) expect([...project(shuffled(log, seed), registry).reminders_done.keys()]).toEqual([b]);
+  });
+
+  it('may be about an animal that left (an exit still has to be notified)', () => {
+    const log = [...herd, ev('core.exit', { at: '2025-07-01', subjects: [animal(DOE)], payload: { cause: 'death' } }), done(['fr/notify_exit/x/2025-07-08'])];
+    expect(project(log, registry).issues.filter((i) => i.code === 'event_after_exit')).toEqual([]);
+  });
+
+  it("needs the reminder's write scope, or register.write for reminders anyone sees", () => {
+    expect(reminderDoneScope('health.write')).toBe('health.write');
+    expect(reminderDoneScope('exports.run')).toBe('register.write');
+    expect(reminderDoneScope('register.read')).toBe('register.write');
+    expect(reminderDoneScope('dairy.custom')).toBe('register.write');
+  });
+});
+
+const r = (n: number, due: string, extra: Partial<Reminder> = {}): Reminder => ({
+  key: `core/booster/${uid(n)}/enterotoxaemia/${due}`,
+  moduleId: 'core',
+  rule: 'booster',
+  title: 'reminders.core.booster',
+  params: { what: 'enterotoxaemia' },
+  due,
+  status: 'upcoming',
+  animal_id: uid(n),
+  scope: 'health.write',
+  ...extra,
+});
+
+describe('reminder marks (ADR 0012)', () => {
+  it('keeps the key format: it is stored in core.reminder_done entries', () => {
+    const log = [reg(DOE), ev('core.vaccination', { at: '2025-01-10', subjects: [animal(DOE)], payload: { product_name: 'V', disease: 'enterotoxaemia', next_due_on: '2025-07-10' } })];
+    expect(remindersOn(log, '2025-07-08').map((x) => x.key)).toEqual([`core/booster/${DOE}/enterotoxaemia/2025-07-10`]);
+  });
+
+  it('ignores a mark that claims another scope than the reminder needs', () => {
+    const birth = { key: 'core/expected_birth/a//2025-07-10', scope: 'register.read' };
+    expect(isReminderDone(new Map([[birth.key, 'health.write']]), birth)).toBe(false);
+    expect(isReminderDone(new Map([[birth.key, 'register.write']]), birth)).toBe(true);
+  });
+
+  it('names the same scopes in the schema and in the permission rules', () => {
+    const rule = PERMISSIONS.event_types['core.reminder_done'] as unknown as { scope: string; when: { scope: string }[] };
+    expect([rule.scope, ...rule.when.map((x) => x.scope)].toSorted()).toEqual([...REMINDER_DONE_SCOPES].toSorted());
+  });
+});
+
+describe('grouping reminders', () => {
+
+  it('groups the same reminder for several animals within the same week', () => {
+    const groups = groupReminders([r(1, '2025-07-10'), r(2, '2025-07-12', { status: 'overdue' }), r(3, '2025-07-16'), r(4, '2025-07-17')]);
+    expect(groups.map((g) => g.reminders.map((x) => x.animal_id))).toEqual([[uid(1), uid(2), uid(3)], [uid(4)]]);
+    expect(groups[0]).toMatchObject({ due: '2025-07-10', last_due: '2025-07-16', status: 'overdue' });
+  });
+
+  it('never groups withdrawal ends (their date matters per animal), and ignores case in what', () => {
+    const meat = (n: number, due: string) => r(n, due, { rule: 'meat_withdrawal_ends', params: {}, key: `core/meat_withdrawal_ends/${uid(n)}//${due}` });
+    expect(groupReminders([meat(1, '2025-07-10'), meat(2, '2025-07-11')]).map((g) => g.reminders.length)).toEqual([1, 1]);
+    const upper = r(2, '2025-07-11', { params: { what: 'Enterotoxaemia ' } });
+    expect(groupReminders([r(1, '2025-07-10'), upper]).map((g) => g.reminders.length)).toEqual([2]);
+  });
+
+  it('keeps apart different rules, diseases, and reminders without an animal', () => {
+    const other = r(2, '2025-07-10', { params: { what: 'q_fever' }, key: 'core/booster/b/q_fever/2025-07-10' });
+    const birth = r(3, '2025-07-10', { rule: 'expected_birth', params: {}, key: 'core/expected_birth/c//2025-07-10' });
+    const reprint = r(4, '2025-07-10', { rule: 'reprint', animal_id: undefined, key: 'fr/export/register/2025-07-10' });
+    const reprint2 = { ...reprint, key: 'fr/export/other/2025-07-10' };
+    expect(groupReminders([r(1, '2025-07-10'), other, birth, reprint, reprint2]).map((g) => g.reminders.length)).toEqual([1, 1, 1, 1, 1]);
   });
 });

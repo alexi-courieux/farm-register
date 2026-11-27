@@ -108,6 +108,11 @@ export interface ProjectionState {
   ignored_event_ids: string[];
   /** Original event id → id of the correction applied to it. */
   corrected_by: Map<string, string>;
+  /**
+   * Reminders marked done for the whole farm (core.reminder_done, ADR 0012): key → the scope the
+   * mark declared. A mark counts only if that is the scope the reminder needs (`isReminderDone`).
+   */
+  reminders_done: Map<string, string>;
 }
 
 export function recordKey(moduleId: string, kind: string, id: string): string {

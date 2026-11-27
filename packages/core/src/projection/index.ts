@@ -24,7 +24,7 @@ const REGISTRATIONS = new Set(['core.subject_registered', 'core.party_registered
 
 export function project(log: readonly FarmEvent[], registry: Registry): ProjectionState {
   const { events, issues, correctedBy } = effectiveEvents(log);
-  const state: ProjectionState = { subjects: new Map(), records: new Map(), issues, ignored_event_ids: [], corrected_by: correctedBy };
+  const state: ProjectionState = { subjects: new Map(), records: new Map(), issues, ignored_event_ids: [], corrected_by: correctedBy, reminders_done: new Map() };
   const ctx: ReducerContext = {
     gestationDays: (species) => registry.species.find((s) => s.id === species)?.gestationDays,
   };

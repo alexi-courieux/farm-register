@@ -12,6 +12,7 @@ import {
   createRegistry,
   createValidator,
   project,
+  reminderDoneScope,
   uuidv7,
   type AttachmentRef,
   type EventValidator,
@@ -449,17 +450,25 @@ export class FarmStore {
   }
 
   /**
-   * Marks a reminder done (or not) on this device. A reminder is not a register fact, so this
-   * is a local setting, not an event; it will sync with the farm's settings in Phase 6.
+   * Marks reminders done for everyone on the farm (ADR 0012): one `core.reminder_done` per
+   * permission they need, about their animals. Undone by striking the entry out (`voidEvent`).
    */
-  async setReminderDone(key: string, done = true): Promise<void> {
-    const keys = new Set(this.snapshot.doneReminders);
-    if (done) keys.add(key);
-    else keys.delete(key);
-    const list = [...keys].slice(-2000);
-    this.setSetting('reminders_done', JSON.stringify(list));
-    await this.persist();
-    this.set({ doneReminders: list });
+  async markRemindersDone(reminders: readonly { key: string; due: string; scope: string; animal_id?: string }[]): Promise<AppendResult> {
+    const byScope = new Map<string, (typeof reminders)[number][]>();
+    for (const r of reminders) {
+      const scope = reminderDoneScope(r.scope);
+      byScope.set(scope, [...(byScope.get(scope) ?? []), r]);
+    }
+    const occurred_at = this.nowIso();
+    const drafts: EventDraft[] = [];
+    for (const [scope, list] of byScope) {
+      for (let i = 0; i < list.length; i += 500) {
+        const chunk = list.slice(i, i + 500);
+        const animals = [...new Set(chunk.flatMap((r) => (r.animal_id ? [r.animal_id] : [])))];
+        drafts.push({ type: 'core.reminder_done', occurred_at, subjects: animals.map((id) => ({ kind: 'animal', id })), payload: { reminders: chunk.map((r) => ({ key: r.key, due: r.due })), scope } });
+      }
+    }
+    return this.appendEvents(drafts);
   }
 
   /**

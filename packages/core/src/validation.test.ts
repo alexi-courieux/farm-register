@@ -131,3 +131,23 @@ describe('duplicate births', () => {
     expect(duplicateBirthWarnings({ ...again, id: 'b1' }, ctx)).toEqual([]);
   });
 });
+
+const mark = (payload: Record<string, unknown>, subjects = [animal(uid(1))]) => ev('core.reminder_done', { at: '2025-06-01T10:00:00Z', subjects, payload });
+
+describe('core.reminder_done', () => {
+  const item = { key: 'core/booster/a/x/2025-06-01', due: '2025-06-01' };
+
+  it('accepts reminders with their scope, about animals or about nothing (a reprint)', () => {
+    expect(validator.validate(mark({ reminders: [item], scope: 'health.write' })).ok).toBe(true);
+    expect(validator.validate(mark({ reminders: [item], scope: 'register.write' }, [])).ok).toBe(true);
+  });
+
+  it('refuses no reminder, a read scope, extra fields and other subjects', () => {
+    expect(validator.validate(mark({ reminders: [], scope: 'health.write' })).ok).toBe(false);
+    expect(validator.validate(mark({ reminders: [item], scope: 'register.read' })).ok).toBe(false);
+    expect(validator.validate(mark({ reminders: [item], scope: 'exports.run' })).ok).toBe(false);
+    expect(validator.validate(mark({ reminders: [{ ...item, due: '2025-13-40' }], scope: 'health.write' })).ok).toBe(false);
+    expect(validator.validate(mark({ reminders: [{ ...item, note: 'x' }], scope: 'health.write' })).ok).toBe(false);
+    expect(validator.validate(mark({ reminders: [item], scope: 'health.write' }, [group(uid(2))])).ok).toBe(false);
+  });
+});

@@ -952,6 +952,62 @@ export const CORE_PAYLOAD_SCHEMAS: Readonly<Record<CoreEventType, JsonSchema>> =
       }
     }
   },
+  "core.reminder_done": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:farm-register:schema:core:reminder_done",
+    "title": "ReminderDonePayload",
+    "description": "Reminders marked done, for everyone on the farm (ADR 0012). Not a register fact: it only hides the reminders; striking it out (core.void) shows them again. Subjects are the animals the reminders are about, if any.",
+    "x-event-type": "core.reminder_done",
+    "x-schema-version": 1,
+    "x-subjects": {
+      "kinds": {
+        "animal": {}
+      }
+    },
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "reminders",
+      "scope"
+    ],
+    "properties": {
+      "reminders": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 2000,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "key",
+            "due"
+          ],
+          "properties": {
+            "key": {
+              "description": "The reminder's stable key (module, rule, animal or event, what, due date).",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "due": {
+              "$ref": "urn:farm-register:schema:defs#/$defs/date"
+            }
+          }
+        }
+      },
+      "scope": {
+        "description": "The permission needed to mark these reminders done: the reminder's own write scope, or register.write for any other (read and export scopes don't write to the log). The app honours a mark only when this matches the reminder (ADR 0012).",
+        "type": "string",
+        "enum": [
+          "register.write",
+          "health.write",
+          "movement.write",
+          "sales.write",
+          "production.write"
+        ]
+      }
+    }
+  },
   "core.subject_registered": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "$id": "urn:farm-register:schema:core:subject_registered",
@@ -1335,6 +1391,39 @@ export const PERMISSIONS = {
             "sale"
           ],
           "scope": "sales.write"
+        }
+      ]
+    },
+    "core.reminder_done": {
+      "scope": "register.write",
+      "when": [
+        {
+          "field": "scope",
+          "in": [
+            "health.write"
+          ],
+          "scope": "health.write"
+        },
+        {
+          "field": "scope",
+          "in": [
+            "movement.write"
+          ],
+          "scope": "movement.write"
+        },
+        {
+          "field": "scope",
+          "in": [
+            "sales.write"
+          ],
+          "scope": "sales.write"
+        },
+        {
+          "field": "scope",
+          "in": [
+            "production.write"
+          ],
+          "scope": "production.write"
         }
       ]
     },

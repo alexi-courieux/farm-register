@@ -8,13 +8,16 @@
     "prescription": { "type": "core.prescription", "occurred_at": "2025-06-01T10:00:00Z", "payload": { "prescriber_name": "Dr Vet", "issued_on": "2025-06-01", "items": [{ "product_name": "X" }] } },
     "movement": { "type": "core.movement", "occurred_at": "2025-06-01T10:00:00Z", "payload": { "direction": "out", "reason": "pasture" } },
     "death": { "type": "core.exit", "occurred_at": "2025-06-01T10:00:00Z", "payload": { "cause": "death" } },
-    "sale": { "type": "core.exit", "occurred_at": "2025-06-01T10:00:00Z", "payload": { "cause": "sale" } }
+    "sale": { "type": "core.exit", "occurred_at": "2025-06-01T10:00:00Z", "payload": { "cause": "sale" } },
+    "reminder_booster": { "type": "core.reminder_done", "occurred_at": "2025-06-01T10:00:00Z", "payload": { "reminders": [{ "key": "core/booster/00000000-0000-7000-8000-000000000001/enterotoxaemia/2025-06-01", "due": "2025-06-01" }], "scope": "health.write" } },
+    "reminder_birth": { "type": "core.reminder_done", "occurred_at": "2025-06-01T10:00:00Z", "payload": { "reminders": [{ "key": "core/expected_birth/00000000-0000-7000-8000-000000000001//2025-06-01", "due": "2025-06-01" }], "scope": "register.write" } },
+    "reminder_reprint": { "type": "core.reminder_done", "occurred_at": "2025-06-01T10:00:00Z", "payload": { "reminders": [{ "key": "fr/export/register/2025-06-01", "due": "2025-06-01" }], "scope": "register.write" } }
   },
   "matrix": {
-    "owner": { "register": true, "birth": true, "weighing": true, "treatment": true, "prescription": true, "movement": true, "death": true, "sale": true },
-    "employee": { "register": true, "birth": true, "weighing": true, "treatment": true, "prescription": true, "movement": true, "death": true, "sale": false },
-    "vet": { "register": false, "birth": false, "weighing": false, "treatment": true, "prescription": true, "movement": false, "death": false, "sale": false },
-    "viewer": { "register": false, "birth": false, "weighing": false, "treatment": false, "prescription": false, "movement": false, "death": false, "sale": false }
+    "owner": { "register": true, "birth": true, "weighing": true, "treatment": true, "prescription": true, "movement": true, "death": true, "sale": true, "reminder_booster": true, "reminder_birth": true, "reminder_reprint": true },
+    "employee": { "register": true, "birth": true, "weighing": true, "treatment": true, "prescription": true, "movement": true, "death": true, "sale": false, "reminder_booster": true, "reminder_birth": true, "reminder_reprint": true },
+    "vet": { "register": false, "birth": false, "weighing": false, "treatment": true, "prescription": true, "movement": false, "death": false, "sale": false, "reminder_booster": true, "reminder_birth": false, "reminder_reprint": false },
+    "viewer": { "register": false, "birth": false, "weighing": false, "treatment": false, "prescription": false, "movement": false, "death": false, "sale": false, "reminder_booster": false, "reminder_birth": false, "reminder_reprint": false }
   },
   "log": {
     "00000000-0000-7000-8000-000000000050": { "type": "core.treatment", "payload": { "product_name": "X" } },

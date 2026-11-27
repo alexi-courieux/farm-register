@@ -113,10 +113,47 @@ test('phase 3: find animals and record a run of them', async ({ page }) => {
     await expect(page.getByRole('heading', { level: 1, name: 'Bella' })).toBeVisible();
 
     await go(page, 'Herd', 'La Chèvrerie');
-    const todo = page.getByRole('link', { name: 'Booster for Bella (enterotoxaemia)' });
+    const todo = page.getByRole('link', { name: 'Booster for Bella (enterotoxaemia)', exact: true });
     await expect(todo).toBeVisible();
-    await page.getByRole('button', { name: 'Mark done: Booster for Bella (enterotoxaemia)' }).click();
+    // The booster can be recorded from here; or taken off everyone's list without recording anything.
+    await expect(page.getByRole('link', { name: 'Record: Booster for Bella (enterotoxaemia)' })).toHaveAttribute('href', /type=core\.vaccination&animal=.+&disease=enterotoxaemia&product=Coglavax/);
+    await page.getByRole('button', { name: 'Remove from the list: Booster for Bella (enterotoxaemia)' }).click();
     await expect(todo).toHaveCount(0);
+  });
+
+  await test.step('boosters of several animals in the same week are one row, done at once and undone', async () => {
+    await page.goto('/record?type=core.vaccination');
+    const search = page.getByRole('searchbox', { name: 'Search' });
+    for (const name of ['Blanchette', 'Noisette']) {
+      await search.fill(name);
+      await search.press('Enter');
+    }
+    await page.getByLabel('Product').fill('Coglavax');
+    await page.getByLabel('Disease').fill('enterotoxaemia');
+    await page.getByLabel('Next dose due').fill(new Date(Date.now() + 4 * 86_400_000).toLocaleDateString('sv'));
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+
+    await go(page, 'Herd', 'La Chèvrerie');
+    const row = page.getByText('Booster for 2 animals (enterotoxaemia)', { exact: true });
+    await expect(row).toBeVisible();
+    // Bella's booster was marked done for the farm: it doesn't come back in the group.
+    await expect(page.getByRole('link', { name: 'Booster for Bella (enterotoxaemia)', exact: true })).toHaveCount(0);
+    await page.getByText('See the 2 animals').click();
+    await expect(page.getByRole('listitem').filter({ hasText: 'Booster for 2 animals' }).getByRole('link', { name: 'Blanchette', exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Record: Booster for 2 animals (enterotoxaemia)' })).toHaveAttribute('href', /type=core\.vaccination&animals=.+%2C.+&disease=enterotoxaemia&product=Coglavax/);
+
+    // Removing several at once asks first: it is for everyone on the farm.
+    page.once('dialog', (dialog) => void dialog.accept());
+    await page.getByRole('button', { name: 'Remove all 2 from the list: Booster for 2 animals (enterotoxaemia)' }).click();
+    await expect(row).toHaveCount(0);
+    await expect(page.getByText("Removed from everyone's To do: Booster for 2 animals (enterotoxaemia)")).toBeVisible();
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(row).toBeVisible();
+
+    // "Record for all" opens the vaccination for both, with the vaccine filled in.
+    await page.getByRole('link', { name: 'Record: Booster for 2 animals (enterotoxaemia)' }).click();
+    await expect(page.getByLabel('Product')).toHaveValue('Coglavax');
+    await expect(page.getByText('2 animals', { exact: false }).first()).toBeVisible();
   });
 
   await test.step('one tap gives the reason for a strike-out', async () => {

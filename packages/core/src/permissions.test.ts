@@ -18,15 +18,17 @@ const examples = {
   movement: ev('core.movement', { at: AT, subjects: [animal(A)], payload: { direction: 'out', reason: 'pasture' } }),
   death: ev('core.exit', { at: AT, subjects: [animal(A)], payload: { cause: 'death' } }),
   sale: ev('core.exit', { id: uid(51), at: AT, subjects: [animal(A)], payload: { cause: 'sale' } }),
+  reminderBooster: ev('core.reminder_done', { at: AT, subjects: [animal(A)], payload: { reminders: [{ key: 'core/booster/a/x/2025-06-01', due: '2025-06-01' }], scope: 'health.write' } }),
+  reminderBirth: ev('core.reminder_done', { at: AT, subjects: [animal(A)], payload: { reminders: [{ key: 'core/expected_birth/a//2025-06-01', due: '2025-06-01' }], scope: 'register.write' } }),
 };
 type Example = keyof typeof examples;
 
 /** Expected outcome per role: the permission matrix from ADR 0005. */
 const MATRIX: Record<string, Record<Example, boolean>> = {
-  owner: { register: true, birth: true, weighing: true, treatment: true, prescription: true, movement: true, death: true, sale: true },
-  employee: { register: true, birth: true, weighing: true, treatment: true, prescription: true, movement: true, death: true, sale: false },
-  vet: { register: false, birth: false, weighing: false, treatment: true, prescription: true, movement: false, death: false, sale: false },
-  viewer: { register: false, birth: false, weighing: false, treatment: false, prescription: false, movement: false, death: false, sale: false },
+  owner: { register: true, birth: true, weighing: true, treatment: true, prescription: true, movement: true, death: true, sale: true, reminderBooster: true, reminderBirth: true },
+  employee: { register: true, birth: true, weighing: true, treatment: true, prescription: true, movement: true, death: true, sale: false, reminderBooster: true, reminderBirth: true },
+  vet: { register: false, birth: false, weighing: false, treatment: true, prescription: true, movement: false, death: false, sale: false, reminderBooster: true, reminderBirth: false },
+  viewer: { register: false, birth: false, weighing: false, treatment: false, prescription: false, movement: false, death: false, sale: false, reminderBooster: false, reminderBirth: false },
 };
 
 describe('default roles', () => {
