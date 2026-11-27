@@ -45,7 +45,8 @@
     "openAttachment": "Ouvrir {{name}}",
     "labelOptional": "{{label}} (facultatif)",
     "error": "Une erreur s'est produite : {{message}}",
-    "fileFailed": "Le fichier n'a pas pu être créé. Rechargez la page et réessayez."
+    "fileFailed": "Le fichier n'a pas pu être créé. Rechargez la page et réessayez.",
+    "saving": "Enregistrement…"
   },
   "setup": {
     "title": "Configurer votre élevage",
@@ -96,7 +97,8 @@
     "disabled": "Sans accès",
     "setPin": "Nouveau code (vide pour aucun)",
     "switchNamed": "{{name}} – changer de personne",
-    "continue": "Valider"
+    "continue": "Valider",
+    "added": "Profil ajouté : {{name}}"
   },
   "herd": {
     "title": "Votre troupeau",
@@ -180,7 +182,8 @@
     "members_other": "{{count}} animaux",
     "move": "Changer de lot",
     "all": "Tous les lots",
-    "unknown": "Lot inconnu"
+    "unknown": "Lot inconnu",
+    "created": "Lot « {{name}} » créé"
   },
   "parties": {
     "title": "Contacts",
@@ -192,7 +195,8 @@
     "email": "E-mail",
     "line1": "Adresse",
     "postalCode": "Code postal",
-    "city": "Commune"
+    "city": "Commune",
+    "added": "Contact ajouté : {{name}}"
   },
   "record": {
     "title": "Noter",
@@ -255,7 +259,9 @@
     "troubleshooting": "Dépannage",
     "address": "Adresse de l'exploitation",
     "addressHelp": "Imprimée sur le registre.",
-    "holder": "Nom et adresse du détenteur (si différents)"
+    "holder": "Nom et adresse du détenteur (si différents)",
+    "moduleOn": "{{name}} activé",
+    "moduleOff": "{{name}} désactivé"
   },
   "notFound": {
     "title": "Page introuvable",
@@ -844,7 +850,9 @@
     "thisDevice": "Ce téléphone",
     "deviceOf": "{{device}} de {{name}}",
     "aDevice": "Appareil",
-    "since": "depuis le {{date}}"
+    "since": "depuis le {{date}}",
+    "copied": "Lien copié",
+    "copyUnavailable": "Copie impossible ici : sélectionnez le lien ci-dessous"
   },
   "review": {
     "title": "Saisies à vérifier",

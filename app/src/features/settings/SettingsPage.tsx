@@ -4,7 +4,8 @@
 import { ROLES } from '@farm-register/core';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CheckboxRow, Field, NativeSelect, Notice, PageHeader } from '@/components/form';
+import { ActionFeedback, useAction } from '@/components/ActionFeedback';
+import { CheckboxRow, Field, NativeSelect, PageHeader } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -34,54 +35,72 @@ export function SettingsPage() {
   const members = can('members.manage');
   const [farmForm, setFarmForm] = useState({ name: farm?.name ?? '', holding: farm?.holding_number ?? '', address: farm?.address ?? '', holder: farm?.holder ?? '' });
   const [user, setUser] = useState({ name: '', role: 'employee', pin: '' });
-  const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string }>();
+  // Each action answers next to its own button: a message at the top of this long page is missed.
+  const farmSave = useAction();
+  const moduleAction = useAction();
+  const userAdd = useAction();
+  const rebuild = useAction();
 
   const moduleName = (id: string) => t('module.name', { ns: moduleNamespace(id), defaultValue: id });
 
-  const saveFarm = async (e: FormEvent) => {
+  const editFarm = (patch: Partial<typeof farmForm>) => {
+    setFarmForm({ ...farmForm, ...patch });
+    farmSave.reset();
+  };
+  const saveFarm = (e: FormEvent) => {
     e.preventDefault();
-    try {
+    void farmSave.run(async () => {
       await store.updateFarm({ name: farmForm.name.trim(), holding_number: farmForm.holding.trim() || undefined, address: farmForm.address.trim() || undefined, holder: farmForm.holder.trim() || undefined });
-      setMessage({ tone: 'success', text: t('common.saved') });
-    } catch (err) {
-      setMessage({ tone: 'error', text: t('common.error', { message: err instanceof Error ? err.message : String(err) }) });
-    }
+      return t('common.saved');
+    });
   };
 
-  const toggle = async (id: string, on: boolean) => {
-    const result = await store.setModuleEnabled(id, on);
-    setMessage(result.ok ? undefined : { tone: 'error', text: result.error ?? '' });
-  };
+  const toggle = (id: string, on: boolean) =>
+    void moduleAction.run(async () => {
+      const result = await store.setModuleEnabled(id, on);
+      if (!result.ok) throw new Error(result.error ?? '');
+      return t(on ? 'settings.moduleOn' : 'settings.moduleOff', { name: moduleName(id) });
+    });
 
-  const addUser = async (e: FormEvent) => {
+  const editUser = (patch: Partial<typeof user>) => {
+    setUser({ ...user, ...patch });
+    userAdd.reset();
+  };
+  const addUser = (e: FormEvent) => {
     e.preventDefault();
-    await store.addUser({ name: user.name, role: user.role, ...(user.pin ? { pin: user.pin } : {}) });
-    setUser({ name: '', role: 'employee', pin: '' });
+    const name = user.name.trim();
+    void userAdd.run(async () => {
+      await store.addUser({ name, role: user.role, ...(user.pin ? { pin: user.pin } : {}) });
+      setUser({ name: '', role: 'employee', pin: '' });
+      return t('users.added', { name });
+    });
   };
 
   return (
     <div className="max-w-2xl space-y-4">
       <PageHeader title={t('settings.title')} actions={<LanguageSwitch />} />
-      {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
 
       {manage ? (
         <Section title={t('settings.farm')}>
           <form onSubmit={saveFarm} className="space-y-3">
             <Field label={t('setup.farmName')} htmlFor="farm-name">
-              <Input id="farm-name" value={farmForm.name} onChange={(e) => setFarmForm({ ...farmForm, name: e.target.value })} className="h-11 text-base" />
+              <Input id="farm-name" value={farmForm.name} onChange={(e) => editFarm({ name: e.target.value })} className="h-11 text-base" />
             </Field>
             <Field label={t('setup.holdingNumber')} htmlFor="farm-holding">
-              <Input id="farm-holding" value={farmForm.holding} onChange={(e) => setFarmForm({ ...farmForm, holding: e.target.value })} className="h-11 text-base" />
+              <Input id="farm-holding" value={farmForm.holding} onChange={(e) => editFarm({ holding: e.target.value })} className="h-11 text-base" />
             </Field>
             <Field label={t('settings.address')} htmlFor="farm-address" help={t('settings.addressHelp')}>
-              <Textarea id="farm-address" value={farmForm.address} rows={2} onChange={(e) => setFarmForm({ ...farmForm, address: e.target.value })} className="text-base" />
+              <Textarea id="farm-address" value={farmForm.address} rows={2} onChange={(e) => editFarm({ address: e.target.value })} className="text-base" />
             </Field>
             <Field label={t('settings.holder')} htmlFor="farm-holder">
-              <Input id="farm-holder" value={farmForm.holder} onChange={(e) => setFarmForm({ ...farmForm, holder: e.target.value })} className="h-11 text-base" />
+              <Input id="farm-holder" value={farmForm.holder} onChange={(e) => editFarm({ holder: e.target.value })} className="h-11 text-base" />
             </Field>
-            <Button type="submit" className="h-11">
-              {t('common.save')}
-            </Button>
+            <div className="flex flex-wrap items-center gap-3">
+              <Button type="submit" className="h-12 min-w-28" disabled={farmSave.busy}>
+                {t('common.save')}
+              </Button>
+              <ActionFeedback action={farmSave} />
+            </div>
           </form>
         </Section>
       ) : null}
@@ -92,8 +111,9 @@ export function SettingsPage() {
           {[...SPECIES_MODULES, ...COUNTRY_MODULES, ...PRODUCTION_MODULES]
             .filter((id) => BUILT_IN_MODULES.some((m) => m.id === id))
             .map((id) => (
-              <CheckboxRow key={id} label={moduleName(id)} checked={enabledModules.includes(id)} onChange={(on) => void toggle(id, on)} />
+              <CheckboxRow key={id} label={moduleName(id)} checked={enabledModules.includes(id)} onChange={(on) => toggle(id, on)} />
             ))}
+          <ActionFeedback action={moduleAction} />
         </Section>
       ) : null}
 
@@ -128,10 +148,10 @@ export function SettingsPage() {
           <form onSubmit={addUser} className="space-y-3 border-t pt-3">
             <h3 className="font-medium">{t('users.add')}</h3>
             <Field label={t('users.name')} htmlFor="user-name">
-              <Input id="user-name" value={user.name} onChange={(e) => setUser({ ...user, name: e.target.value })} className="h-11 text-base" />
+              <Input id="user-name" value={user.name} onChange={(e) => editUser({ name: e.target.value })} className="h-11 text-base" />
             </Field>
             <Field label={t('users.role')} htmlFor="user-role" help={t(`users.roleHelp.${user.role}`)}>
-              <NativeSelect id="user-role" value={user.role} onChange={(e) => setUser({ ...user, role: e.target.value })}>
+              <NativeSelect id="user-role" value={user.role} onChange={(e) => editUser({ role: e.target.value })}>
                 {ROLES.map((r) => (
                   <option key={r} value={r}>
                     {t(`users.roles.${r}`)}
@@ -140,11 +160,14 @@ export function SettingsPage() {
               </NativeSelect>
             </Field>
             <Field label={t('common.labelOptional', { label: t('users.pin') })} htmlFor="user-pin" help={t('setup.pinHelp')}>
-              <Input id="user-pin" type="password" inputMode="numeric" autoComplete="new-password" value={user.pin} onChange={(e) => setUser({ ...user, pin: e.target.value })} className="h-11 text-base" />
+              <Input id="user-pin" type="password" inputMode="numeric" autoComplete="new-password" value={user.pin} onChange={(e) => editUser({ pin: e.target.value })} className="h-11 text-base" />
             </Field>
-            <Button type="submit" className="h-11" disabled={!user.name.trim()}>
-              {t('common.add')}
-            </Button>
+            <div className="flex flex-wrap items-center gap-3">
+              <Button type="submit" className="h-12 min-w-28" disabled={!user.name.trim() || userAdd.busy}>
+                {t('common.add')}
+              </Button>
+              <ActionFeedback action={userAdd} />
+            </div>
           </form>
         ) : null}
       </Section>
@@ -163,16 +186,22 @@ export function SettingsPage() {
       <Section title={t('settings.troubleshooting')}>
         <p className="text-sm">{t('settings.eventsCount', { count: events.length })}</p>
         <p className="text-sm text-muted-foreground">{t('settings.rebuildHelp')}</p>
-        <Button
-          variant="outline"
-          className="h-11"
-          onClick={() => {
-            store.rebuildProjections();
-            setMessage({ tone: 'success', text: t('settings.rebuilt', { count: events.length }) });
-          }}
-        >
-          {t('settings.rebuild')}
-        </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            variant="outline"
+            className="h-12"
+            disabled={rebuild.busy}
+            onClick={() =>
+              void rebuild.run(async () => {
+                store.rebuildProjections();
+                return t('settings.rebuilt', { count: events.length });
+              })
+            }
+          >
+            {t('settings.rebuild')}
+          </Button>
+          <ActionFeedback action={rebuild} />
+        </div>
       </Section>
       ) : null}
 

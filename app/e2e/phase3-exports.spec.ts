@@ -14,7 +14,7 @@ test('phase 3: print the register and download its tables', async ({ page }) => 
   await page.getByRole('checkbox', { name: 'Buyer' }).check();
   await page.getByLabel('Holding number').fill('87654321');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByText('Martin')).toBeVisible();
+  await expect(page.getByText('Martin', { exact: true })).toBeVisible();
 
   await go(page, 'Animals');
   await page.getByRole('link', { name: 'Register an animal' }).click();

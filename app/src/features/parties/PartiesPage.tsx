@@ -5,6 +5,7 @@
 import { uuidv7, type PartyState, type ValidationIssue } from '@farm-register/core';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ActionFeedback, useAction } from '@/components/ActionFeedback';
 import { Field, Notice, PageHeader } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -26,7 +27,11 @@ export function PartiesPage() {
   const parties = useParties();
   const [form, setForm] = useState(empty);
   const [errors, setErrors] = useState<ValidationIssue[]>([]);
-  const set = (patch: Partial<typeof empty>) => setForm((f) => ({ ...f, ...patch }));
+  const added = useAction();
+  const set = (patch: Partial<typeof empty>) => {
+    setForm((f) => ({ ...f, ...patch }));
+    added.reset();
+  };
 
   const create = async (e: FormEvent) => {
     e.preventDefault();
@@ -41,6 +46,7 @@ export function PartiesPage() {
     if (result.ok) {
       setForm(empty);
       setErrors([]);
+      added.done(t('parties.added', { name: payload.name }));
     } else setErrors(result.errors.length ? result.errors : [{ code: 'forbidden', message: '' }]);
   };
 
@@ -100,6 +106,8 @@ export function PartiesPage() {
           </form>
         </details>
       ) : null}
+      {/* Outside the form: it folds away once there is a first contact. */}
+      <ActionFeedback action={added} className="-mt-4" />
 
       {parties.length === 0 ? <p className="rounded-lg border border-dashed p-8 text-center text-muted-foreground">{t('parties.empty')}</p> : null}
       <ul className="divide-y rounded-md border">

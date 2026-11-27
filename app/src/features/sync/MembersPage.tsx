@@ -8,6 +8,7 @@
 import { ROLES } from '@farm-register/core';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ActionFeedback, useAction } from '@/components/ActionFeedback';
 import { Field, NativeSelect, Notice, PageHeader } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -53,6 +54,7 @@ export function MembersPage() {
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [devices, setDevices] = useState<FarmDevice[]>([]);
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string; section: 'people' | 'invite' | 'devices' }>();
+  const copied = useAction();
   const [busy, setBusy] = useState(false);
   const { device } = useFarms();
   const showDate = (iso?: string) => (iso ? new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: 'medium' }).format(new Date(iso)) : '');
@@ -172,9 +174,20 @@ export function MembersPage() {
               <Button className="h-12" onClick={() => void share()}>
                 {t('members.share')}
               </Button>
-              <Button variant="outline" className="h-12" onClick={() => void navigator.clipboard?.writeText(link.url)}>
+              <Button
+                variant="outline"
+                className="h-12"
+                onClick={() =>
+                  void copied.run(async () => {
+                    if (!navigator.clipboard) throw new Error(t('members.copyUnavailable'));
+                    await navigator.clipboard.writeText(link.url);
+                    return t('members.copied');
+                  })
+                }
+              >
                 {t('members.copyLink')}
               </Button>
+              <ActionFeedback action={copied} />
             </div>
             <span className="block font-mono text-xs break-all select-all">{link.url}</span>
           </div>

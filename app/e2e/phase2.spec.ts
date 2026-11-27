@@ -70,12 +70,13 @@ test('phase 2: a goat herd recorded offline', async ({ page, context }) => {
     await page.getByRole('checkbox', { name: 'Buyer' }).check();
     await page.getByLabel('Holding number').fill('87654321');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.getByText('Martin')).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'Martin added to contacts' })).toBeVisible();
 
     await go(page, 'Groups');
     for (const name of ['Milking', 'Dry']) {
       await page.getByLabel('Group name').fill(name);
       await page.getByRole('button', { name: 'Create a group' }).click();
+      await expect(page.getByRole('status').filter({ hasText: `Group "${name}" created` })).toBeVisible();
       await expect(page.getByText(name, { exact: true })).toBeVisible();
     }
   });
@@ -234,9 +235,17 @@ test('phase 2: a goat herd recorded offline', async ({ page, context }) => {
 
   await test.step('an employee cannot record a sale', async () => {
     await go(page, 'Settings');
+    // Saving the farm answers next to the button, and forgets it once the form is edited again.
+    await page.getByLabel('Holder').fill('GAEC des Chèvres');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    const saved = page.getByRole('status').filter({ hasText: 'Saved.' });
+    await expect(saved).toBeVisible();
+    await page.getByLabel('Holder').fill('GAEC des Chèvres et Cie');
+    await expect(saved).toHaveCount(0);
     await page.getByLabel('Name', { exact: true }).fill('Sam');
     await page.getByLabel('Role').selectOption({ label: 'Employee' });
     await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Sam added' })).toBeVisible();
     await page.getByRole('button', { name: 'Alex – switch person' }).click();
     await page.getByRole('button', { name: /Sam/ }).click();
     await expect(page.getByRole('banner').getByText('Recording: Sam')).toBeVisible();

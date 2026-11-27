@@ -45,7 +45,8 @@
     "openAttachment": "Open {{name}}",
     "labelOptional": "{{label}} (optional)",
     "error": "Something went wrong: {{message}}",
-    "fileFailed": "The file could not be made. Reload the page and try again."
+    "fileFailed": "The file could not be made. Reload the page and try again.",
+    "saving": "Saving…"
   },
   "setup": {
     "title": "Set up your farm",
@@ -96,7 +97,8 @@
     "disabled": "No access",
     "setPin": "New PIN (leave empty for none)",
     "switchNamed": "{{name}} – switch person",
-    "continue": "Continue"
+    "continue": "Continue",
+    "added": "{{name}} added"
   },
   "herd": {
     "title": "Your herd",
@@ -180,7 +182,8 @@
     "members_other": "{{count}} animals",
     "move": "Move animals",
     "all": "All groups",
-    "unknown": "Unknown group"
+    "unknown": "Unknown group",
+    "created": "Group \"{{name}}\" created"
   },
   "parties": {
     "title": "Contacts",
@@ -192,7 +195,8 @@
     "email": "Email",
     "line1": "Address",
     "postalCode": "Postal code",
-    "city": "Town"
+    "city": "Town",
+    "added": "{{name}} added to contacts"
   },
   "record": {
     "title": "Record",
@@ -255,7 +259,9 @@
     "troubleshooting": "Troubleshooting",
     "address": "Farm address",
     "addressHelp": "Printed on the register.",
-    "holder": "Holder's name and address (if not the farm's)"
+    "holder": "Holder's name and address (if not the farm's)",
+    "moduleOn": "{{name}} turned on",
+    "moduleOff": "{{name}} turned off"
   },
   "notFound": {
     "title": "Page not found",
@@ -844,7 +850,9 @@
     "thisDevice": "This phone",
     "deviceOf": "{{device}} of {{name}}",
     "aDevice": "Device",
-    "since": "since {{date}}"
+    "since": "since {{date}}",
+    "copied": "Link copied",
+    "copyUnavailable": "Copying is not available here: select the link below"
   },
   "review": {
     "title": "Entries to review",

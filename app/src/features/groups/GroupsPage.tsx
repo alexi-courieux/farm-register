@@ -5,7 +5,8 @@ import { uuidv7 } from '@farm-register/core';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
-import { Field, Notice, PageHeader } from '@/components/form';
+import { ActionFeedback, useAction } from '@/components/ActionFeedback';
+import { Field, PageHeader } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useCan, useFarm, useFarmStore } from '@/data/farm-context';
@@ -20,14 +21,16 @@ export function GroupsPage() {
   const can = useCan();
   const groups = useGroups();
   const [name, setName] = useState('');
-  const [error, setError] = useState(false);
+  const created = useAction();
 
   const create = async (e: FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
-    const result = await store.appendEvents([{ type: 'core.subject_registered', occurred_at: toLocalIso(new Date()), subjects: [{ kind: 'group', id: uuidv7() }], payload: { name: name.trim() } }]);
-    setError(!result.ok);
-    if (result.ok) setName('');
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    const result = await store.appendEvents([{ type: 'core.subject_registered', occurred_at: toLocalIso(new Date()), subjects: [{ kind: 'group', id: uuidv7() }], payload: { name: trimmed } }]);
+    if (!result.ok) return created.fail(t('common.notAllowed'));
+    setName('');
+    created.done(t('groups.created', { name: trimmed }));
   };
 
   return (
@@ -42,18 +45,28 @@ export function GroupsPage() {
           ) : null
         }
       />
-      {error ? <Notice tone="error">{t('common.notAllowed')}</Notice> : null}
       {can('register.write') ? (
-        <form onSubmit={create} className="flex max-w-xl items-end gap-2">
+        <div className="max-w-xl">
+        <form onSubmit={create} className="flex items-end gap-2">
           <div className="flex-1">
             <Field label={t('groups.name')} htmlFor="group-name">
-              <Input id="group-name" value={name} onChange={(e) => setName(e.target.value)} className="h-11 text-base" />
+              <Input
+                id="group-name"
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  created.reset();
+                }}
+                className="h-12 text-base"
+              />
             </Field>
           </div>
-          <Button type="submit" size="lg" className="h-11" disabled={!name.trim()}>
+          <Button type="submit" size="lg" className="h-12" disabled={!name.trim()}>
             {t('groups.create')}
           </Button>
         </form>
+        <ActionFeedback action={created} />
+        </div>
       ) : null}
 
       {groups.length === 0 ? <p className="rounded-lg border border-dashed p-8 text-center text-muted-foreground">{t('groups.empty')}</p> : null}
