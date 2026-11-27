@@ -165,7 +165,7 @@ export function RemindersList() {
     const record = recordLink(list);
     const first = list[0] as Reminder;
     return (
-      <span className="flex shrink-0 flex-wrap gap-2">
+      <span className="flex max-w-full min-w-0 flex-wrap gap-2">
         {record ? (
           <Button asChild>
             <Link to={record} aria-label={t('reminders.recordNamed', { what: label })}>

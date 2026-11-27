@@ -171,6 +171,12 @@
   @media (width < 40rem) {
     html { scroll-padding-bottom: calc(10rem + var(--safe-bottom)); }
   }
+  /* No overscroll stretch: on Android 12+ it stretches the whole page past its end, fixed bars
+     included, and the tab bar slid under the phone's own buttons. Also no pull-to-refresh,
+     which would reload the app mid-entry on the web. */
+  html, body {
+    overscroll-behavior-y: none;
+  }
   h1, h2, h3 {
     text-wrap: balance;
   }

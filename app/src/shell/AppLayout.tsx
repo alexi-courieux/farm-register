@@ -101,7 +101,10 @@ export function AppLayout() {
   }, []);
 
   return (
-    <div className="flex min-h-dvh flex-col">
+    // overflow-x-clip: something too wide must never widen the page. On Android the page then
+    // zooms out a little, its viewport grows taller than the screen, and the tab bar (fixed to
+    // that viewport) sinks under the phone's buttons. `clip`, not `hidden`: sticky bars still work.
+    <div className="flex min-h-dvh flex-col overflow-x-clip">
       <header ref={header} className="sticky top-[var(--safe-top)] z-10 border-b bg-card shadow-sm">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-2">
           <span className="flex min-w-0 flex-wrap items-center gap-x-3">
