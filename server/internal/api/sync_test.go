@@ -4,12 +4,15 @@
 package api_test
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/alexi-courieux/farm-register/server/internal/store"
 )
 
 func TestFarmSettings(t *testing.T) {
@@ -223,8 +226,66 @@ func TestOwnerRemovesTheFarmFromTheServer(t *testing.T) {
 	if err := json.Unmarshal(owner.do("GET", "/v1/farms/"+other+"/events", nil).body, &pulled); err != nil || len(pulled.Events) != 1 {
 		t.Errorf("other farm's log: %v %v", pulled, err)
 	}
-	// Its id is free again: the owner can put the farm back online later.
+	// Kept for support, out of reach; an employee can't take its id, its owner puts it online afresh.
+	if res := emp.do("POST", "/v1/farms", map[string]any{"id": farm, "name": "Ferme"}); res.status != 409 {
+		t.Errorf("someone else taking a removed farm's id: %d", res.status)
+	}
 	if res := owner.do("POST", "/v1/farms", map[string]any{"id": farm, "name": "Ferme"}); res.status != 201 {
 		t.Errorf("put back online: %d %s", res.status, res.body)
+	}
+	var fresh struct{ Events []any }
+	if err := json.Unmarshal(owner.do("GET", "/v1/farms/"+farm+"/events", nil).body, &fresh); err != nil || len(fresh.Events) != 0 {
+		t.Errorf("the farm put online again starts empty: %v %v", fresh, err)
+	}
+}
+
+func TestRemovedFarmIsKeptThenErased(t *testing.T) {
+	h := newHarness(t, "open")
+	ctx := context.Background()
+	owner := h.signIn("owner@example.org", "phone-1", nil)
+	farm := owner.createFarm("Ferme")
+	expectStatus(t, owner.push(farm, registration(owner, farm, goat, time.Now().Add(-time.Hour))), "accepted")
+	if res := owner.do("DELETE", "/v1/farms/"+farm, map[string]any{"confirm_name": "Ferme"}); res.status != 204 {
+		t.Fatalf("remove: %d %s", res.status, res.body)
+	}
+	listed := func() []store.RemovedFarm {
+		var farms []store.RemovedFarm
+		if err := h.store.Tx(ctx, func(q store.Q) error {
+			var err error
+			farms, err = q.RemovedFarms(ctx)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return farms
+	}
+	if got := listed(); len(got) != 1 || got[0].RemovedBy != "owner@example.org" || got[0].Events != 1 {
+		t.Fatalf("kept for support: %+v", got)
+	}
+
+	// Support restores it after a mistake: everything is back, as it was.
+	id := uuid.MustParse(farm)
+	if err := h.store.Tx(ctx, func(q store.Q) error { return q.RestoreFarm(ctx, id) }); err != nil {
+		t.Fatal(err)
+	}
+	var pulled struct{ Events []any }
+	if err := json.Unmarshal(owner.do("GET", "/v1/farms/"+farm+"/events", nil).body, &pulled); err != nil || len(pulled.Events) != 1 {
+		t.Fatalf("restored log: %v %v", pulled, err)
+	}
+
+	// Removed again: nothing is erased before 30 days, everything after.
+	if res := owner.do("DELETE", "/v1/farms/"+farm, map[string]any{"confirm_name": "Ferme"}); res.status != 204 {
+		t.Fatalf("remove again: %d", res.status)
+	}
+	h.advance(29 * 24 * time.Hour)
+	if n, err := h.srv.PurgeDue(ctx); err != nil || n != 0 {
+		t.Fatalf("purged too early: %d %v", n, err)
+	}
+	h.advance(2 * 24 * time.Hour)
+	if n, err := h.srv.PurgeDue(ctx); err != nil || n != 1 {
+		t.Fatalf("purge after 30 days: %d %v", n, err)
+	}
+	if got := listed(); len(got) != 0 {
+		t.Errorf("still kept: %+v", got)
 	}
 }

@@ -196,13 +196,26 @@ function RemoveOnline() {
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [days, setDays] = useState<number>();
   // A full owner only (the server refuses anyone else): the owner role without narrowed access.
   const owner = currentUser?.access?.role === 'owner' && !currentUser.access.revoked_at;
   if (!owner || !account || !farm) return null;
   if (!open) {
     return (
       <div className="space-y-1 border-t pt-4">
-        <Button variant="outline" className="h-12 border-destructive/50 text-destructive" onClick={() => setOpen(true)}>
+        <Button
+          variant="outline"
+          className="h-12 border-destructive/50 text-destructive"
+          onClick={() => {
+            setOpen(true);
+            // How long the server keeps it for support, to say so.
+            sync
+              .api(account.server)
+              .info()
+              .then((i) => setDays(i.removed_farm_days))
+              .catch(() => undefined);
+          }}
+        >
           {t('sync.removeOnline')}
         </Button>
       </div>
@@ -222,7 +235,7 @@ function RemoveOnline() {
     <div className="space-y-3 rounded-md border border-destructive/40 p-3">
       <h3 className="font-semibold">{t('sync.removeOnline')}</h3>
       <ul className="list-disc space-y-1 pl-5 text-sm">
-        <li>{t('sync.removeOnlineWhat')}</li>
+        <li>{days === 0 ? t('sync.removeOnlineWhatNow') : t('sync.removeOnlineWhat', { count: days ?? 30 })}</li>
         <li>{t('sync.removeOnlineHere')}</li>
         <li>{t('sync.removeOnlineMembers')}</li>
         <li>{t('sync.removeOnlineAgain')}</li>

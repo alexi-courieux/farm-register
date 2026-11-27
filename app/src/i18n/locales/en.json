@@ -786,12 +786,14 @@
     "joinFarm": "Join the farm",
     "alreadyMemberHelp": "Your farm is already online (you put it online, or you joined it before)? No invitation needed: sign in.",
     "removeOnline": "Remove the online version",
-    "removeOnlineWhat": "The server deletes everything it holds for this farm: the register, photos and documents, people and invitations.",
     "removeOnlineHere": "This phone first fetches everything and keeps the whole register: the farm stays here, on this device only.",
     "removeOnlineMembers": "The people you invited lose access, and the farm is deleted from their devices at their next connection. Your other devices keep it, on that device only.",
     "removeOnlineAgain": "You can put the farm online again later; everything will be sent again.",
     "removeOnlineConfirm": "To confirm, type the farm's name: {{name}}",
-    "removeOnlineButton": "Remove the online version"
+    "removeOnlineButton": "Remove the online version",
+    "removeOnlineWhat_one": "Nobody can open it online any more. The server keeps it {{count}} day only, for support if this was a mistake, then erases the register, photos and documents, people and invitations.",
+    "removeOnlineWhat_other": "Nobody can open it online any more. The server keeps it {{count}} days only, for support if this was a mistake, then erases the register, photos and documents, people and invitations.",
+    "removeOnlineWhatNow": "The server erases everything it holds for this farm: the register, photos and documents, people and invitations."
   },
   "members": {
     "title": "People and access",

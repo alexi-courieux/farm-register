@@ -38,6 +38,9 @@ type Config struct {
 	DevMailLog bool
 	// TrustProxy takes the client address from X-Forwarded-For, behind a reverse proxy (FARM_TRUST_PROXY=true).
 	TrustProxy bool
+	// RemovedFarmDays is how long a farm its owner removed is kept for support before it is
+	// erased (FARM_REMOVED_FARM_DAYS, default 30; 0 erases at once).
+	RemovedFarmDays int
 	// S3 keeps attachments in an S3-compatible bucket instead of DataDir, when S3.Bucket is set.
 	S3 S3Config
 }
@@ -75,6 +78,11 @@ func FromEnv() (Config, error) {
 		problems = append(problems, "FARM_MAX_ATTACHMENT_MB must be a positive number")
 	}
 	c.MaxAttachmentBytes = int64(mb) << 20
+	days, err := strconv.Atoi(envOr("FARM_REMOVED_FARM_DAYS", "30"))
+	if err != nil || days < 0 || days > 3650 {
+		problems = append(problems, "FARM_REMOVED_FARM_DAYS must be a number of days (0 to erase at once)")
+	}
+	c.RemovedFarmDays = days
 	if c.DevMailLog, err = boolEnv("FARM_DEV_MAIL_LOG"); err != nil {
 		problems = append(problems, err.Error())
 	}

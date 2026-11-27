@@ -33,6 +33,7 @@ type harness struct {
 	url   string
 	mail  *mail.Capture
 	store *store.Store
+	srv   *api.Server
 	mu    sync.Mutex
 	clock time.Time
 }
@@ -46,7 +47,7 @@ func newHarnessOn(t *testing.T, st *store.Store, signup string) *harness {
 	t.Helper()
 	h := &harness{t: t, mail: &mail.Capture{}, store: st, clock: time.Now().UTC()}
 	srv, err := api.New(api.Options{
-		Config:  config.Config{Signup: signup, MaxAttachmentBytes: 1 << 20},
+		Config:  config.Config{Signup: signup, MaxAttachmentBytes: 1 << 20, RemovedFarmDays: 30},
 		Store:   st,
 		Mailer:  h.mail,
 		Storage: storage.Disk{Dir: t.TempDir()},
@@ -56,6 +57,7 @@ func newHarnessOn(t *testing.T, st *store.Store, signup string) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
+	h.srv = srv
 	ts := httptest.NewServer(srv.Handler(nil))
 	t.Cleanup(ts.Close)
 	h.url = ts.URL

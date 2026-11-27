@@ -441,7 +441,7 @@ func (s *Server) info(w http.ResponseWriter, r *http.Request) {
 	if s.mailer.Enabled() {
 		signIn = append(signIn, "email_code")
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"version": Version, "signup": s.cfg.Signup, "sign_in": signIn})
+	writeJSON(w, http.StatusOK, map[string]any{"version": Version, "signup": s.cfg.Signup, "sign_in": signIn, "removed_farm_days": s.cfg.RemovedFarmDays})
 }
 
 // --- Rate limiting ---------------------------------------------------------------

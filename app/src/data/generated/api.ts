@@ -69,6 +69,10 @@ export interface ErrorBody {
  */
 export interface ServerInfo {
   version: string;
+  /**
+   * Days a farm removed by its owner is kept (for support) before it is erased.
+   */
+  removed_farm_days: number;
   signup: 'open' | 'invite';
   sign_in: 'email_code'[];
 }

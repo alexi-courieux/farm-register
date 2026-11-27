@@ -156,10 +156,13 @@ paths:
       tags: [farms]
       summary: Remove the farm from the server, for everyone (a full owner)
       description: |
-        Deletes everything the server holds for the farm: its event log, attachments, members,
-        invitations, modules, author directory and audit log. The owner must type the farm's
-        name. Devices keep their copy until their next connection: members' devices then delete
-        it (the farm is not found), owners' devices keep it as a farm on that device only.
+        Takes the farm out of everyone's reach at once, and erases everything the server holds
+        for it (event log, attachments, members, invitations, modules, author directory, audit
+        log) after the server's retention (`removed_farm_days` in /v1/info, 30 by default);
+        until then only the server's operator can restore it (docs/operations/removed-farms.md).
+        The owner must type the farm's name. Devices learn it at their next connection: members'
+        devices delete their copy (the farm is not found), owners' devices keep it as a farm on
+        that device only. Putting the farm online again with the same id starts afresh.
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/DeleteFarmRequest' } } }
@@ -532,9 +535,10 @@ components:
 
     ServerInfo:
       type: object
-      required: [version, signup, sign_in]
+      required: [version, signup, sign_in, removed_farm_days]
       properties:
         version: { type: string }
+        removed_farm_days: { type: integer, description: Days a farm removed by its owner is kept (for support) before it is erased. }
         signup: { type: string, enum: [open, invite] }
         sign_in:
           type: array

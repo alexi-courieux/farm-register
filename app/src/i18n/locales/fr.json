@@ -786,12 +786,14 @@
     "joinFarm": "Rejoindre l'élevage",
     "alreadyMemberHelp": "Votre élevage est déjà en ligne (vous l'avez mis en ligne, ou rejoint avant) ? Pas besoin d'invitation : connectez-vous.",
     "removeOnline": "Retirer la version en ligne",
-    "removeOnlineWhat": "Le serveur supprime tout ce qu'il garde de cet élevage : le registre, les photos et documents, les personnes et les invitations.",
     "removeOnlineHere": "Ce téléphone récupère d'abord tout et garde le registre complet : l'élevage reste ici, sur cet appareil seulement.",
     "removeOnlineMembers": "Les personnes invitées perdent l'accès, et l'élevage est supprimé de leurs appareils à leur prochaine connexion. Vos autres appareils le gardent, sur l'appareil seulement.",
     "removeOnlineAgain": "Vous pourrez remettre l'élevage en ligne plus tard ; tout sera envoyé à nouveau.",
     "removeOnlineConfirm": "Pour confirmer, saisissez le nom de l'élevage : {{name}}",
-    "removeOnlineButton": "Retirer la version en ligne"
+    "removeOnlineButton": "Retirer la version en ligne",
+    "removeOnlineWhat_one": "Plus personne ne peut l'ouvrir en ligne. Le serveur le garde encore {{count}} jour, seulement pour l'assistance en cas d'erreur, puis efface le registre, les photos et documents, les personnes et les invitations.",
+    "removeOnlineWhat_other": "Plus personne ne peut l'ouvrir en ligne. Le serveur le garde encore {{count}} jours, seulement pour l'assistance en cas d'erreur, puis efface le registre, les photos et documents, les personnes et les invitations.",
+    "removeOnlineWhatNow": "Le serveur efface tout ce qu'il garde de cet élevage : le registre, les photos et documents, les personnes et les invitations."
   },
   "members": {
     "title": "Personnes et accès",

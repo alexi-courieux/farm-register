@@ -410,9 +410,11 @@ type PutAuthorRequest struct {
 
 // ServerInfo defines model for ServerInfo.
 type ServerInfo struct {
-	SignIn  []ServerInfoSignIn `json:"sign_in"`
-	Signup  ServerInfoSignup   `json:"signup"`
-	Version string             `json:"version"`
+	// RemovedFarmDays Days a farm removed by its owner is kept (for support) before it is erased.
+	RemovedFarmDays int                `json:"removed_farm_days"`
+	SignIn          []ServerInfoSignIn `json:"sign_in"`
+	Signup          ServerInfoSignup   `json:"signup"`
+	Version         string             `json:"version"`
 }
 
 // ServerInfoSignIn defines model for ServerInfo.SignIn.

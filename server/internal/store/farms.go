@@ -79,7 +79,20 @@ type AuditEntry struct {
 // since the farm was set up on the device (every event already carries it).
 func (q Q) CreateFarm(ctx context.Context, id uuid.UUID, name string, owner uuid.UUID) (Farm, error) {
 	f := Farm{ID: id, Name: name, CreatedBy: owner}
-	err := q.tx.QueryRow(ctx, "INSERT INTO farms (id, name, created_by) VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING RETURNING created_at", id, name, owner).Scan(&f.CreatedAt)
+	// The farm is put online again by one of its owners while its removed copy is kept for
+	// support: they chose a fresh start, so the old copy is erased now.
+	var wasOwner bool
+	err := q.tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM farms fa JOIN memberships m ON m.farm_id = fa.id
+		WHERE fa.id = $1 AND fa.removed_at IS NOT NULL AND m.user_id = $2 AND m.role = 'owner' AND m.scopes IS NULL AND m.revoked_at IS NULL)`, id, owner).Scan(&wasOwner)
+	if err != nil {
+		return f, err
+	}
+	if wasOwner {
+		if _, err := q.PurgeFarm(ctx, id); err != nil {
+			return f, err
+		}
+	}
+	err = q.tx.QueryRow(ctx, "INSERT INTO farms (id, name, created_by) VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING RETURNING created_at", id, name, owner).Scan(&f.CreatedAt)
 	if err == pgx.ErrNoRows {
 		return f, ErrConflict
 	}
@@ -112,7 +125,9 @@ func collectMemberships(rows pgx.Rows, err error) ([]Membership, error) {
 // MembershipsOf returns every period of a person's access to a farm, oldest first. Used to
 // authenticate a farm request before entering the farm transaction.
 func (q Q) MembershipsOf(ctx context.Context, farmID, userID uuid.UUID) ([]Membership, error) {
-	return collectMemberships(q.tx.Query(ctx, "SELECT "+membershipColumns+" FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.farm_id = $1 AND m.user_id = $2 ORDER BY m.created_at, m.id", farmID, userID))
+	// A farm removed by its owner is out of everyone's reach (kept only for support, until purged).
+	return collectMemberships(q.tx.Query(ctx, "SELECT "+membershipColumns+" FROM memberships m JOIN users u ON u.id = m.user_id JOIN farms f ON f.id = m.farm_id"+
+		" WHERE m.farm_id = $1 AND m.user_id = $2 AND f.removed_at IS NULL ORDER BY m.created_at, m.id", farmID, userID))
 }
 
 // FarmOf is a farm and the person's membership period that is active now.
@@ -125,7 +140,7 @@ type FarmOf struct {
 func (q Q) FarmsOf(ctx context.Context, userID uuid.UUID, now time.Time) ([]FarmOf, error) {
 	rows, err := q.tx.Query(ctx, "SELECT f.id, f.name, f.created_by, f.created_at, "+membershipColumns+
 		" FROM memberships m JOIN users u ON u.id = m.user_id JOIN farms f ON f.id = m.farm_id"+
-		" WHERE m.user_id = $1 AND m.revoked_at IS NULL AND (m.valid_from IS NULL OR m.valid_from <= $2) AND (m.valid_until IS NULL OR m.valid_until > $2)"+
+		" WHERE m.user_id = $1 AND f.removed_at IS NULL AND m.revoked_at IS NULL AND (m.valid_from IS NULL OR m.valid_from <= $2) AND (m.valid_until IS NULL OR m.valid_until > $2)"+
 		" ORDER BY f.name, f.id", userID, now)
 	if err != nil {
 		return nil, err
@@ -162,7 +177,7 @@ func (q Q) CountInvitationsBySince(ctx context.Context, userID uuid.UUID, since 
 
 // InvitationByToken finds an invitation by its token, outside any farm (the invitee isn't a member yet).
 func (q Q) InvitationByToken(ctx context.Context, tokenHash []byte) (Invitation, error) {
-	return scanInvitation(q.tx.QueryRow(ctx, "SELECT "+invitationColumns+" FROM invitations WHERE token_hash = $1", tokenHash))
+	return scanInvitation(q.tx.QueryRow(ctx, "SELECT "+invitationColumns+" FROM invitations WHERE token_hash = $1 AND farm_id IN (SELECT id FROM farms WHERE removed_at IS NULL)", tokenHash))
 }
 
 // --- Inside a farm ---------------------------------------------------------------
@@ -184,11 +199,71 @@ type StoredFile struct {
 	SHA256 string
 }
 
-// DeleteFarm removes a farm and everything the server holds for it: the event log, attachment
-// rows, members, invitations, modules, author directory, device blocks and audit log. Run by its
-// owner's request (DELETE /v1/farms/{id}); the owner's devices keep their full copy. Returns the
+// RemoveFarm takes a farm out of everyone's reach at its owner's request (DELETE /v1/farms/{id}),
+// keeping it until purgeAfter so support can restore it. A farm already removed is not found.
+func (q Q) RemoveFarm(ctx context.Context, farmID, by uuid.UUID, at, purgeAfter time.Time) error {
+	tag, err := q.tx.Exec(ctx, "UPDATE farms SET removed_at = $2, removed_by = $3, purge_after = $4 WHERE id = $1 AND removed_at IS NULL", farmID, at, by, purgeAfter)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	_, err = q.tx.Exec(ctx, "INSERT INTO audit_log (farm_id, actor, action, target, details) VALUES ($1, $2, 'farm.removed', '', jsonb_build_object('purge_after', $3::timestamptz))", farmID, by, purgeAfter)
+	return err
+}
+
+// RemovedFarm is a farm kept after its owner removed it, for support.
+type RemovedFarm struct {
+	ID         uuid.UUID
+	Name       string
+	RemovedAt  time.Time
+	RemovedBy  string // the email of who removed it
+	PurgeAfter time.Time
+	Events     int64
+}
+
+// RemovedFarms lists the farms kept after removal, the oldest first.
+func (q Q) RemovedFarms(ctx context.Context) ([]RemovedFarm, error) {
+	rows, err := q.tx.Query(ctx, `SELECT f.id, f.name, f.removed_at, coalesce(u.email, ''), f.purge_after, f.event_seq
+		FROM farms f LEFT JOIN users u ON u.id = f.removed_by WHERE f.removed_at IS NOT NULL ORDER BY f.removed_at`)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (RemovedFarm, error) {
+		var f RemovedFarm
+		err := r.Scan(&f.ID, &f.Name, &f.RemovedAt, &f.RemovedBy, &f.PurgeAfter, &f.Events)
+		return f, err
+	})
+}
+
+// RestoreFarm puts a removed farm back, as it was (support, after a mistake). The audit log says so.
+func (q Q) RestoreFarm(ctx context.Context, farmID uuid.UUID) error {
+	tag, err := q.tx.Exec(ctx, "UPDATE farms SET removed_at = NULL, removed_by = NULL, purge_after = NULL WHERE id = $1 AND removed_at IS NOT NULL", farmID)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	_, err = q.tx.Exec(ctx, "INSERT INTO audit_log (farm_id, action) VALUES ($1, 'farm.restored')", farmID)
+	return err
+}
+
+// FarmsToPurge lists removed farms whose retention ended at now.
+func (q Q) FarmsToPurge(ctx context.Context, now time.Time) ([]uuid.UUID, error) {
+	rows, err := q.tx.Query(ctx, "SELECT id FROM farms WHERE removed_at IS NOT NULL AND purge_after <= $1", now)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+}
+
+// PurgeFarm erases a farm and everything the server holds for it: the event log, attachment
+// rows, members, invitations, modules, author directory, device blocks and audit log (after its
+// retention, at an erasure request, or when its owner puts it online again). Returns the
 // attachment files to delete from storage once this transaction has committed.
-func (q Q) DeleteFarm(ctx context.Context, farmID uuid.UUID) ([]StoredFile, error) {
+func (q Q) PurgeFarm(ctx context.Context, farmID uuid.UUID) ([]StoredFile, error) {
 	rows, err := q.tx.Query(ctx, "SELECT id, sha256 FROM attachments WHERE farm_id = $1", farmID)
 	if err != nil {
 		return nil, err

@@ -36,6 +36,7 @@ All settings are environment variables (in `deploy/.env` with Compose).
 | `FARM_DEV_MAIL_LOG` | `false` | Print emails to the log instead of sending them. Development only; overrides `FARM_SMTP_URL`. |
 | `FARM_TRUST_PROXY` | `false` | Take the client address from `X-Forwarded-For` (behind a reverse proxy). |
 | `FARM_MAX_ATTACHMENT_MB` | `20` | Largest photo or PDF one upload may be. |
+| `FARM_REMOVED_FARM_DAYS` | `30` | Days a farm removed by its owner is kept for support before it is erased ([removed farms](../operations/removed-farms.md)). `0` erases at once. |
 | `FARM_LISTEN` | `:8080` | Address the server listens on, inside the container. |
 | `FARM_DATA_DIR` | `/data` | Where attachments are stored (a volume in the compose file), unless they go to S3. |
 | `FARM_S3_BUCKET` | | Store attachments in this S3-compatible bucket (AWS, Scaleway, OVH, MinIO, Garage...) instead of `FARM_DATA_DIR`. The server checks it can reach the bucket at start. |
@@ -89,7 +90,7 @@ GRANT farm_register_app TO <your database user>;
 
 ## Removing a farm from the server
 
-A farm's owner can remove its online version (Settings → Online sharing and copy → Remove the online version, typing the farm's name). The server then deletes everything it holds for that farm: the register, photos and documents, members, invitations and its audit trail; only a line in the server log says which farm was removed, by whom. The owner's devices keep the whole register, on the device only; members' devices delete it at their next connection. Server backups taken before still contain it until they expire.
+A farm's owner can remove its online version (Settings → Online sharing and copy → Remove the online version, typing the farm's name). Nobody can open it online any more; the owner's devices keep the whole register, on the device only, and members' devices delete it at their next connection. The server keeps it for `FARM_REMOVED_FARM_DAYS` (30 by default), so you can restore it if the owner made a mistake, then erases everything it holds for it: the register, photos and documents, members, invitations and its audit trail. How to list, restore or erase removed farms: [docs/operations/removed-farms.md](../operations/removed-farms.md). Server backups taken before still contain it until they expire.
 
 ## What removing someone's access does, and doesn't
 

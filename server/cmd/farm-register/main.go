@@ -22,6 +22,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/alexi-courieux/farm-register/server/internal/api"
 	"github.com/alexi-courieux/farm-register/server/internal/config"
 	"github.com/alexi-courieux/farm-register/server/internal/mail"
@@ -65,8 +67,8 @@ func run(log *slog.Logger, args []string) error {
 		log.Info("database is up to date")
 		return nil
 	}
-	if len(args) > 0 {
-		return fmt.Errorf("unknown command %q (use migrate, version or healthcheck)", args[0])
+	if len(args) > 0 && args[0] != "farms" {
+		return fmt.Errorf("unknown command %q (use migrate, version, healthcheck or farms)", args[0])
 	}
 
 	var mailer mail.Mailer = mail.None{}
@@ -103,6 +105,27 @@ func run(log *slog.Logger, args []string) error {
 	if err != nil {
 		return err
 	}
+	if len(args) > 0 && args[0] == "farms" {
+		return farmsCommand(ctx, st, srv, args[1:])
+	}
+
+	// Farms removed by their owner are erased once their retention has ended (hourly check).
+	go func() {
+		tick := time.NewTicker(time.Hour)
+		defer tick.Stop()
+		for {
+			if n, err := srv.PurgeDue(ctx); err != nil {
+				log.Error("purging removed farms failed", "err", err)
+			} else if n > 0 {
+				log.Info("removed farms purged", "count", n)
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-tick.C:
+			}
+		}
+	}()
 	httpServer := &http.Server{
 		Addr:              cfg.Listen,
 		Handler:           srv.Handler(web.Handler()),
@@ -150,4 +173,62 @@ func healthcheck() error {
 		return fmt.Errorf("healthz answered %d", res.StatusCode)
 	}
 	return nil
+}
+
+// farmsCommand is support's tool for farms their owner removed (docs/operations/removed-farms.md):
+//
+//	farm-register farms removed         list them, with who removed them and when they'll be erased
+//	farm-register farms restore <id>    put one back as it was (a mistake)
+//	farm-register farms purge <id>      erase one now, files included (an erasure request)
+func farmsCommand(ctx context.Context, st *store.Store, srv *api.Server, args []string) error {
+	usage := errors.New("use: farm-register farms removed | restore <farm id> | purge <farm id>")
+	if len(args) == 0 {
+		return usage
+	}
+	switch args[0] {
+	case "removed":
+		var farms []store.RemovedFarm
+		if err := st.Tx(ctx, func(q store.Q) error {
+			var err error
+			farms, err = q.RemovedFarms(ctx)
+			return err
+		}); err != nil {
+			return err
+		}
+		if len(farms) == 0 {
+			fmt.Println("No removed farm is kept.")
+			return nil
+		}
+		fmt.Printf("%-36s  %-20s  %-30s  %-20s  %-20s  %s\n", "FARM ID", "NAME", "REMOVED BY", "REMOVED AT", "ERASED AFTER", "ENTRIES")
+		for _, f := range farms {
+			fmt.Printf("%-36s  %-20.20s  %-30.30s  %-20s  %-20s  %d\n", f.ID, f.Name, f.RemovedBy, f.RemovedAt.UTC().Format("2006-01-02 15:04"), f.PurgeAfter.UTC().Format("2006-01-02 15:04"), f.Events)
+		}
+		return nil
+	case "restore", "purge":
+		if len(args) != 2 {
+			return usage
+		}
+		id, err := uuid.Parse(args[1])
+		if err != nil {
+			return fmt.Errorf("not a farm id: %s", args[1])
+		}
+		if args[0] == "restore" {
+			err = st.Tx(ctx, func(q store.Q) error { return q.RestoreFarm(ctx, id) })
+		} else {
+			err = srv.PurgeFarm(ctx, id)
+		}
+		if errors.Is(err, store.ErrNotFound) {
+			return fmt.Errorf("no removed farm %s (see: farm-register farms removed)", id)
+		}
+		if err != nil {
+			return err
+		}
+		if args[0] == "restore" {
+			fmt.Println("Restored. Its owner opens it again from the app (Join a farm, then \"I already belong to a farm\").")
+		} else {
+			fmt.Println("Erased, files included.")
+		}
+		return nil
+	}
+	return usage
 }

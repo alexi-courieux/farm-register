@@ -5,6 +5,7 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -177,10 +178,38 @@ func (s *Server) deleteFarm(w http.ResponseWriter, r *http.Request, a access) er
 	if strings.TrimSpace(req.ConfirmName) != name {
 		return errorf(http.StatusBadRequest, "confirm_name_mismatch", "Type the farm's name to confirm")
 	}
-	var files []store.StoredFile
+	// Kept out of reach for the retention period (support can restore it), then purged.
+	now := s.now()
+	purgeAfter := now.Add(time.Duration(s.cfg.RemovedFarmDays) * 24 * time.Hour)
 	err = s.store.Tx(r.Context(), func(q store.Q) error {
-		var err error
-		files, err = q.DeleteFarm(r.Context(), a.farmID)
+		return q.RemoveFarm(r.Context(), a.farmID, a.user.ID, now, purgeAfter)
+	})
+	if err != nil {
+		return err
+	}
+	s.log.Info("farm removed by its owner", "farm", a.farmID.String(), "user", a.user.ID.String(), "purge_after", purgeAfter.Format(time.RFC3339))
+	if s.cfg.RemovedFarmDays == 0 {
+		if _, err := s.PurgeDue(r.Context()); err != nil {
+			return err
+		}
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+// PurgeFarm erases a removed farm now, files included (support: an erasure request). The
+// farm must have been removed first.
+func (s *Server) PurgeFarm(ctx context.Context, farmID uuid.UUID) error {
+	var files []store.StoredFile
+	err := s.store.Tx(ctx, func(q store.Q) error {
+		removed, err := q.RemovedFarms(ctx)
+		if err != nil {
+			return err
+		}
+		if !slices.ContainsFunc(removed, func(f store.RemovedFarm) bool { return f.ID == farmID }) {
+			return store.ErrNotFound
+		}
+		files, err = q.PurgeFarm(ctx, farmID)
 		return err
 	})
 	if err != nil {
@@ -189,13 +218,31 @@ func (s *Server) deleteFarm(w http.ResponseWriter, r *http.Request, a access) er
 	// Files after the commit: a failure leaves an orphan file, never a farm without its files.
 	failed := 0
 	for _, f := range files {
-		if err := s.files.Delete(r.Context(), a.farmID, f.ID, f.SHA256); err != nil {
+		if err := s.files.Delete(ctx, farmID, f.ID, f.SHA256); err != nil {
 			failed++
 		}
 	}
-	s.log.Info("farm removed by its owner", "farm", a.farmID.String(), "user", a.user.ID.String(), "files", len(files), "files_failed", failed)
-	w.WriteHeader(http.StatusNoContent)
+	s.log.Info("removed farm purged", "farm", farmID.String(), "files", len(files), "files_failed", failed)
 	return nil
+}
+
+// PurgeDue erases the removed farms whose retention has ended. Returns how many.
+func (s *Server) PurgeDue(ctx context.Context) (int, error) {
+	var due []uuid.UUID
+	err := s.store.Tx(ctx, func(q store.Q) error {
+		var err error
+		due, err = q.FarmsToPurge(ctx, s.now())
+		return err
+	})
+	if err != nil {
+		return 0, err
+	}
+	for _, id := range due {
+		if err := s.PurgeFarm(ctx, id); err != nil {
+			return 0, err
+		}
+	}
+	return len(due), nil
 }
 
 func (s *Server) listMembers(w http.ResponseWriter, r *http.Request, a access) error {
