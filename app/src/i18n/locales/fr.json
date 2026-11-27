@@ -698,7 +698,7 @@
     "yourFarms": "Vos élevages",
     "noFarmYet": "Aucun élevage à ouvrir avec ce compte pour l'instant. Demandez une invitation à l'exploitant.",
     "invitationCode": "Code ou lien d'invitation",
-    "invitationHelp": "Dans l'e-mail d'invitation ou le message envoyé par l'exploitant. Collez le lien entier si vous l'avez.",
+    "invitationHelp": "Dans l'e-mail d'invitation ou le message envoyé par l'exploitant. Collez le lien entier si vous l'avez. Pas d'invitation ? Utilisez le bouton plus bas.",
     "joinWithInvitation": "Rejoindre avec cette invitation",
     "state": {
       "syncing": "Envoi et réception…",
@@ -780,7 +780,8 @@
     "alreadyMember": "Je fais déjà partie d'un élevage en ligne",
     "memberIntro": "Connectez-vous avec l'adresse e-mail de votre compte pour ouvrir vos élevages.",
     "joinEmail": "Votre adresse e-mail : un code y est envoyé pour créer votre compte (ou vous y connecter).",
-    "joinFarm": "Rejoindre l'élevage"
+    "joinFarm": "Rejoindre l'élevage",
+    "alreadyMemberHelp": "Votre élevage est déjà en ligne (vous l'avez mis en ligne, ou rejoint avant) ? Pas besoin d'invitation : connectez-vous."
   },
   "members": {
     "title": "Personnes et accès",

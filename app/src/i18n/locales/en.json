@@ -698,7 +698,7 @@
     "yourFarms": "Your farms",
     "noFarmYet": "No farm to open with this account yet. Ask the farm owner for an invitation.",
     "invitationCode": "Invitation code or link",
-    "invitationHelp": "From the invitation email or the message the farm owner sent you. Paste the whole link if you have one.",
+    "invitationHelp": "From the invitation email or the message the farm owner sent you. Paste the whole link if you have one. No invitation? Use the button below.",
     "joinWithInvitation": "Join with this invitation",
     "state": {
       "syncing": "Sending and receiving…",
@@ -780,7 +780,8 @@
     "alreadyMember": "I already belong to a farm on a server",
     "memberIntro": "Sign in with the email address of your account to open your farms.",
     "joinEmail": "Your email address: a code is sent there to create your account (or sign in to it).",
-    "joinFarm": "Join the farm"
+    "joinFarm": "Join the farm",
+    "alreadyMemberHelp": "Your farm is already online (you put it online, or you joined it before)? No invitation needed: sign in."
   },
   "members": {
     "title": "People and access",

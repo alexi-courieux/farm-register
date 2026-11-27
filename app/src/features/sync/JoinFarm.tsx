@@ -42,6 +42,7 @@ export function JoinFarm({ invitation: initialInvitation = '' }: { invitation?: 
   const [newAccount, setNewAccount] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [memberEmail, setMemberEmail] = useState('');
   const [farms, setFarms] = useState<{ account: Account; list: FarmAccess[] }>();
 
   const parsed = parseInvitation(input);
@@ -72,6 +73,13 @@ export function JoinFarm({ invitation: initialInvitation = '' }: { invitation?: 
   const next = (e: FormEvent) => {
     e.preventDefault();
     setError('');
+    // An email address instead of a code: someone who already belongs to a farm (its owner on a
+    // new phone) needs no invitation, just to sign in.
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.trim())) {
+      setMemberEmail(input.trim());
+      setStep('member');
+      return;
+    }
     if (!normalizeServerUrl(server)) {
       setError(t('sync.errors.invalid_server'));
       return;
@@ -122,7 +130,7 @@ export function JoinFarm({ invitation: initialInvitation = '' }: { invitation?: 
             {t('sync.continueAs', { email: a.email })}
           </Button>
         ))}
-        <SignInForm onSignedIn={showFarms} onCancel={() => setStep('code')} />
+        <SignInForm key={memberEmail} defaultEmail={memberEmail} onSignedIn={showFarms} onCancel={() => setStep('code')} />
       </div>
     );
   }
@@ -163,9 +171,12 @@ export function JoinFarm({ invitation: initialInvitation = '' }: { invitation?: 
       <Button type="submit" size="lg" className="h-12 w-full text-base" disabled={!parsed.token}>
         {t('sync.continue')}
       </Button>
-      <Button type="button" variant="link" className="h-12 px-0" onClick={() => setStep('member')}>
-        {t('sync.alreadyMember')}
-      </Button>
+      <div className="space-y-2 border-t pt-4">
+        <p className="text-sm text-muted-foreground">{t('sync.alreadyMemberHelp')}</p>
+        <Button type="button" variant="outline" size="lg" className="h-12 w-full text-base" onClick={() => setStep('member')}>
+          {t('sync.alreadyMember')}
+        </Button>
+      </div>
     </form>
   );
 }

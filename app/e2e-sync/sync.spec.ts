@@ -116,6 +116,22 @@ test('phase 6: owner, employee and vet on three devices', async ({ page: owner, 
     }
   });
 
+  await test.step('the owner, on a new device, types their email where the code goes: signed in, farm listed', async () => {
+    const page = await (await browser.newContext()).newPage();
+    await page.goto('/');
+    await page.getByRole('radio', { name: /Join a farm/ }).check();
+    await page.getByLabel('Invitation code or link').fill(emails.owner);
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await expect(page.getByLabel('Email address')).toHaveValue(emails.owner);
+    await page.getByLabel('Server address').fill(SERVER);
+    await page.getByRole('button', { name: 'Email me a code' }).click();
+    await page.getByLabel('Code from the email').fill(await mailCode(page, emails.owner));
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByRole('button', { name: /La Chèvrerie/ }).click();
+    await expect(page.getByRole('heading', { name: 'La Chèvrerie' })).toBeVisible();
+    await page.context().close();
+  });
+
   await test.step("Sam's offline sale is refused once the owner made Sam an employee", async () => {
     await sam.context().setOffline(true);
     await owner.goto('/members');
