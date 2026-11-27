@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { animal, builtInRegistry, ev, group, party, uid } from './test/helpers.ts';
+import type { FarmEvent } from './events.ts';
 import { createValidator } from './validation.ts';
 
 const registry = builtInRegistry();
@@ -116,5 +117,17 @@ describe('corrections', () => {
 
   it('needs at least one change', () => {
     expect(codes(validator.validate(fix({}), { getEvent }))).toEqual(['invalid_payload']);
+  });
+});
+
+describe('duplicate births', () => {
+  it('warns about a second birth of the same mother within 30 days, not a year later', async () => {
+    const { duplicateBirthWarnings } = await import('./validation.ts');
+    const first = { id: 'b1', type: 'core.birth', occurred_at: '2024-05-06T12:00:00+02:00', payload: { dam_id: 'doe' } } as unknown as FarmEvent;
+    const ctx = { getAnimal: () => ({ event_ids: ['b1'] }), getEvent: (id: string) => (id === 'b1' ? first : undefined) };
+    const again = { id: 'b2', type: 'core.birth', occurred_at: '2024-05-06T12:00:00+02:00', payload: { dam_id: 'doe' } };
+    expect(duplicateBirthWarnings(again, ctx)).toMatchObject([{ code: 'birth_already_recorded', params: { date: '2024-05-06' } }]);
+    expect(duplicateBirthWarnings({ ...again, occurred_at: '2025-05-01T12:00:00+02:00' }, ctx)).toEqual([]);
+    expect(duplicateBirthWarnings({ ...again, id: 'b1' }, ctx)).toEqual([]);
   });
 });

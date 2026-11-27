@@ -854,5 +854,8 @@
     "codeMissing": "This page's code is missing from the app.",
     "animalOrGroup": "Animal or group",
     "noRecords": "Nothing recorded yet."
+  },
+  "warnings": {
+    "birth_already_recorded": "A birth of this mother is already recorded on {{date}}. If a newborn came later, add it to that birth (\"Add a newborn\") instead of recording another one."
   }
 }

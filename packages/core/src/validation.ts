@@ -35,6 +35,27 @@ export interface ValidationContext {
   getGroupMembers?: (groupId: string) => readonly string[];
 }
 
+const DAY_MS = 86_400_000;
+
+/**
+ * A birth for a mother who already has one recorded within 30 days of it: probably the same
+ * kidding entered twice (a newborn that came later is added to the existing birth instead).
+ * A warning, not an error: the farmer knows best.
+ */
+export function duplicateBirthWarnings(event: Pick<FarmEvent, 'id' | 'type' | 'occurred_at' | 'payload'>, ctx: ValidationContext): ValidationIssue[] {
+  if (event.type !== 'core.birth') return [];
+  const dam = ctx.getAnimal?.(String(event.payload['dam_id'] ?? '')) as { event_ids?: readonly string[] } | undefined;
+  const day = Date.parse(event.occurred_at.slice(0, 10));
+  for (const id of dam?.event_ids ?? []) {
+    const other = ctx.getEvent?.(id);
+    if (!other || other.id === event.id || other.type !== 'core.birth' || other.payload['dam_id'] !== event.payload['dam_id']) continue;
+    if (Math.abs(Date.parse(other.occurred_at.slice(0, 10)) - day) < 30 * DAY_MS) {
+      return [{ code: 'birth_already_recorded', message: `A birth of this mother is already recorded on ${other.occurred_at.slice(0, 10)}`, path: '/payload/dam_id', params: { date: other.occurred_at.slice(0, 10) } }];
+    }
+  }
+  return [];
+}
+
 /**
  * Module state checks of an event (ADR 0003): each animal it is about, or each animal of the
  * group it is about, whose date at `untilDate` is on or after the event's day. Exported so a form
@@ -144,7 +165,7 @@ export function createValidator(registry: Registry): EventValidator {
     errors.push(...checkDomain(event, registry, ctx, validatePayload));
     const checked = stateCheckIssues(event, registry, ctx);
     errors.push(...checked.errors);
-    warnings.push(...checked.warnings);
+    warnings.push(...checked.warnings, ...duplicateBirthWarnings(event, ctx));
     return done();
   };
 

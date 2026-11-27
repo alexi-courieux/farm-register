@@ -5,17 +5,18 @@
  * One kidding or calving: the parents first (they give the newborns' species and breed), then
  * the day, then one row per newborn (twins and triplets are common in goats).
  */
-import { uuidv7, type ValidationIssue } from '@farm-register/core';
+import { duplicateBirthWarnings, uuidv7, type ValidationIssue } from '@farm-register/core';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChoiceButtons, Field, NativeSelect, Notice } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { useFarm, useFarmStore } from '@/data/farm-context';
+import { useEventsById, useFarm, useFarmStore } from '@/data/farm-context';
 import type { AppendResult } from '@/data/farm-store';
 import { occurredAtFor, today } from '@/data/time';
 import { moduleNamespace } from '@/i18n/modules';
 import { useLabels } from '@/lib/labels';
+import { useWarningText } from '@/shell/Flash';
 import { useIssueText } from '@/shell/forms/EventForm';
 import { AnimalSelect } from '@/shell/forms/pickers';
 import { suggestedBreed } from '../animals/registration';
@@ -53,6 +54,10 @@ export function BirthForm({ damId = '', onDone }: { damId?: string; onDone: (r: 
   const [rows, setRows] = useState<Row[]>(() => [emptyRow(breedFor(damId, ''))]);
   const [errors, setErrors] = useState<ValidationIssue[]>([]);
   const [busy, setBusy] = useState(false);
+  const warningText = useWarningText();
+  // The same kidding entered twice? Said before saving (a late newborn is added to the birth instead).
+  const byId = useEventsById();
+  const duplicate = dam ? duplicateBirthWarnings({ id: '', type: 'core.birth', occurred_at: occurredAtFor(date), payload: { dam_id: dam } }, { getAnimal: (id) => projection?.subjects.get(id), getEvent: (id) => byId.get(id) }) : [];
 
   const damState = projection?.subjects.get(dam);
   const species = damState?.kind === 'animal' ? damState.species : undefined;
@@ -101,6 +106,7 @@ export function BirthForm({ damId = '', onDone }: { damId?: string; onDone: (r: 
   return (
     <form onSubmit={submit} className="space-y-5" noValidate>
       {errors.length ? <Notice tone="error">{errors.map(issueText).join(' ')}</Notice> : null}
+      {duplicate.length ? <Notice tone="warning">{duplicate.map(warningText).join(' ')}</Notice> : null}
       <Field label={t('record.dam')} htmlFor="birth-dam" required>
         <AnimalSelect id="birth-dam" value={dam} onChange={(v) => pickParents({ dam: v })} filter={{ sex: 'female' }} required />
       </Field>

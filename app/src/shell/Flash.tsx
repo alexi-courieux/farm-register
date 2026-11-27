@@ -21,8 +21,9 @@ export function useWarningText(): (w: ValidationIssue) => string {
   const labels = useLabels();
   return (w) => {
     const m = w.params?.['moduleId'] ?? modules.find((x) => Object.values(x.i18n ?? {}).some((strings) => w.code in strings))?.id;
-    if (!m) return w.message;
     const params = w.params?.['date'] ? { ...w.params, date: labels.date(w.params['date']) } : w.params;
+    // A core warning: its text is in the app's strings.
+    if (!m) return t(`warnings.${w.code}`, { defaultValue: w.message, ...params });
     return params ? t(w.code, { ns: moduleNamespace(m), defaultValue: w.message, ...params }) : labels.module(m, w.code);
   };
 }

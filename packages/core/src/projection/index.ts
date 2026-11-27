@@ -19,12 +19,25 @@ import type { ProjectionState } from './state.ts';
 export * from './state.ts';
 export { effectiveEvents } from './effective.ts';
 
+/** Events that only create a subject: applied before the rest (see project()). */
+const REGISTRATIONS = new Set(['core.subject_registered', 'core.party_registered']);
+
 export function project(log: readonly FarmEvent[], registry: Registry): ProjectionState {
   const { events, issues, correctedBy } = effectiveEvents(log);
   const state: ProjectionState = { subjects: new Map(), records: new Map(), issues, ignored_event_ids: [], corrected_by: correctedBy };
   const ctx: ReducerContext = {
     gestationDays: (species) => registry.species.find((s) => s.id === species)?.gestationDays,
   };
+
+  // A registration says the animal (group, contact) exists. What is dated before it is its
+  // history from before it entered this register: a kidding in 2024 of a doe registered today
+  // with the initial inventory. So registrations come first, then everything in date order.
+  const registrations = new Set<string>();
+  for (const event of events) {
+    if (!REGISTRATIONS.has(event.type)) continue;
+    applyCoreEvent(state, event, ctx);
+    registrations.add(event.id);
+  }
 
   for (const event of events) {
     const info = registry.eventType(event.type);
@@ -33,7 +46,7 @@ export function project(log: readonly FarmEvent[], registry: Registry): Projecti
       continue;
     }
     trackSubjects(state, event);
-    if (info.moduleId === 'core') applyCoreEvent(state, event, ctx);
+    if (info.moduleId === 'core' && !registrations.has(event.id)) applyCoreEvent(state, event, ctx);
     applyModuleProjections(state, event, registry.projections);
     appendToTimelines(state, event);
   }

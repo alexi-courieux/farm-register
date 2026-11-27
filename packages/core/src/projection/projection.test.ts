@@ -306,6 +306,19 @@ describe('identification and issues', () => {
     ]);
   });
 
+  it('applies history dated before a registration: a 2024 kidding of a doe registered today', () => {
+    const doe = uid(500);
+    const kids = [uid(501), uid(502)];
+    const registered = ev('core.subject_registered', { at: '2026-11-27', subjects: [animal(doe)], payload: { species: 'goat', sex: 'female', birth_date: '2020-01-12', origin: 'initial_inventory' } });
+    const birth = ev('core.birth', { at: '2024-05-06', subjects: [animal(doe), ...kids.map(animal)], payload: { dam_id: doe, offspring: kids.map((id) => ({ id, sex: 'female' })) } });
+    // Recorded in that order (registration first), dated the other way round.
+    const state = project([registered, birth], registry);
+    expect(animalOf(state, doe)).toMatchObject({ parturitions: 1, offspring_ids: kids, registered_at: '2026-11-27T08:00:00Z', last_parturition_at: '2024-05-06T08:00:00Z' });
+    expect(animalOf(state, doe).event_ids).toEqual([birth.id, registered.id]);
+    expect(animalOf(state, kids[0]!)).toMatchObject({ dam_id: doe, species: 'goat', birth_date: '2024-05-06' });
+    expect(state.issues).toEqual([]);
+  });
+
   it('flags events about unknown animals and duplicate tags, without dropping them', () => {
     const ghost = ev('core.weighing', { at: '2025-05-01', subjects: [animal(uid(999))], payload: { weight_kg: 30 } });
     const tagDoe = ev('core.identification', { at: '2025-02-01', subjects: [animal(DOE)], payload: { scheme: 'national_id', value: 'FR12345612345' } });

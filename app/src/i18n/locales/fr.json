@@ -854,5 +854,8 @@
     "codeMissing": "Le code de cette page manque dans l'application.",
     "animalOrGroup": "Animal ou lot",
     "noRecords": "Rien d'enregistré pour l'instant."
+  },
+  "warnings": {
+    "birth_already_recorded": "Une mise bas de cette mère est déjà enregistrée le {{date}}. Si un petit est né plus tard, ajoutez-le à cette mise bas (« Ajouter un petit ») plutôt que d'en enregistrer une autre."
   }
 }
