@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /** Small form building blocks. Native controls on purpose: big, familiar and reliable on phones. */
+import { Check, CircleAlert, CircleCheck, Info, TriangleAlert } from 'lucide-react';
 import { useId, type ReactNode, type SelectHTMLAttributes } from 'react';
 import { cn } from '@/lib/utils';
 
@@ -13,7 +14,7 @@ export function Field({ label, help, error, required, children, htmlFor }: { lab
         {required ? <span aria-hidden="true"> *</span> : null}
       </label>
       {children}
-      {help ? <p className="text-sm text-foreground/70">{help}</p> : null}
+      {help ? <p className="text-sm text-muted-foreground">{help}</p> : null}
       {error ? (
         <p role="alert" className="text-sm font-medium text-destructive">
           {error}
@@ -27,7 +28,7 @@ export function NativeSelect({ className, children, ...props }: SelectHTMLAttrib
   return (
     <select
       className={cn(
-        'h-11 w-full rounded-md border border-input bg-background px-3 text-base shadow-xs focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-50',
+        'h-12 w-full rounded-lg border-2 border-input bg-card px-3 text-base text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:outline-none disabled:opacity-50',
         className,
       )}
       {...props}
@@ -40,8 +41,8 @@ export function NativeSelect({ className, children, ...props }: SelectHTMLAttrib
 export function CheckboxRow({ label, checked, onChange, description }: { label: string; checked: boolean; onChange: (checked: boolean) => void; description?: string }) {
   const id = useId();
   return (
-    <label htmlFor={id} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md px-1 py-2">
-      <input id={id} type="checkbox" className="mt-0.5 size-5 shrink-0 accent-primary" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    <label htmlFor={id} className="flex min-h-12 cursor-pointer items-start gap-3 rounded-lg px-1 py-2.5">
+      <input id={id} type="checkbox" className="mt-0.5 size-6 shrink-0 accent-primary" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       <span>
         <span className="block text-base">{label}</span>
         {description ? <span className="block text-sm text-muted-foreground">{description}</span> : null}
@@ -50,24 +51,26 @@ export function CheckboxRow({ label, checked, onChange, description }: { label: 
   );
 }
 
+/** A message in a box. The icon says the tone too, so it never rests on colour alone. */
 export function Notice({ tone = 'info', children }: { tone?: 'info' | 'success' | 'warning' | 'error'; children: ReactNode }) {
-  const styles = {
-    info: 'border-border bg-secondary text-secondary-foreground',
-    success: 'border-green-700/30 bg-green-50 text-green-900 dark:bg-green-950 dark:text-green-100',
-    warning: 'border-amber-600/40 bg-amber-50 text-amber-950 dark:bg-amber-950 dark:text-amber-100',
-    error: 'border-destructive/40 bg-destructive/10 text-destructive',
+  const { styles, Icon } = {
+    info: { styles: 'border-border bg-muted text-foreground', Icon: Info },
+    success: { styles: 'border-success/30 bg-success-soft text-success-soft-foreground', Icon: CircleCheck },
+    warning: { styles: 'border-warning/40 bg-warning-soft text-warning-soft-foreground', Icon: TriangleAlert },
+    error: { styles: 'border-destructive/40 bg-destructive-soft text-destructive-soft-foreground', Icon: CircleAlert },
   }[tone];
   return (
-    <div role={tone === 'error' ? 'alert' : 'status'} className={cn('rounded-md border px-4 py-3 text-sm', styles)}>
-      {children}
+    <div role={tone === 'error' ? 'alert' : 'status'} className={cn('flex gap-3 rounded-xl border px-4 py-3 text-base', styles)}>
+      <Icon aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
+      <div className="min-w-0 flex-1">{children}</div>
     </div>
   );
 }
 
 export function PageHeader({ title, actions }: { title: string; actions?: ReactNode }) {
   return (
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-2xl font-semibold">{title}</h1>
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+      <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
       {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
     </div>
   );
@@ -105,9 +108,10 @@ export function ChoiceButtons({
         {options.map((o) => (
           <label
             key={o.value}
-            className="relative flex min-h-12 items-center justify-center rounded-md border border-input px-2 text-center text-base font-medium has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50"
+            className="group relative flex min-h-12 items-center justify-center gap-1.5 rounded-lg border-2 border-input bg-card px-2 text-center text-base font-medium has-checked:border-primary has-checked:bg-primary has-checked:font-semibold has-checked:text-primary-foreground has-focus-visible:ring-[3px] has-focus-visible:ring-ring has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-background"
           >
             <input type="radio" name={name ?? fallback} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} className="absolute inset-0 size-full cursor-pointer appearance-none opacity-0" />
+            <Check aria-hidden="true" className="hidden size-5 shrink-0 group-has-checked:block" />
             {o.label}
           </label>
         ))}
@@ -118,5 +122,28 @@ export function ChoiceButtons({
         </p>
       ) : null}
     </fieldset>
+  );
+}
+
+/**
+ * The buttons that end a form. One rule everywhere: the main action (Save) comes first and
+ * stands out; other actions (Save and next, Cancel) follow as outline buttons.
+ * - Phones: one row in a bar that stays at the bottom of the screen, above the tab bar, so Save
+ *   is always under the thumb, even on a long form. The main action is the wider one.
+ * - Wider screens: a row at the end of the form, the main action on the left where the eye
+ *   lands after the last field.
+ * Destructive actions never go here; they get their own confirmation.
+ */
+export function FormActions({ children, sticky = true }: { children: ReactNode; sticky?: boolean }) {
+  return (
+    <div
+      className={cn(
+        'flex gap-2 *:min-w-0 *:flex-1 *:first:flex-[1.4] sm:flex-wrap sm:items-center sm:*:flex-none sm:*:first:flex-none',
+        sticky &&
+          'sticky bottom-[calc(4.5rem+var(--safe-bottom))] z-[5] -mx-4 border-t bg-background px-4 py-3 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0',
+      )}
+    >
+      {children}
+    </div>
   );
 }

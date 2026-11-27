@@ -63,7 +63,7 @@ export function ModuleTabPage() {
     <section>
       <PageHeader title={labels.module(moduleId, tab.title)} />
       {!records.length ? <Notice>{t('plugins.noRecords')}</Notice> : null}
-      <div className="overflow-x-auto rounded-md border">
+      <div className="overflow-x-auto rounded-xl border bg-card">
         <table className="w-full text-sm">
           <thead className="bg-secondary text-left">
             <tr>

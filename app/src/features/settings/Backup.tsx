@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /** Full backup of the register (event log + attachments) and restoring or merging one. */
+import { cn } from '@/lib/utils';
+import { Upload } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Notice } from '@/components/form';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { useCan, useFarm, useFarmStore } from '@/data/farm-context';
 import { ArchiveError } from '@/data/archive';
 import { today } from '@/data/time';
@@ -18,8 +20,9 @@ export function ImportBackupInput({ onDone }: { onDone?: (text: string) => void 
   const [busy, setBusy] = useState(false);
   return (
     <div className="space-y-2">
-      <label className="flex min-h-11 w-fit cursor-pointer items-center rounded-md border px-4 font-medium hover:bg-secondary has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50">
-        {busy ? t('backup.importing') : t('backup.import')}
+      <label className={cn(buttonVariants({ variant: 'outline' }), 'w-fit cursor-pointer has-focus-visible:ring-[3px] has-focus-visible:ring-ring has-focus-visible:ring-offset-2')}>
+        <Upload aria-hidden="true" />
+          {busy ? t('backup.importing') : t('backup.import')}
         <input
           type="file"
           accept=".zip,application/zip"
@@ -61,7 +64,6 @@ export function ExportBackupButton() {
       {failed ? <Notice tone="error">{t('common.fileFailed')}</Notice> : null}
       <Button
         variant="outline"
-        className="h-11"
         disabled={busy}
         onClick={async () => {
           setBusy(true);

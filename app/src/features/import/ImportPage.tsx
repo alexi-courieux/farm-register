@@ -6,12 +6,14 @@
  * column is which, see what will be recorded and what is wrong (nothing is saved yet), then
  * import. An import can be undone: its entries are struck out, never deleted.
  */
+import { cn } from '@/lib/utils';
+import { Upload } from 'lucide-react';
 import { uuidv7, type AnimalState, type GroupState } from '@farm-register/core';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Field, NativeSelect, Notice, PageHeader } from '@/components/form';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { useCan, useFarm, useFarmStore } from '@/data/farm-context';
 import { toLocalIso, today } from '@/data/time';
 import { downloadFile } from '@/lib/download';
@@ -123,7 +125,8 @@ export function ImportPage() {
 
       <div className="space-y-2">
         <p className="text-muted-foreground">{t('import.intro')}</p>
-        <label className="flex min-h-11 w-fit cursor-pointer items-center rounded-md border px-4 font-medium hover:bg-secondary has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50">
+        <label className={cn(buttonVariants({ variant: 'outline' }), 'w-fit cursor-pointer has-focus-visible:ring-[3px] has-focus-visible:ring-ring has-focus-visible:ring-offset-2')}>
+          <Upload aria-hidden="true" />
           {file ? t('import.otherFile') : t('import.chooseFile')}
           <input
             type="file"
@@ -146,7 +149,7 @@ export function ImportPage() {
       </div>
 
       {file ? (
-        <div className="space-y-4 rounded-lg border p-4">
+        <div className="space-y-4 rounded-xl border bg-card p-4">
           <h2 className="text-lg font-semibold">{t('import.columns', { file: file.name, count: data.length })}</h2>
           <div className="grid gap-3 sm:grid-cols-2">
             {IMPORT_FIELDS.map((field: ImportField) => (
@@ -202,7 +205,7 @@ export function ImportPage() {
               </NativeSelect>
             </Field>
           </div>
-          <Button size="lg" className="h-12" disabled={busy || (mapping.species === undefined && !species)} onClick={() => void check()}>
+          <Button size="lg" disabled={busy || (mapping.species === undefined && !species)} onClick={() => void check()}>
             {t('import.check')}
           </Button>
           {mapping.species === undefined && !species ? <p className="text-sm text-muted-foreground">{t('import.chooseSpecies')}</p> : null}
@@ -210,13 +213,13 @@ export function ImportPage() {
       ) : null}
 
       {checked ? (
-        <div className="space-y-3 rounded-lg border p-4">
+        <div className="space-y-3 rounded-xl border bg-card p-4">
           <h2 className="text-lg font-semibold">{t('import.preview')}</h2>
           <Notice tone={skipped ? 'warning' : 'success'}>
             {t('import.ready', { count: checked.keep.size })} {skipped ? t('import.skipped', { count: skipped }) : ''}
           </Notice>
           <p className="text-sm font-medium">{t('import.sample')}</p>
-          <div className="overflow-auto rounded-md border">
+          <div className="overflow-auto rounded-xl border bg-card">
             <table className="w-full text-sm">
               <thead className="bg-secondary text-left">
                 <tr>
@@ -251,7 +254,7 @@ export function ImportPage() {
           </div>
           {withProblems.length ? (
             <>
-              <div className="max-h-96 overflow-auto rounded-md border">
+              <div className="max-h-96 overflow-auto rounded-xl border bg-card">
                 <table className="w-full text-sm">
                   <thead className="sticky top-0 bg-secondary text-left">
                     <tr>
@@ -279,13 +282,13 @@ export function ImportPage() {
                   </tbody>
                 </table>
               </div>
-              <Button variant="outline" className="h-11" onClick={report}>
+              <Button variant="outline" onClick={report}>
                 {t('import.downloadReport')}
               </Button>
             </>
           ) : null}
           <div>
-            <Button size="lg" className="h-12" disabled={busy || !checked.keep.size} onClick={() => void doImport()}>
+            <Button size="lg" disabled={busy || !checked.keep.size} onClick={() => void doImport()}>
               {t('import.importN', { count: checked.keep.size })}
             </Button>
           </div>
@@ -295,7 +298,7 @@ export function ImportPage() {
       {imports.length ? (
         <div className="space-y-2">
           <h2 className="text-lg font-semibold">{t('import.history')}</h2>
-          <ul className="divide-y rounded-md border">
+          <ul className="divide-y rounded-xl border bg-card">
             {imports.map((b) => (
               <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
                 <span>
@@ -308,12 +311,11 @@ export function ImportPage() {
                 {!b.undone_at && b.event_ids.some((id) => events.some((e) => e.id === id)) ? (
                   undoing === b.id ? (
                     <span className="flex gap-2">
-                      <Button variant="outline" className="h-11" onClick={() => setUndoing(undefined)}>
+                      <Button variant="outline" onClick={() => setUndoing(undefined)}>
                         {t('record.keep')}
                       </Button>
                       <Button
                         variant="destructive"
-                        className="h-11"
                         disabled={busy}
                         onClick={async () => {
                           setBusy(true);
@@ -327,7 +329,7 @@ export function ImportPage() {
                       </Button>
                     </span>
                   ) : (
-                    <Button variant="outline" className="h-11" onClick={() => setUndoing(b.id)}>
+                    <Button variant="outline" onClick={() => setUndoing(b.id)}>
                       {t('import.undo')}
                     </Button>
                   )

@@ -107,7 +107,7 @@ export function SyncSection() {
             }}
           />
         ) : (
-          <Button className="h-12" onClick={() => setConnecting(true)}>
+          <Button onClick={() => setConnecting(true)}>
             {t('sync.putOnServer')}
           </Button>
         )}
@@ -139,9 +139,9 @@ export function SyncSection() {
     <div className="space-y-3">
       {connected ? <Notice tone="success">{t('sync.connected')}</Notice> : null}
       <p className="text-sm text-muted-foreground">{t('sync.serverIs', { server: syncServer.replace(/^https?:\/\//, '') })}</p>
-      <Notice tone={status.state === 'error' ? 'error' : status.state === 'offline' || pending ? 'warning' : 'success'}>
+      <Notice tone={status.state === 'error' ? 'error' : status.state === 'offline' || pending ? 'info' : 'success'}>
         {stateText}
-        {lastSync ? <span className="block text-xs opacity-80">{lastSync}</span> : null}
+        {lastSync ? <span className="block text-sm">{lastSync}</span> : null}
       </Notice>
       {waitingNames.length ? (
         <Notice tone="warning">
@@ -149,7 +149,7 @@ export function SyncSection() {
         </Notice>
       ) : null}
       {(needsSignIn || waitingNames.length) && !adding ? (
-        <Button className="h-12" onClick={() => setAdding(true)}>
+        <Button onClick={() => setAdding(true)}>
           {t('sync.signInAgain')}
         </Button>
       ) : null}
@@ -161,11 +161,11 @@ export function SyncSection() {
         </Notice>
       ) : null}
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" className="h-12" disabled={status.state === 'syncing'} onClick={() => void sync.sync()}>
+        <Button variant="outline" disabled={status.state === 'syncing'} onClick={() => void sync.sync()}>
           {t('sync.syncNow')}
         </Button>
         {can('members.manage') ? (
-          <Button asChild variant="outline" className="h-12">
+          <Button asChild variant="outline">
             <Link to="/members">{t('members.title')}</Link>
           </Button>
         ) : null}
@@ -181,7 +181,7 @@ export function SyncSection() {
               <span className="block font-medium">{a.display_name || a.email}</span>
               <span className="block text-sm text-muted-foreground">{a.email}</span>
             </span>
-            <Button variant="outline" className="h-12" onClick={() => removeAccount(a)}>
+            <Button variant="outline" onClick={() => removeAccount(a)}>
               {t('sync.removeAccount')}
             </Button>
           </li>
@@ -198,7 +198,7 @@ export function SyncSection() {
         />
       ) : (
         <div className="space-y-1">
-          <Button variant="outline" className="h-12" onClick={() => setAdding(true)}>
+          <Button variant="outline" onClick={() => setAdding(true)}>
             {t('sync.addPerson')}
           </Button>
           <p className="text-sm text-muted-foreground">{t('sync.addPersonHelp')}</p>
@@ -233,8 +233,7 @@ function RemoveOnline() {
     return (
       <div className="space-y-1 border-t pt-4">
         <Button
-          variant="outline"
-          className="h-12 border-destructive/50 text-destructive"
+          variant="destructive-outline"
           onClick={() => {
             setOpen(true);
             // How long the server keeps it for support, to say so.
@@ -261,7 +260,7 @@ function RemoveOnline() {
     }
   };
   return (
-    <div className="space-y-3 rounded-md border border-destructive/40 p-3">
+    <div className="space-y-3 rounded-xl border-2 border-destructive/40 bg-destructive-soft/40 p-4">
       <h3 className="font-semibold">{t('sync.removeOnline')}</h3>
       <ul className="list-disc space-y-1 pl-5 text-sm">
         <li>{days === 0 ? t('sync.removeOnlineWhatNow') : t('sync.removeOnlineWhat', { count: days ?? 30 })}</li>
@@ -271,14 +270,14 @@ function RemoveOnline() {
       </ul>
       {error ? <Notice tone="error">{error}</Notice> : null}
       <Field label={t('sync.removeOnlineConfirm', { name: farm.name })} htmlFor="remove-online-name">
-        <Input id="remove-online-name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" className="h-11 text-base" />
+        <Input id="remove-online-name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
       </Field>
       <div className="flex flex-wrap gap-2">
-        <Button variant="destructive" className="h-12" disabled={busy || name.trim() !== farm.name} onClick={() => void remove()}>
-          {busy ? t('sync.working') : t('sync.removeOnlineButton')}
-        </Button>
-        <Button variant="outline" className="h-12" disabled={busy} onClick={() => setOpen(false)}>
+        <Button variant="outline" disabled={busy} onClick={() => setOpen(false)}>
           {t('common.cancel')}
+        </Button>
+        <Button variant="destructive" disabled={busy || name.trim() !== farm.name} onClick={() => void remove()}>
+          {busy ? t('sync.working') : t('sync.removeOnlineButton')}
         </Button>
       </div>
     </div>
@@ -303,7 +302,7 @@ export function ProfileAccountButton({ profile }: { profile: LocalUser }) {
   if (!syncServer || profile.account_id || profile.disabled_at || !manager || !can('members.manage')) return null;
   if (!open) {
     return (
-      <Button variant="outline" className="h-12" onClick={() => setOpen(true)}>
+      <Button variant="outline" onClick={() => setOpen(true)}>
         {t('sync.giveAccount', { name: profile.name })}
       </Button>
     );
@@ -320,18 +319,17 @@ export function ProfileAccountButton({ profile }: { profile: LocalUser }) {
     }
   };
   return (
-    <div className="w-full space-y-3 rounded-md border p-3">
+    <div className="w-full space-y-3 rounded-xl border bg-card p-3">
       <p className="text-sm">{t('sync.giveAccountHelp', { name: profile.name })}</p>
       {error ? <Notice tone="error">{error}</Notice> : null}
       {pending ? (
         <>
           <Notice>{t('sync.codeSent', { email: pending.email })}</Notice>
           <Field label={t('sync.codeFor', { name: profile.name })} htmlFor={`code-${profile.id}`}>
-            <Input id={`code-${profile.id}`} inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} className="h-12 text-lg tracking-widest" />
+            <Input id={`code-${profile.id}`} inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} className="text-lg tracking-widest" />
           </Field>
           <div className="flex flex-wrap gap-2">
             <Button
-              className="h-12"
               disabled={busy || code.replace(/\D/g, '').length < 8}
               onClick={() =>
                 void run(async () => {
@@ -342,7 +340,7 @@ export function ProfileAccountButton({ profile }: { profile: LocalUser }) {
             >
               {busy ? t('sync.working') : t('sync.linkProfile', { name: profile.name })}
             </Button>
-            <Button variant="outline" className="h-12" onClick={() => setOpen(false)}>
+            <Button variant="outline" onClick={() => setOpen(false)}>
               {t('common.cancel')}
             </Button>
           </div>
@@ -350,13 +348,13 @@ export function ProfileAccountButton({ profile }: { profile: LocalUser }) {
       ) : (
         <>
           <Field label={t('sync.emailOf', { name: profile.name })} htmlFor={`email-${profile.id}`}>
-            <Input id={`email-${profile.id}`} type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="h-11 text-base" />
+            <Input id={`email-${profile.id}`} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
           </Field>
           <div className="flex flex-wrap gap-2">
-            <Button className="h-12" disabled={busy || !email.includes('@')} onClick={() => void run(async () => setPending(await sync.startProfileLink(store, manager, profile.id, email, i18n.resolvedLanguage === 'fr' ? 'fr' : 'en')))}>
+            <Button disabled={busy || !email.includes('@')} onClick={() => void run(async () => setPending(await sync.startProfileLink(store, manager, profile.id, email, i18n.resolvedLanguage === 'fr' ? 'fr' : 'en')))}>
               {busy ? t('sync.working') : t('sync.sendCodeTo', { name: profile.name })}
             </Button>
-            <Button variant="outline" className="h-12" onClick={() => setOpen(false)}>
+            <Button variant="outline" onClick={() => setOpen(false)}>
               {t('common.cancel')}
             </Button>
           </div>
@@ -381,14 +379,14 @@ export function FarmsSection() {
             {f.id === farm?.id ? (
               <span className="text-sm text-muted-foreground">{t('farms.open')}</span>
             ) : (
-              <Button variant="outline" className="h-12" onClick={() => void farms.switchTo(f.id)}>
+              <Button variant="outline" onClick={() => void farms.switchTo(f.id)}>
                 {t('farms.switch')}
               </Button>
             )}
           </li>
         ))}
       </ul>
-      <Button variant="outline" className="h-12" onClick={() => void farms.startNew()}>
+      <Button variant="outline" onClick={() => void farms.startNew()}>
         {t('farms.add')}
       </Button>
     </div>

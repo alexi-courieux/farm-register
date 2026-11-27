@@ -87,25 +87,25 @@ export function ExportsPage() {
       {failed ? <Notice tone="error">{t('common.fileFailed')}</Notice> : null}
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={t('exports.from')} htmlFor="export-from" help={t('exports.fromHelp')}>
-          <Input id="export-from" type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className="h-11 text-base" />
+          <Input id="export-from" type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} />
         </Field>
         <Field label={t('exports.to')} htmlFor="export-to">
-          <Input id="export-to" type="date" value={to} max={today()} onChange={(e) => setTo(e.target.value || today())} className="h-11 text-base" />
+          <Input id="export-to" type="date" value={to} max={today()} onChange={(e) => setTo(e.target.value || today())} />
         </Field>
       </div>
       {exports.map((def) => {
         const last = lastExports[`${def.moduleId}/${def.id}`];
         return (
-          <div key={`${def.moduleId}/${def.id}`} className="space-y-3 rounded-lg border p-4">
+          <div key={`${def.moduleId}/${def.id}`} className="space-y-3 rounded-xl border bg-card p-4">
             <h2 className="text-lg font-semibold">{labels.module(def.moduleId, def.title)}</h2>
             {def.description ? <p className="text-sm text-muted-foreground">{labels.module(def.moduleId, def.description)}</p> : null}
             <p className="text-sm">{last ? t('exports.lastPrinted', { date: labels.date(last) }) : t('exports.neverPrinted')}</p>
             <div className="flex flex-wrap gap-2">
-              <Button size="lg" className="h-12" disabled={busy} onClick={() => void run(def, 'pdf')}>
+              <Button size="lg" disabled={busy} onClick={() => void run(def, 'pdf')}>
                 {t('exports.pdf')}
               </Button>
               {def.sections.map((s) => (
-                <Button key={s.id} variant="outline" className="h-12" disabled={busy} onClick={() => void run(def, { section: s.id })}>
+                <Button key={s.id} variant="outline" disabled={busy} onClick={() => void run(def, { section: s.id })}>
                   {t('exports.csv', { what: labels.module(def.moduleId, s.title) })}
                 </Button>
               ))}
@@ -113,7 +113,6 @@ export function ExportsPage() {
             {downloaded === `${def.moduleId}/${def.id}` ? (
               <Button
                 variant="secondary"
-                className="h-12"
                 onClick={async () => {
                   await store.markExported(`${def.moduleId}/${def.id}`);
                   setDownloaded(undefined);

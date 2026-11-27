@@ -38,7 +38,6 @@ function SyncNow() {
     <div className="space-y-2">
       <Button
         variant="outline"
-        className="h-12"
         disabled={syncing}
         onClick={() => {
           setTried(true);
@@ -113,7 +112,7 @@ export function RemoveFarmSection() {
     return (
       <div className="space-y-3">
         <p className="text-sm text-muted-foreground">{risk.online ? t('removeFarm.help') : t('removeFarm.helpLocal')}</p>
-        <Button variant="outline" className={`${WRAP} border-destructive/50 text-destructive`} onClick={() => setOpen(true)}>
+        <Button variant="destructive-outline" className={WRAP} onClick={() => setOpen(true)}>
           {t('removeFarm.start', { name: farm.name })}
         </Button>
       </div>
@@ -151,7 +150,7 @@ export function RemoveFarmSection() {
 
       {mustType ? (
         <Field label={t('removeFarm.typeName', { name: farm.name })} htmlFor="remove-farm-name">
-          <Input id="remove-farm-name" autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} value={typed} onChange={(e) => setTyped(e.target.value)} className="h-12 text-base" />
+          <Input id="remove-farm-name" autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} value={typed} onChange={(e) => setTyped(e.target.value)} />
         </Field>
       ) : null}
       {error ? <Notice tone="error">{t(`removeFarm.${error}`)}</Notice> : null}
@@ -159,7 +158,7 @@ export function RemoveFarmSection() {
       <div className="flex flex-col gap-6 pt-2">
         <Button
           variant="outline"
-          className="h-12 w-full"
+          className="w-full"
           disabled={busy}
           onClick={() => {
             setOpen(false);

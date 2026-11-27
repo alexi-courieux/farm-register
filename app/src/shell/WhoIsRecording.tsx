@@ -43,13 +43,13 @@ export function WhoIsRecording() {
           <p className="text-lg font-medium">{chosen.name}</p>
           {error ? <Notice tone="error">{t('users.wrongPin')}</Notice> : null}
           <Field label={t('users.pin')} htmlFor="pin">
-            <Input id="pin" type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value)} className="h-12 text-lg" />
+            <Input id="pin" type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value)} className="text-lg" />
           </Field>
           <div className="flex gap-2">
-            <Button type="submit" size="lg" className="h-12 flex-1 text-base" disabled={!pin}>
+            <Button type="submit" size="lg" className="flex-1" disabled={!pin}>
               {t('users.continue')}
             </Button>
-            <Button type="button" variant="outline" size="lg" className="h-12" onClick={() => setChosen(undefined)}>
+            <Button type="button" variant="outline" size="lg" onClick={() => setChosen(undefined)}>
               {t('common.back')}
             </Button>
           </div>
@@ -60,7 +60,7 @@ export function WhoIsRecording() {
             .filter((u) => !u.disabled_at)
             .map((u) => (
               <li key={u.id}>
-                <Button variant="outline" size="lg" className="h-14 w-full justify-between text-base" onClick={() => void pick(u)}>
+                <Button variant="outline" size="lg" className="min-h-14 w-full justify-between" onClick={() => void pick(u)}>
                   <span>{u.name}</span>
                   <span className="text-sm text-muted-foreground">{t(`users.roles.${u.role}`)}</span>
                 </Button>

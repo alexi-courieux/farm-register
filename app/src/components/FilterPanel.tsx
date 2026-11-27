@@ -26,11 +26,11 @@ export function FilterPanel({ chips, onClear, children, summary }: { chips: read
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant={open ? 'secondary' : 'outline'} className="h-12" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
+        <Button variant={open ? 'secondary' : 'outline'} aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
           {chips.length ? t('filters.buttonCount', { count: chips.length }) : t('filters.button')}
         </Button>
         {chips.map((c) => (
-          <Button key={c.key} variant="secondary" className="h-12 max-w-full" onClick={c.onRemove} aria-label={t('filters.remove', { label: c.label })}>
+          <Button key={c.key} variant="secondary" className="max-w-full" onClick={c.onRemove} aria-label={t('filters.remove', { label: c.label })}>
             <span className="truncate">{c.label}</span>
             <span aria-hidden="true">✕</span>
           </Button>
@@ -42,11 +42,11 @@ export function FilterPanel({ chips, onClear, children, summary }: { chips: read
           {children}
           <div className="flex flex-wrap gap-2 sm:col-span-3">
             {chips.length ? (
-              <Button variant="outline" className="h-12" onClick={onClear}>
+              <Button variant="outline" onClick={onClear}>
                 {t('filters.clear')}
               </Button>
             ) : null}
-            <Button className="h-12" onClick={() => setOpen(false)}>
+            <Button onClick={() => setOpen(false)}>
               {t('filters.done')}
             </Button>
           </div>

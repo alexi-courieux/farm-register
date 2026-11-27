@@ -60,7 +60,7 @@ export function SetupPage({ invitation }: { invitation?: string } = {}) {
         <LanguageSwitch />
       </div>
       {previousFarm ? (
-        <Button variant="outline" className="h-11" onClick={() => void farms.cancelNew()}>
+        <Button variant="outline" onClick={() => void farms.cancelNew()}>
           {t('farms.backToFarm')}
         </Button>
       ) : null}
@@ -83,7 +83,7 @@ export function SetupPage({ invitation }: { invitation?: string } = {}) {
       <form onSubmit={submit} className="space-y-5">
         {error ? <Notice tone="error">{error}</Notice> : null}
         <Field label={t('setup.farmName')} htmlFor="setup-name" required>
-          <Input id="setup-name" value={form.name} onChange={(e) => set({ name: e.target.value })} required className="h-11 text-base" />
+          <Input id="setup-name" value={form.name} onChange={(e) => set({ name: e.target.value })} required />
         </Field>
         <Field label={t('setup.country')} htmlFor="setup-country" required>
           <NativeSelect id="setup-country" value={form.country} onChange={(e) => set({ country: e.target.value })}>
@@ -95,7 +95,7 @@ export function SetupPage({ invitation }: { invitation?: string } = {}) {
           </NativeSelect>
         </Field>
         <Field label={t('setup.holdingNumber')} htmlFor="setup-holding">
-          <Input id="setup-holding" inputMode="numeric" value={form.holding} onChange={(e) => set({ holding: e.target.value })} className="h-11 text-base" />
+          <Input id="setup-holding" inputMode="numeric" value={form.holding} onChange={(e) => set({ holding: e.target.value })} />
         </Field>
         <fieldset>
           <legend className="mb-1 text-sm font-medium">{t('setup.species')} *</legend>
@@ -104,12 +104,12 @@ export function SetupPage({ invitation }: { invitation?: string } = {}) {
           ))}
         </fieldset>
         <Field label={t('setup.ownerName')} htmlFor="setup-owner" required>
-          <Input id="setup-owner" value={form.owner} onChange={(e) => set({ owner: e.target.value })} required className="h-11 text-base" />
+          <Input id="setup-owner" value={form.owner} onChange={(e) => set({ owner: e.target.value })} required />
         </Field>
         <Field label={t('common.labelOptional', { label: t('setup.pin') })} htmlFor="setup-pin" help={t('setup.pinHelp')}>
-          <Input id="setup-pin" type="password" inputMode="numeric" pattern="\d{4,8}" autoComplete="new-password" value={form.pin} onChange={(e) => set({ pin: e.target.value })} className="h-11 text-base" />
+          <Input id="setup-pin" type="password" inputMode="numeric" pattern="\d{4,8}" autoComplete="new-password" value={form.pin} onChange={(e) => set({ pin: e.target.value })} />
         </Field>
-        <Button type="submit" size="lg" className="h-12 w-full text-base" disabled={busy || !form.name.trim() || !form.owner.trim()}>
+        <Button type="submit" size="lg" className="w-full" disabled={busy || !form.name.trim() || !form.owner.trim()}>
           {t('setup.submit')}
         </Button>
       </form>

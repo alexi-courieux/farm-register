@@ -59,12 +59,12 @@ export function PartiesPage() {
     <section className="space-y-6">
       <PageHeader title={t('parties.title')} />
       {can('register.write') ? (
-        <details className="rounded-lg border p-4" open={parties.length === 0}>
+        <details className="rounded-xl border bg-card p-4" open={parties.length === 0}>
           <summary className="min-h-11 cursor-pointer text-lg font-semibold">{t('parties.create')}</summary>
           <form onSubmit={create} className="mt-3 max-w-xl space-y-4" noValidate>
             {errors.length ? <Notice tone="error">{t('common.fixErrors')}</Notice> : null}
             <Field label={t('parties.name')} htmlFor="party-name" required error={fieldError('name')}>
-              <Input id="party-name" value={form.name} onChange={(e) => set({ name: e.target.value })} className="h-11 text-base" />
+              <Input id="party-name" value={form.name} onChange={(e) => set({ name: e.target.value })} />
             </Field>
             <fieldset>
               <legend className="mb-1 text-sm font-medium">{t('parties.roles')} *</legend>
@@ -79,28 +79,28 @@ export function PartiesPage() {
               {fieldError('roles') ? <p className="text-sm text-destructive">{fieldError('roles')}</p> : null}
             </fieldset>
             <Field label={labels.field('core.party_registered', 'holding_number')} htmlFor="party-holding">
-              <Input id="party-holding" value={form.holding_number} onChange={(e) => set({ holding_number: e.target.value })} className="h-11 text-base" />
+              <Input id="party-holding" value={form.holding_number} onChange={(e) => set({ holding_number: e.target.value })} />
             </Field>
             <Field label={t('parties.phone')} htmlFor="party-phone">
-              <Input id="party-phone" type="tel" value={form.phone} onChange={(e) => set({ phone: e.target.value })} className="h-11 text-base" />
+              <Input id="party-phone" type="tel" value={form.phone} onChange={(e) => set({ phone: e.target.value })} />
             </Field>
             <Field label={t('parties.email')} htmlFor="party-email" error={fieldError('email')}>
-              <Input id="party-email" type="email" value={form.email} onChange={(e) => set({ email: e.target.value })} className="h-11 text-base" />
+              <Input id="party-email" type="email" value={form.email} onChange={(e) => set({ email: e.target.value })} />
             </Field>
             <Field label={t('parties.line1')} htmlFor="party-line1">
-              <Input id="party-line1" value={form.line1} onChange={(e) => set({ line1: e.target.value })} className="h-11 text-base" />
+              <Input id="party-line1" value={form.line1} onChange={(e) => set({ line1: e.target.value })} />
             </Field>
             <div className="grid grid-cols-3 gap-2">
               <Field label={t('parties.postalCode')} htmlFor="party-postal">
-                <Input id="party-postal" inputMode="numeric" value={form.postal_code} onChange={(e) => set({ postal_code: e.target.value })} className="h-11 text-base" />
+                <Input id="party-postal" inputMode="numeric" value={form.postal_code} onChange={(e) => set({ postal_code: e.target.value })} />
               </Field>
               <div className="col-span-2">
                 <Field label={t('parties.city')} htmlFor="party-city">
-                  <Input id="party-city" value={form.city} onChange={(e) => set({ city: e.target.value })} className="h-11 text-base" />
+                  <Input id="party-city" value={form.city} onChange={(e) => set({ city: e.target.value })} />
                 </Field>
               </div>
             </div>
-            <Button type="submit" size="lg" className="h-12 text-base" disabled={!form.name.trim() || !form.roles.length}>
+            <Button type="submit" size="lg" disabled={!form.name.trim() || !form.roles.length}>
               {t('common.save')}
             </Button>
           </form>
@@ -109,8 +109,8 @@ export function PartiesPage() {
       {/* Outside the form: it folds away once there is a first contact. */}
       <ActionFeedback action={added} className="-mt-4" />
 
-      {parties.length === 0 ? <p className="rounded-lg border border-dashed p-8 text-center text-muted-foreground">{t('parties.empty')}</p> : null}
-      <ul className="divide-y rounded-md border">
+      {parties.length === 0 ? <p className="rounded-xl border border-dashed p-8 text-center text-muted-foreground">{t('parties.empty')}</p> : null}
+      <ul className="divide-y rounded-xl border bg-card">
         {parties.map((p: PartyState) => (
           <li key={p.id} className="px-4 py-3">
             <span className="block font-semibold">{p.name}</span>

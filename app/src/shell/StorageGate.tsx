@@ -20,7 +20,7 @@ export function StorageGate({ lock, children }: { lock: StorageLock; children: R
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 p-6 text-center">
       <h1 className="text-2xl font-semibold">{elsewhere ? t('tabs.elsewhereTitle') : t('tabs.handedOverTitle')}</h1>
       <p className="text-base text-muted-foreground">{elsewhere ? t('tabs.elsewhereText') : t('tabs.handedOverText')}</p>
-      <Button size="lg" className="h-14 text-base" onClick={() => (elsewhere ? lock.takeOver() : lock.takeBack())}>
+      <Button size="lg" className="min-h-14" onClick={() => (elsewhere ? lock.takeOver() : lock.takeBack())}>
         {t('tabs.useHere')}
       </Button>
     </main>

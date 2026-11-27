@@ -51,7 +51,7 @@ export function ActionFeedback({ action, className }: { action: Action; classNam
     <span role={state.status === 'error' ? 'alert' : 'status'} className={cn('inline-flex items-center gap-1.5 text-base font-medium', state.status !== 'idle' && 'min-h-12', className)}>
       {state.status === 'busy' ? <span className="text-muted-foreground">{t('common.saving')}</span> : null}
       {state.status === 'done' ? (
-        <span className="inline-flex items-center gap-1.5 text-green-800 dark:text-green-300">
+        <span className="inline-flex items-center gap-1.5 text-success">
           <CheckIcon aria-hidden="true" className="size-5" />
           {state.message}
         </span>

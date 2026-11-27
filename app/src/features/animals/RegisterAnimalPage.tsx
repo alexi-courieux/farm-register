@@ -6,7 +6,7 @@ import { normalizeIdentifier, uuidv7, type AnimalState, type ValidationIssue } f
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { ChoiceButtons, Field, NativeSelect, Notice, PageHeader } from '@/components/form';
+import { ChoiceButtons, Field, FormActions, NativeSelect, Notice, PageHeader } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useFarm, useFarmStore } from '@/data/farm-context';
@@ -126,18 +126,18 @@ export function RegisterAnimalPage() {
           </NativeSelect>
         </Field>
         <Field label={t('animals.nationalId')} htmlFor="reg-national" help={t('animals.nationalIdHelp')} error={idError ? issueText(idError) : undefined}>
-          <Input id="reg-national" value={form.national} autoCapitalize="characters" onChange={(e) => set({ national: e.target.value })} className="h-11 text-base" />
+          <Input id="reg-national" value={form.national} autoCapitalize="characters" onChange={(e) => set({ national: e.target.value })} />
         </Field>
         {existing ? (
           <Notice tone="warning">
             <p>{existing.status === 'exited' ? t('animals.idBelongsToExited', { name: existing.name ?? typedId }) : t('animals.idBelongsTo', { name: existing.name ?? typedId })}</p>
             <div className="mt-2 flex flex-wrap gap-2">
               {existing.status === 'exited' ? (
-                <Button asChild className="h-11">
+                <Button asChild>
                   <Link to={`/record?type=core.movement&animal=${existing.id}&direction=in`}>{t('animals.bringBackNamed', { name: existing.name ?? typedId })}</Link>
                 </Button>
               ) : null}
-              <Button asChild variant="outline" className="h-11">
+              <Button asChild variant="outline">
                 <Link to={`/animals/${existing.id}`}>{t('animals.openNamed', { name: existing.name ?? typedId })}</Link>
               </Button>
             </div>
@@ -152,7 +152,7 @@ export function RegisterAnimalPage() {
           error={fieldError('sex')}
         />
         <Field label={labels.field('core.subject_registered', 'birth_date')} htmlFor="reg-birth">
-          <Input id="reg-birth" type="date" value={form.birth_date} onChange={(e) => set({ birth_date: e.target.value })} className="h-11 text-base" />
+          <Input id="reg-birth" type="date" value={form.birth_date} onChange={(e) => set({ birth_date: e.target.value })} />
         </Field>
         <Field label={labels.field('core.subject_registered', 'breed')} htmlFor="reg-breed">
           <NativeSelect id="reg-breed" value={form.breed} onChange={(e) => set({ breed: e.target.value })} disabled={!breeds.length}>
@@ -165,7 +165,7 @@ export function RegisterAnimalPage() {
           </NativeSelect>
         </Field>
         <Field label={labels.field('core.subject_registered', 'name')} htmlFor="reg-name">
-          <Input id="reg-name" value={form.name} onChange={(e) => set({ name: e.target.value })} className="h-11 text-base" />
+          <Input id="reg-name" value={form.name} onChange={(e) => set({ name: e.target.value })} />
         </Field>
         <Field label={labels.field('core.subject_registered', 'origin')} htmlFor="reg-origin" help={bornHere ? t('animals.originFromBirth') : undefined}>
           <NativeSelect id="reg-origin" value={bornHere ? 'born_on_farm' : form.origin} onChange={(e) => set({ origin: e.target.value })} disabled={bornHere}>
@@ -177,17 +177,17 @@ export function RegisterAnimalPage() {
           </NativeSelect>
         </Field>
         <Field label={t('animals.eid')} htmlFor="reg-eid">
-          <Input id="reg-eid" inputMode="numeric" value={form.eid} onChange={(e) => set({ eid: e.target.value })} className="h-11 text-base" />
+          <Input id="reg-eid" inputMode="numeric" value={form.eid} onChange={(e) => set({ eid: e.target.value })} />
         </Field>
 
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <Button type="submit" size="lg" className="h-12 text-base" disabled={busy}>
+        <FormActions>
+          <Button type="submit" size="lg" disabled={busy}>
             {t('common.save')}
           </Button>
-          <Button type="button" size="lg" variant="outline" className="h-12 text-base" disabled={busy} onClick={() => void save(true)}>
+          <Button type="button" variant="outline" disabled={busy} onClick={() => void save(true)}>
             {t('animals.saveAndAnother')}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </section>
   );

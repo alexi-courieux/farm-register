@@ -14,6 +14,7 @@ import type { FlashState } from '@/shell/Flash';
 import { GENERIC_CORE_TYPES } from '@/shell/forms/core-ui';
 import { EventForm } from '@/shell/forms/EventForm';
 import { BirthForm } from './BirthForm';
+import { eventTypeIcon } from './icons';
 
 /** Event types the current person can record (fully or with some options). */
 export function useRecordableTypes(): string[] {
@@ -99,13 +100,19 @@ export function RecordEventPage() {
         <PageHeader title={t('record.chooseType')} />
         {types.length === 0 ? <Notice>{t('record.noTypes')}</Notice> : null}
         <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {types.map((ty) => (
-            <li key={ty}>
-              <Button asChild variant="outline" size="lg" className="h-14 w-full justify-start text-base">
-                <Link to={`/record?type=${encodeURIComponent(ty)}${animal ? `&animal=${animal}` : ''}`}>{labels.eventType(ty)}</Link>
-              </Button>
-            </li>
-          ))}
+          {types.map((ty) => {
+            const Icon = eventTypeIcon(ty);
+            return (
+              <li key={ty}>
+                <Button asChild variant="outline" size="lg" className="min-h-16 w-full justify-start gap-3 whitespace-normal text-left">
+                  <Link to={`/record?type=${encodeURIComponent(ty)}${animal ? `&animal=${animal}` : ''}`}>
+                    <Icon aria-hidden="true" className="size-6 text-primary" />
+                    {labels.eventType(ty)}
+                  </Link>
+                </Button>
+              </li>
+            );
+          })}
         </ul>
       </section>
     );

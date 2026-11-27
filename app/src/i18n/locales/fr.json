@@ -46,6 +46,7 @@
     "labelOptional": "{{label}} (facultatif)",
     "error": "Une erreur s'est produite : {{message}}",
     "fileFailed": "Le fichier n'a pas pu être créé. Rechargez la page et réessayez.",
+    "close": "Fermer",
     "saving": "Enregistrement…"
   },
   "setup": {
@@ -246,6 +247,11 @@
     "voidHelp": "Une saisie retirée reste dans le registre, avec la raison."
   },
   "settings": {
+    "appearance": "Apparence",
+    "appearanceHelp": "Le mode sombre repose les yeux la nuit ; le clair se lit mieux au soleil.",
+    "themeSystem": "Comme le téléphone",
+    "themeLight": "Clair",
+    "themeDark": "Sombre",
     "title": "Réglages",
     "farm": "Élevage",
     "modules": "Espèces et pays",

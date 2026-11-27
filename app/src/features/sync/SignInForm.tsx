@@ -67,12 +67,12 @@ export function ServerField({ value, onChange }: { value: string; onChange: (val
   const [open] = useState(() => !value);
   const field = (
     <Field label={t('sync.server')} htmlFor="signin-server" help={t('sync.serverHelp')}>
-      <Input id="signin-server" type="url" inputMode="url" autoComplete="url" placeholder="https://" value={value} onChange={(e) => onChange(e.target.value)} className="h-11 text-base" />
+      <Input id="signin-server" type="url" inputMode="url" autoComplete="url" placeholder="https://" value={value} onChange={(e) => onChange(e.target.value)} />
     </Field>
   );
   if (open) return field;
   return (
-    <details className="rounded-md border px-3 py-2">
+    <details className="rounded-xl border bg-card px-3 py-2">
       <summary className="flex min-h-11 cursor-pointer items-center text-sm text-muted-foreground">{t('sync.advancedServer', { server: hostOf(value) })}</summary>
       <div className="pt-2">{field}</div>
     </details>
@@ -157,7 +157,7 @@ export function SignInForm({
   };
 
   const cancel = onCancel ? (
-    <Button type="button" variant="outline" size="lg" className="h-12" onClick={onCancel}>
+    <Button type="button" variant="outline" size="lg" onClick={onCancel}>
       {t('common.cancel')}
     </Button>
   ) : null;
@@ -168,20 +168,20 @@ export function SignInForm({
         <Notice>{t('sync.codeSent', { email: pending.email })}</Notice>
         {error ? <Notice tone="error">{error}</Notice> : null}
         <Field label={t('sync.code')} htmlFor="signin-code" help={t('sync.codeHelp')}>
-          <Input id="signin-code" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} className="h-12 text-lg tracking-widest" />
+          <Input id="signin-code" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} className="text-lg tracking-widest" />
         </Field>
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" size="lg" className="h-12 flex-1 text-base" disabled={busy || code.replace(/\D/g, '').length < 8}>
+          <Button type="submit" size="lg" className="flex-1" disabled={busy || code.replace(/\D/g, '').length < 8}>
             {busy ? t('sync.working') : (submitLabel ?? t('sync.signIn'))}
           </Button>
-          <Button type="button" variant="outline" size="lg" className="h-12" onClick={() => setPending(undefined)}>
+          <Button type="button" variant="outline" size="lg" onClick={() => setPending(undefined)}>
             {t('common.back')}
           </Button>
         </div>
         <Button
           type="button"
           variant="link"
-          className="h-12 px-0"
+          className="px-0"
           disabled={busy}
           onClick={() =>
             void run(async () => {
@@ -203,15 +203,15 @@ export function SignInForm({
       {lockServer ? null : <ServerField key={defaultServer} value={serverValue} onChange={setServer} />}
       {serverValue.startsWith('http://') ? <Notice tone="warning">{t('sync.plainHttp')}</Notice> : null}
       <Field label={t('sync.email')} htmlFor="signin-email">
-        <Input id="signin-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required className="h-11 text-base" />
+        <Input id="signin-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
       </Field>
       {askName ? (
         <Field label={t('sync.displayName')} htmlFor="signin-name" help={t('sync.displayNameHelp')}>
-          <Input id="signin-name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className="h-11 text-base" />
+          <Input id="signin-name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
       ) : null}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" size="lg" className="h-12 flex-1 text-base" disabled={busy || !email.includes('@')}>
+        <Button type="submit" size="lg" className="flex-1" disabled={busy || !email.includes('@')}>
           {busy ? t('sync.working') : t('sync.sendCode')}
         </Button>
         {cancel}

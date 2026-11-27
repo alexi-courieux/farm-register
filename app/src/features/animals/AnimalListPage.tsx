@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Farm Register contributors
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { Plus, Upload } from 'lucide-react';
 import { normalizeIdentifier, type AnimalState } from '@farm-register/core';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -71,11 +72,17 @@ export function AnimalListPage() {
         actions={
           can('register.write') ? (
             <>
-              <Button asChild variant="outline" size="lg" className="h-11">
-                <Link to="/import">{t('import.link')}</Link>
+              <Button asChild variant="outline">
+                <Link to="/import">
+                  <Upload aria-hidden="true" />
+                  {t('import.link')}
+                </Link>
               </Button>
-              <Button asChild size="lg" className="h-11">
-                <Link to="/animals/new">{t('animals.register')}</Link>
+              <Button asChild>
+                <Link to="/animals/new">
+                  <Plus aria-hidden="true" />
+                  {t('animals.register')}
+                </Link>
               </Button>
             </>
           ) : null
@@ -104,7 +111,6 @@ export function AnimalListPage() {
             navigate(`/animals/${one.id}`);
           }}
           onFocus={(e) => e.currentTarget.select()}
-          className="h-12 text-base"
         />
         <FilterPanel
           chips={chips}
@@ -169,13 +175,13 @@ export function AnimalListPage() {
       </StickyToolbar>
 
       {animals.length === 0 ? (
-        <div className="space-y-3 rounded-lg border border-dashed p-8 text-center text-muted-foreground">
+        <div className="space-y-3 rounded-xl border border-dashed p-8 text-center text-muted-foreground">
           <p>{t('animals.noMatch')}</p>
           {hiddenByFilters.length ? (
             <ul className="space-y-2 text-foreground">
               {hiddenByFilters.map((a) => (
                 <li key={a.id}>
-                  <Link to={`/animals/${a.id}`} className="inline-flex min-h-12 items-center rounded-md border px-4 text-base font-medium hover:bg-secondary">
+                  <Link to={`/animals/${a.id}`} className="inline-flex min-h-12 items-center rounded-xl border bg-card px-4 text-base font-medium hover:bg-secondary">
                     {a.exit && a.status === 'exited'
                       ? t('animals.leftOn', { name: animalTitle(a, registry), cause: labels.enumValue('cause', a.exit.cause), date: labels.date(a.exit.at) })
                       : t('animals.hiddenByFilters', { name: animalTitle(a, registry) })}
@@ -184,18 +190,18 @@ export function AnimalListPage() {
               ))}
             </ul>
           ) : can('register.write') && registerParamFor(query, registry) ? (
-            <Button asChild variant="outline" className="h-12">
+            <Button asChild variant="outline">
               <Link to={`/animals/new?${registerParamFor(query, registry) ?? ''}`}>{t('picker.registerNumber', { number: normalizeIdentifier(query) })}</Link>
             </Button>
           ) : null}
           {chips.length ? (
-            <Button variant="outline" className="h-12" onClick={() => set({ species: undefined, group: undefined, sex: undefined, status: undefined, withdrawal: undefined, repro: undefined })}>
+            <Button variant="outline" onClick={() => set({ species: undefined, group: undefined, sex: undefined, status: undefined, withdrawal: undefined, repro: undefined })}>
               {t('filters.clear')}
             </Button>
           ) : null}
         </div>
       ) : null}
-      <ul className="divide-y rounded-md border">
+      <ul className="divide-y rounded-xl border bg-card">
         {animals.map((a) => {
           const work = workNumberOf(a, registry);
           const age = ageInMonths(a);

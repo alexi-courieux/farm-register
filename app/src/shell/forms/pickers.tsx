@@ -85,14 +85,13 @@ export function AnimalSelect({ id, value, onChange, filter, required, focusOnMou
 
   if (value && selected) {
     return (
-      <div className="flex min-h-11 items-center justify-between gap-3 rounded-md border bg-secondary/50 px-3 py-1.5">
+      <div className="flex min-h-11 items-center justify-between gap-3 rounded-xl border bg-secondary/50 px-3 py-1.5">
         <span className="font-medium" data-testid="picked-animal">
           {label(selected)}
         </span>
         <Button
           type="button"
           variant="outline"
-          className="h-12"
           aria-label={t('picker.changeNamed', { name: animalTitle(selected, registry) })}
           onClick={() => {
             onChange('');
@@ -124,10 +123,9 @@ export function AnimalSelect({ id, value, onChange, filter, required, focusOnMou
           const one = uniqueMatch(matches, query, registry);
           if (one) pick(one);
         }}
-        className="h-11 text-base"
       />
       {shown.length ? (
-        <ul className="max-h-64 space-y-0.5 overflow-y-auto rounded-md border p-1" aria-label={t('picker.matches')}>
+        <ul className="max-h-64 space-y-0.5 overflow-y-auto rounded-xl border bg-card p-1" aria-label={t('picker.matches')}>
           {shown.map((a) => (
             <li key={a.id}>
               <button type="button" className="flex min-h-11 w-full items-center rounded px-2 text-left hover:bg-secondary" onClick={() => pick(a)}>
@@ -138,7 +136,7 @@ export function AnimalSelect({ id, value, onChange, filter, required, focusOnMou
           {matches.length > shown.length ? <li className="px-2 py-1 text-sm text-muted-foreground">{t('picker.more', { count: matches.length - shown.length })}</li> : null}
         </ul>
       ) : query.trim() ? (
-        <div className="space-y-2 rounded-md border border-dashed p-3 text-sm">
+        <div className="space-y-2 rounded-xl border border-dashed p-3 text-sm">
           <p>{t('animals.noMatch')}</p>
           {outside ? (
             <p>
@@ -148,7 +146,7 @@ export function AnimalSelect({ id, value, onChange, filter, required, focusOnMou
               </Link>
             </p>
           ) : can('register.write') && registerParam ? (
-            <Button asChild variant="outline" className="h-11">
+            <Button asChild variant="outline">
               <Link to={`/animals/new?${registerParam}`}>{t('picker.registerNumber', { number: normalizeIdentifier(query) })}</Link>
             </Button>
           ) : null}
@@ -195,7 +193,7 @@ export function AnimalMultiSelect({ value, onChange, filter, outToggle = false }
   };
 
   return (
-    <div className="space-y-2 rounded-md border p-3">
+    <div className="space-y-2 rounded-xl border bg-card p-3">
       <div className="flex flex-col gap-2 sm:flex-row">
         <Input
           type="search"
@@ -212,7 +210,6 @@ export function AnimalMultiSelect({ value, onChange, filter, outToggle = false }
               onEnter();
             }
           }}
-          className="h-11 text-base"
         />
         {groups.length ? (
           <NativeSelect
@@ -243,7 +240,7 @@ export function AnimalMultiSelect({ value, onChange, filter, outToggle = false }
         {t('record.selected', { count: value.length })}
       </p>
       {feedback ? (
-        <p className={feedback.tone === 'error' ? 'text-base font-semibold text-destructive' : feedback.tone === 'success' ? 'text-base font-semibold text-green-800 dark:text-green-300' : 'text-base font-semibold'} aria-live="assertive">
+        <p className={feedback.tone === 'error' ? 'text-base font-semibold text-destructive' : feedback.tone === 'success' ? 'text-base font-semibold text-success' : 'text-base font-semibold'} aria-live="assertive">
           {feedback.text}
         </p>
       ) : null}

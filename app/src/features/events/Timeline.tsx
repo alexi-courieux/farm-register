@@ -116,7 +116,7 @@ export function EventList({ events, showSubjects = false }: { events: readonly F
         {events.map((e) => {
           const animals = showSubjects ? animalsOf(e) : [];
           return (
-            <li key={e.id} className="rounded-md border p-3">
+            <li key={e.id} className="rounded-xl border bg-card p-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span className="font-medium">
                   {labels.eventType(e.type)}
@@ -133,7 +133,7 @@ export function EventList({ events, showSubjects = false }: { events: readonly F
               {animals.length ? (
                 <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
                   {animals.slice(0, 8).map((a) => (
-                    <Link key={a.id} to={`/animals/${a.id}`} className="inline-flex min-h-12 items-center rounded-md border px-3 text-base font-medium hover:bg-secondary">
+                    <Link key={a.id} to={`/animals/${a.id}`} className="inline-flex min-h-12 items-center rounded-xl border bg-card px-3 text-base font-medium hover:bg-secondary">
                       {animalTitle(a, registry)}
                     </Link>
                   ))}
@@ -149,7 +149,7 @@ export function EventList({ events, showSubjects = false }: { events: readonly F
                 </div>
               ) : null}
               {mayChange(e) ? (
-                <Button variant="outline" className="mt-3 h-12 gap-2" onClick={() => setChanging(e)} aria-label={t('record.changeNamed', { type: labels.eventType(e.type), date: labels.date(e.occurred_at) })}>
+                <Button variant="outline" className="mt-3 gap-2" onClick={() => setChanging(e)} aria-label={t('record.changeNamed', { type: labels.eventType(e.type), date: labels.date(e.occurred_at) })}>
                   <PencilIcon aria-hidden="true" className="size-5" />
                   {t('record.change')}
                 </Button>
@@ -167,14 +167,14 @@ export function EventList({ events, showSubjects = false }: { events: readonly F
           </DialogHeader>
           {changing && !voiding ? (
             <div className="grid gap-3">
-              <Button asChild variant="outline" className="h-14 justify-start gap-3 text-base">
+              <Button asChild variant="outline" className="min-h-14 justify-start gap-3">
                 <Link to={`/record?correct=${changing.id}`}>
                   <PencilIcon aria-hidden="true" className="size-5" />
                   {t('record.correct')}
                 </Link>
               </Button>
               {changing.type === 'core.birth' ? (
-                <Button asChild variant="outline" className="h-14 justify-start gap-3 text-base">
+                <Button asChild variant="outline" className="min-h-14 justify-start gap-3">
                   <Link to={`/record?correct=${changing.id}&add=offspring`}>
                     <PlusIcon aria-hidden="true" className="size-5" />
                     {t('record.addOffspring')}
@@ -182,13 +182,13 @@ export function EventList({ events, showSubjects = false }: { events: readonly F
                 </Button>
               ) : null}
               {/* Struck out, not deleted: the entry stays in the register with the reason. */}
-              <Button variant="outline" className="h-14 justify-start gap-3 text-base text-destructive" onClick={() => setVoiding(true)}>
+              <Button variant="destructive-outline" className="min-h-14 justify-start gap-3" onClick={() => setVoiding(true)}>
                 <StrikethroughIcon aria-hidden="true" className="size-5" />
                 {t('record.void')}
               </Button>
               <p className="text-sm text-muted-foreground">{t('record.voidHelp')}</p>
               <DialogFooter>
-                <Button variant="outline" className="h-12" onClick={close}>
+                <Button variant="outline" onClick={close}>
                   {t('common.cancel')}
                 </Button>
               </DialogFooter>
@@ -197,15 +197,14 @@ export function EventList({ events, showSubjects = false }: { events: readonly F
             <>
               <Field label={t('record.voidReason')} htmlFor="void-reason" required>
                 <ReasonChips onPick={setReason} />
-                <Textarea id="void-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={2} className="text-base" />
+                <Textarea id="void-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={2} />
               </Field>
               <DialogFooter>
-                <Button variant="outline" className="h-12" onClick={close}>
+                <Button variant="outline" onClick={close}>
                   {t('record.keep')}
                 </Button>
                 <Button
                   variant="destructive"
-                  className="h-12"
                   disabled={!reason.trim()}
                   onClick={async () => {
                     if (changing) await store.voidEvent(changing, reason.trim());
@@ -234,7 +233,7 @@ export function Timeline({ eventIds, limit, seeAllTo }: { eventIds: readonly str
     <>
       <EventList events={shown} />
       {seeAllTo && list.length > shown.length ? (
-        <Button asChild variant="outline" className="h-12 w-full">
+        <Button asChild variant="outline" className="w-full">
           <Link to={seeAllTo}>{t('history.seeAll', { count: list.length })}</Link>
         </Button>
       ) : null}

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /** Herd overview: who is on the farm, by species and sex, groups, running withdrawals, entries to review. */
+import { PenLine, Plus } from 'lucide-react';
 import type { AnimalState } from '@farm-register/core';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -25,11 +26,11 @@ function Stat({ label, value, to }: { label: string; value: number; to?: string 
     </>
   );
   return to ? (
-    <Link to={to} className="block rounded-lg border p-4 hover:bg-secondary">
+    <Link to={to} className="block rounded-xl border bg-card p-4 hover:bg-secondary">
       {body}
     </Link>
   ) : (
-    <div className="rounded-lg border p-4">{body}</div>
+    <div className="rounded-xl border bg-card p-4">{body}</div>
   );
 }
 
@@ -52,13 +53,19 @@ export function HerdPage() {
         actions={
           <>
             {can('register.write') ? (
-              <Button asChild variant="outline" size="lg" className="h-11">
-                <Link to="/animals/new">{t('herd.registerAnimal')}</Link>
+              <Button asChild variant="outline">
+                <Link to="/animals/new">
+                  <Plus aria-hidden="true" />
+                  {t('herd.registerAnimal')}
+                </Link>
               </Button>
             ) : null}
             {recordable.length ? (
-              <Button asChild size="lg" className="h-11">
-                <Link to="/record">{t('herd.recordEvent')}</Link>
+              <Button asChild>
+                <Link to="/record">
+                  <PenLine aria-hidden="true" />
+                  {t('herd.recordEvent')}
+                </Link>
               </Button>
             ) : null}
           </>
@@ -68,10 +75,10 @@ export function HerdPage() {
       <Flash />
       {animals.length ? <FindAnimal /> : null}
       {animals.length === 0 ? (
-        <div className="space-y-3 rounded-lg border border-dashed p-8 text-center text-muted-foreground">
+        <div className="space-y-3 rounded-xl border border-dashed p-8 text-center text-muted-foreground">
           <p>{t('herd.empty')}</p>
           {can('register.write') ? (
-            <Button asChild variant="outline" className="h-11">
+            <Button asChild variant="outline">
               <Link to="/import">{t('import.link')}</Link>
             </Button>
           ) : null}

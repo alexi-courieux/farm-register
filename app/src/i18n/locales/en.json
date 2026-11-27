@@ -46,6 +46,7 @@
     "labelOptional": "{{label}} (optional)",
     "error": "Something went wrong: {{message}}",
     "fileFailed": "The file could not be made. Reload the page and try again.",
+    "close": "Close",
     "saving": "Saving…"
   },
   "setup": {
@@ -246,6 +247,11 @@
     "voidHelp": "Struck out entries stay in the register, with the reason."
   },
   "settings": {
+    "appearance": "Appearance",
+    "appearanceHelp": "Dark is easier on the eyes at night; light reads best in the sun.",
+    "themeSystem": "Same as the phone",
+    "themeLight": "Light",
+    "themeDark": "Dark",
     "title": "Settings",
     "farm": "Farm",
     "modules": "Species and country",

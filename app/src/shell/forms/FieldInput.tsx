@@ -78,7 +78,7 @@ export function FieldInput({ eventType, field, value, onChange, error, hiddenVal
     const until = eventDate && days !== undefined && Number.isInteger(days) && days >= 0 ? addDays(eventDate, days) : undefined;
     return (
       <Field label={t(`fields.${name}_days`, { defaultValue: label })} htmlFor={id} error={error} help={until ? t('record.until', { date: labels.date(until) }) : undefined}>
-        <Input id={id} type="text" inputMode="numeric" value={str} onChange={(e) => set(e.target.value)} className="h-11 text-base" />
+        <Input id={id} type="text" inputMode="numeric" value={str} onChange={(e) => set(e.target.value)} />
       </Field>
     );
   } else if (schema.enum) {
@@ -119,13 +119,13 @@ export function FieldInput({ eventType, field, value, onChange, error, hiddenVal
       </label>
     );
   } else if (schema.format === 'date' || ui.widget === 'date') {
-    control = <Input id={id} type="date" value={str} required={field.required} onChange={(e) => set(e.target.value)} className="h-11 text-base" />;
+    control = <Input id={id} type="date" value={str} required={field.required} onChange={(e) => set(e.target.value)} />;
   } else if (schema.type === 'number' || schema.type === 'integer') {
-    control = <Input id={id} type="text" inputMode={schema.type === 'integer' ? 'numeric' : 'decimal'} value={str} required={field.required} onChange={(e) => set(e.target.value)} className="h-11 text-base" />;
+    control = <Input id={id} type="text" inputMode={schema.type === 'integer' ? 'numeric' : 'decimal'} value={str} required={field.required} onChange={(e) => set(e.target.value)} />;
   } else if (ui.widget === 'textarea' || (schema.maxLength ?? 0) > 500) {
-    control = <Textarea id={id} value={str} required={field.required} onChange={(e) => set(e.target.value)} className="text-base" rows={3} />;
+    control = <Textarea id={id} value={str} required={field.required} onChange={(e) => set(e.target.value)} rows={3} />;
   } else {
-    control = <Input id={id} type={schema.format === 'email' ? 'email' : 'text'} value={str} required={field.required} onChange={(e) => set(e.target.value)} className="h-11 text-base" />;
+    control = <Input id={id} type={schema.format === 'email' ? 'email' : 'text'} value={str} required={field.required} onChange={(e) => set(e.target.value)} />;
   }
 
   return (
@@ -146,7 +146,7 @@ function ObjectRows({ eventType, label, field, value, onChange, error }: { event
     <fieldset className="space-y-3">
       <legend className="text-sm font-medium">{label}</legend>
       {rows.map((row, i) => (
-        <div key={i} className="space-y-3 rounded-md border p-3">
+        <div key={i} className="space-y-3 rounded-xl border bg-card p-3">
           {props.map(([name, node]) => (
             <FieldInput key={name} eventType={eventType} field={{ name, schema: resolve(node), ui: {}, required: (items.required ?? []).includes(name) }} value={row[name]} onChange={(v) => update(i, name, v)} />
           ))}
@@ -157,7 +157,7 @@ function ObjectRows({ eventType, label, field, value, onChange, error }: { event
           ) : null}
         </div>
       ))}
-      <Button type="button" variant="outline" className="h-11" onClick={() => onChange([...rows, {}])}>
+      <Button type="button" variant="outline" onClick={() => onChange([...rows, {}])}>
         {field.name === 'offspring' ? t('record.addOffspring') : t('common.add')}
       </Button>
       {error ? <p className="text-sm text-destructive">{error}</p> : null}

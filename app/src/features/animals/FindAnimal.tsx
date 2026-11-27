@@ -42,9 +42,8 @@ export function FindAnimal() {
           placeholder={t('herd.findPlaceholder')}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="h-12 text-base"
         />
-        <Button type="submit" size="lg" variant="outline" className="h-12 shrink-0">
+        <Button type="submit" variant="outline" className="shrink-0">
           {t('herd.findButton')}
         </Button>
       </form>

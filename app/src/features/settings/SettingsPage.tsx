@@ -5,21 +5,43 @@ import { ROLES } from '@farm-register/core';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActionFeedback, useAction } from '@/components/ActionFeedback';
-import { CheckboxRow, Field, NativeSelect, PageHeader } from '@/components/form';
+import { CheckboxRow, ChoiceButtons, Field, NativeSelect, PageHeader } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useCan, useFarm, useFarmStore } from '@/data/farm-context';
 import { BUILT_IN_MODULES, COUNTRY_MODULES, PRODUCTION_MODULES, SPECIES_MODULES } from '@/data/modules';
 import { moduleNamespace } from '@/i18n/modules';
+import { setThemePref, useThemePref, type ThemePref } from '@/lib/theme';
 import { LanguageSwitch } from '@/shell/LanguageSwitch';
 import { FarmsSection, ProfileAccountButton, SyncSection } from '@/features/sync/SyncSection';
 import { BackupSection } from './Backup';
 import { RemoveFarmSection } from './RemoveFarm';
 
+/** Light or dark: a choice of this device, not of the farm (see lib/theme). */
+function AppearanceSection() {
+  const { t } = useTranslation();
+  const pref = useThemePref();
+  return (
+    <Section title={t('settings.appearance')}>
+      <ChoiceButtons
+        legend={t('settings.appearanceHelp')}
+        name="theme"
+        value={pref}
+        onChange={(value) => setThemePref(value as ThemePref)}
+        options={[
+          { value: 'system', label: t('settings.themeSystem') },
+          { value: 'light', label: t('settings.themeLight') },
+          { value: 'dark', label: t('settings.themeDark') },
+        ]}
+      />
+    </Section>
+  );
+}
+
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="space-y-3 rounded-lg border p-4">
+    <section className="space-y-3 rounded-xl border bg-card p-4 text-card-foreground">
       <h2 className="text-lg font-semibold">{title}</h2>
       {children}
     </section>
@@ -79,24 +101,25 @@ export function SettingsPage() {
   return (
     <div className="max-w-2xl space-y-4">
       <PageHeader title={t('settings.title')} actions={<LanguageSwitch />} />
+      <AppearanceSection />
 
       {manage ? (
         <Section title={t('settings.farm')}>
           <form onSubmit={saveFarm} className="space-y-3">
             <Field label={t('setup.farmName')} htmlFor="farm-name">
-              <Input id="farm-name" value={farmForm.name} onChange={(e) => editFarm({ name: e.target.value })} className="h-11 text-base" />
+              <Input id="farm-name" value={farmForm.name} onChange={(e) => editFarm({ name: e.target.value })} />
             </Field>
             <Field label={t('setup.holdingNumber')} htmlFor="farm-holding">
-              <Input id="farm-holding" value={farmForm.holding} onChange={(e) => editFarm({ holding: e.target.value })} className="h-11 text-base" />
+              <Input id="farm-holding" value={farmForm.holding} onChange={(e) => editFarm({ holding: e.target.value })} />
             </Field>
             <Field label={t('settings.address')} htmlFor="farm-address" help={t('settings.addressHelp')}>
-              <Textarea id="farm-address" value={farmForm.address} rows={2} onChange={(e) => editFarm({ address: e.target.value })} className="text-base" />
+              <Textarea id="farm-address" value={farmForm.address} rows={2} onChange={(e) => editFarm({ address: e.target.value })} />
             </Field>
             <Field label={t('settings.holder')} htmlFor="farm-holder">
-              <Input id="farm-holder" value={farmForm.holder} onChange={(e) => editFarm({ holder: e.target.value })} className="h-11 text-base" />
+              <Input id="farm-holder" value={farmForm.holder} onChange={(e) => editFarm({ holder: e.target.value })} />
             </Field>
             <div className="flex flex-wrap items-center gap-3">
-              <Button type="submit" className="h-12 min-w-28" disabled={farmSave.busy}>
+              <Button type="submit" className="min-w-28" disabled={farmSave.busy}>
                 {t('common.save')}
               </Button>
               <ActionFeedback action={farmSave} />
@@ -148,7 +171,7 @@ export function SettingsPage() {
           <form onSubmit={addUser} className="space-y-3 border-t pt-3">
             <h3 className="font-medium">{t('users.add')}</h3>
             <Field label={t('users.name')} htmlFor="user-name">
-              <Input id="user-name" value={user.name} onChange={(e) => editUser({ name: e.target.value })} className="h-11 text-base" />
+              <Input id="user-name" value={user.name} onChange={(e) => editUser({ name: e.target.value })} />
             </Field>
             <Field label={t('users.role')} htmlFor="user-role" help={t(`users.roleHelp.${user.role}`)}>
               <NativeSelect id="user-role" value={user.role} onChange={(e) => editUser({ role: e.target.value })}>
@@ -160,10 +183,10 @@ export function SettingsPage() {
               </NativeSelect>
             </Field>
             <Field label={t('common.labelOptional', { label: t('users.pin') })} htmlFor="user-pin" help={t('setup.pinHelp')}>
-              <Input id="user-pin" type="password" inputMode="numeric" autoComplete="new-password" value={user.pin} onChange={(e) => editUser({ pin: e.target.value })} className="h-11 text-base" />
+              <Input id="user-pin" type="password" inputMode="numeric" autoComplete="new-password" value={user.pin} onChange={(e) => editUser({ pin: e.target.value })} />
             </Field>
             <div className="flex flex-wrap items-center gap-3">
-              <Button type="submit" className="h-12 min-w-28" disabled={!user.name.trim() || userAdd.busy}>
+              <Button type="submit" className="min-w-28" disabled={!user.name.trim() || userAdd.busy}>
                 {t('common.add')}
               </Button>
               <ActionFeedback action={userAdd} />
@@ -189,7 +212,6 @@ export function SettingsPage() {
         <div className="flex flex-wrap items-center gap-3">
           <Button
             variant="outline"
-            className="h-12"
             disabled={rebuild.busy}
             onClick={() =>
               void rebuild.run(async () => {

@@ -79,7 +79,6 @@ export function HistoryPage() {
             setQuery('');
             set({ q: undefined, animal: one.id });
           }}
-          className="h-12 text-base"
         />
         <FilterPanel
           chips={chips}
@@ -121,17 +120,17 @@ export function HistoryPage() {
             </Field>
           ) : null}
           <Field label={t('filters.from')} htmlFor="history-from">
-            <Input id="history-from" type="date" value={filters.from} max={filters.to || undefined} onChange={(e) => set({ from: e.target.value })} className="h-12 text-base" />
+            <Input id="history-from" type="date" value={filters.from} max={filters.to || undefined} onChange={(e) => set({ from: e.target.value })} />
           </Field>
           <Field label={t('filters.to')} htmlFor="history-to">
-            <Input id="history-to" type="date" value={filters.to} min={filters.from || undefined} onChange={(e) => set({ to: e.target.value })} className="h-12 text-base" />
+            <Input id="history-to" type="date" value={filters.to} min={filters.from || undefined} onChange={(e) => set({ to: e.target.value })} />
           </Field>
         </FilterPanel>
       </StickyToolbar>
 
-      {list.length === 0 ? <p className="rounded-lg border border-dashed p-8 text-center text-muted-foreground">{t('history.empty')}</p> : <EventList events={list.slice(0, shown)} showSubjects={!filters.subject} />}
+      {list.length === 0 ? <p className="rounded-xl border border-dashed p-8 text-center text-muted-foreground">{t('history.empty')}</p> : <EventList events={list.slice(0, shown)} showSubjects={!filters.subject} />}
       {list.length > shown ? (
-        <Button variant="outline" className="mt-3 h-12 w-full" onClick={() => setPage({ filters, count: shown + PAGE })}>
+        <Button variant="outline" className="mt-3 w-full" onClick={() => setPage({ filters, count: shown + PAGE })}>
           {t('history.showMore', { count: Math.min(PAGE, list.length - shown) })}
         </Button>
       ) : null}

@@ -12,7 +12,7 @@ export function ReasonChips({ onPick }: { onPick: (text: string) => void }) {
   return (
     <div className="flex flex-wrap gap-2 pb-1">
       {REASONS.map((r) => (
-        <Button key={r} type="button" variant="secondary" className="h-11" onClick={() => onPick(t(`reasons.${r}`))}>
+        <Button key={r} type="button" variant="secondary" onClick={() => onPick(t(`reasons.${r}`))}>
           {t(`reasons.${r}`)}
         </Button>
       ))}

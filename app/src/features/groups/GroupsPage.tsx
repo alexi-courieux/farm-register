@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Farm Register contributors
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { ArrowRightLeft } from 'lucide-react';
 import { uuidv7 } from '@farm-register/core';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -39,8 +40,11 @@ export function GroupsPage() {
         title={t('groups.title')}
         actions={
           can('register.write') && groups.length ? (
-            <Button asChild size="lg" className="h-11">
-              <Link to="/record?type=core.group_assigned">{t('groups.move')}</Link>
+            <Button asChild>
+              <Link to="/record?type=core.group_assigned">
+                <ArrowRightLeft aria-hidden="true" />
+                {t('groups.move')}
+              </Link>
             </Button>
           ) : null
         }
@@ -57,11 +61,10 @@ export function GroupsPage() {
                   setName(e.target.value);
                   created.reset();
                 }}
-                className="h-12 text-base"
               />
             </Field>
           </div>
-          <Button type="submit" size="lg" className="h-12" disabled={!name.trim()}>
+          <Button type="submit" size="lg" disabled={!name.trim()}>
             {t('groups.create')}
           </Button>
         </form>
@@ -69,10 +72,10 @@ export function GroupsPage() {
         </div>
       ) : null}
 
-      {groups.length === 0 ? <p className="rounded-lg border border-dashed p-8 text-center text-muted-foreground">{t('groups.empty')}</p> : null}
+      {groups.length === 0 ? <p className="rounded-xl border border-dashed p-8 text-center text-muted-foreground">{t('groups.empty')}</p> : null}
       <ul className="space-y-3">
         {groups.map((g) => (
-          <li key={g.id} className="rounded-lg border p-4">
+          <li key={g.id} className="rounded-xl border bg-card p-4">
             <details>
               <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
                 <span className="text-lg font-semibold">{g.name}</span>

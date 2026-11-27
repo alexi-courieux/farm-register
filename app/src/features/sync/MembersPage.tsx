@@ -133,7 +133,7 @@ export function MembersPage() {
       <PageHeader title={t('members.title')} />
       <Notice>{t('members.needsNetwork')}</Notice>
 
-      <section className="space-y-3 rounded-lg border p-4">
+      <section className="space-y-3 rounded-xl border bg-card p-4">
         <h2 className="text-lg font-semibold">{t('members.people')}</h2>
         {notice('people')}
         {periods === undefined ? <p className="text-muted-foreground">{t('app.loading')}</p> : null}
@@ -144,12 +144,12 @@ export function MembersPage() {
         </ul>
       </section>
 
-      <section className="space-y-3 rounded-lg border p-4">
+      <section className="space-y-3 rounded-xl border bg-card p-4">
         <h2 className="text-lg font-semibold">{t('members.invite')}</h2>
         {notice('invite')}
         <form onSubmit={sendInvite} className="space-y-3">
           <Field label={t('common.labelOptional', { label: t('sync.email') })} htmlFor="invite-email" help={t('members.emailHelp')}>
-            <Input id="invite-email" type="email" value={invite.email} onChange={(e) => setInvite({ ...invite, email: e.target.value })} className="h-11 text-base" />
+            <Input id="invite-email" type="email" value={invite.email} onChange={(e) => setInvite({ ...invite, email: e.target.value })} />
           </Field>
           <Field label={t('users.role')} htmlFor="invite-role" help={t(`users.roleHelp.${invite.role}`)}>
             <NativeSelect id="invite-role" value={invite.role} onChange={(e) => setInvite({ ...invite, role: e.target.value })}>
@@ -161,22 +161,21 @@ export function MembersPage() {
             </NativeSelect>
           </Field>
           <Field label={t('common.labelOptional', { label: t('members.until') })} htmlFor="invite-until" help={t('members.untilHelp')}>
-            <Input id="invite-until" type="date" value={invite.until} onChange={(e) => setInvite({ ...invite, until: e.target.value })} className="h-11 text-base" />
+            <Input id="invite-until" type="date" value={invite.until} onChange={(e) => setInvite({ ...invite, until: e.target.value })} />
           </Field>
-          <Button type="submit" className="h-12" disabled={busy}>
+          <Button type="submit" disabled={busy}>
             {invite.email.trim() ? t('members.sendInvitation') : t('members.makeLink')}
           </Button>
         </form>
         {link ? (
-          <div className="space-y-2 rounded-md border bg-secondary p-3">
+          <div className="space-y-2 rounded-xl border bg-secondary p-3">
             <p className="text-sm">{t('members.linkOnce')}</p>
             <div className="flex flex-wrap gap-2">
-              <Button className="h-12" onClick={() => void share()}>
+              <Button onClick={() => void share()}>
                 {t('members.share')}
               </Button>
               <Button
                 variant="outline"
-                className="h-12"
                 onClick={() =>
                   void copied.run(async () => {
                     if (!navigator.clipboard) throw new Error(t('members.copyUnavailable'));
@@ -204,7 +203,7 @@ export function MembersPage() {
                       {t('members.invitationLine', { role: t(`users.roles.${inv.role}`, { defaultValue: inv.role }), date: showDate(inv.expires_at) })}
                     </span>
                   </span>
-                  <Button variant="outline" className="h-12" disabled={busy} onClick={() => void act('invite', () => client.withdrawInvitation(farmId, inv.id), t('members.withdrawn'))}>
+                  <Button variant="outline" disabled={busy} onClick={() => void act('invite', () => client.withdrawInvitation(farmId, inv.id), t('members.withdrawn'))}>
                     {t('members.withdraw')}
                   </Button>
                 </li>
@@ -214,7 +213,7 @@ export function MembersPage() {
         ) : null}
       </section>
 
-      <section className="space-y-3 rounded-lg border p-4">
+      <section className="space-y-3 rounded-xl border bg-card p-4">
         <h2 className="text-lg font-semibold">{t('members.devices')}</h2>
         <p className="text-sm text-muted-foreground">{t('members.devicesHelp')}</p>
         {notice('devices')}
@@ -230,7 +229,6 @@ export function MembersPage() {
                 {d.client_device_id === device.device_id ? null : (
                   <Button
                     variant="outline"
-                    className="h-12"
                     disabled={busy}
                     onClick={() => {
                       if (d.blocked || window.confirm(t('members.blockConfirm'))) void act('devices', () => client.blockDevice(farmId, d.id, !d.blocked), d.blocked ? t('members.unblocked') : t('members.blockedDone'));
@@ -278,14 +276,13 @@ function MemberRow({ member, self, busy, onSave, onRemove }: { member: Member; s
           </label>
           <label className="space-y-1 text-sm">
             <span className="block">{t('members.until')}</span>
-            <Input type="date" value={until} onChange={(e) => setUntil(e.target.value)} className="h-11 w-auto text-base" />
+            <Input type="date" value={until} onChange={(e) => setUntil(e.target.value)} className="w-auto" />
           </label>
-          <Button className="h-12" disabled={!changed || busy} onClick={() => void onSave(role, endOfDay(until))}>
+          <Button disabled={!changed || busy} onClick={() => void onSave(role, endOfDay(until))}>
             {t('common.save')}
           </Button>
           <Button
             variant="outline"
-            className="h-12"
             disabled={busy}
             onClick={() => {
               if (window.confirm(t('members.removeConfirm', { name: member.name }))) void onRemove();

@@ -17,6 +17,7 @@ import { SyncEngine } from './data/sync';
 import './i18n';
 import { registerModuleStrings } from './i18n/modules';
 import './index.css';
+import { initTheme } from './lib/theme';
 import { routes } from './routes';
 import { StorageGate } from './shell/StorageGate';
 
@@ -65,6 +66,7 @@ if (background) void runBackgroundPage(farms, sync);
 else startApp();
 
 function startApp(): void {
+  initTheme();
   // An invitation link (/join#token=…, from the invitation email; ?token= from older emails) opens the join screen.
   const joinToken = window.location.pathname === '/join' ? (new URLSearchParams(window.location.hash.slice(1)).get('token') ?? new URLSearchParams(window.location.search).get('token') ?? undefined) : undefined;
   if (window.location.pathname === '/join') window.history.replaceState(null, '', '/');

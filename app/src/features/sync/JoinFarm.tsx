@@ -105,7 +105,7 @@ export function JoinFarm({ invitation: initialInvitation = '' }: { invitation?: 
             <ul className="space-y-2">
               {farms.list.map((f) => (
                 <li key={f.farm.id}>
-                  <Button variant="outline" size="lg" className="h-14 w-full justify-between text-base" disabled={busy} onClick={() => void run(async () => sync.joinFarm(farms.account, f))}>
+                  <Button variant="outline" size="lg" className="min-h-14 w-full justify-between" disabled={busy} onClick={() => void run(async () => sync.joinFarm(farms.account, f))}>
                     <span>{f.farm.name}</span>
                     <span className="text-sm text-muted-foreground">{t(`users.roles.${f.role}`, { defaultValue: f.role })}</span>
                   </Button>
@@ -115,7 +115,7 @@ export function JoinFarm({ invitation: initialInvitation = '' }: { invitation?: 
           ) : (
             <Notice>{t('sync.noFarmYet')}</Notice>
           )}
-          <Button variant="outline" className="h-12" onClick={() => setStep('code')}>
+          <Button variant="outline" onClick={() => setStep('code')}>
             {t('common.back')}
           </Button>
         </div>
@@ -126,7 +126,7 @@ export function JoinFarm({ invitation: initialInvitation = '' }: { invitation?: 
         <p className="text-muted-foreground">{t('sync.memberIntro')}</p>
         {status}
         {device.accounts.map((a) => (
-          <Button key={`${a.server}|${a.user_id}`} variant="outline" size="lg" className="h-14 w-full justify-start text-base" disabled={busy} onClick={() => void showFarms(a)}>
+          <Button key={`${a.server}|${a.user_id}`} variant="outline" size="lg" className="min-h-14 w-full justify-start" disabled={busy} onClick={() => void showFarms(a)}>
             {t('sync.continueAs', { email: a.email })}
           </Button>
         ))}
@@ -143,11 +143,11 @@ export function JoinFarm({ invitation: initialInvitation = '' }: { invitation?: 
         {known.length && !newAccount ? (
           <>
             {known.map((a) => (
-              <Button key={a.user_id} variant="outline" size="lg" className="h-14 w-full justify-start text-base" disabled={busy} onClick={() => void joinWith(a)}>
+              <Button key={a.user_id} variant="outline" size="lg" className="min-h-14 w-full justify-start" disabled={busy} onClick={() => void joinWith(a)}>
                 {t('sync.continueAs', { email: a.email })}
               </Button>
             ))}
-            <Button variant="link" className="h-12 px-0" onClick={() => setNewAccount(true)}>
+            <Button variant="link" className="px-0" onClick={() => setNewAccount(true)}>
               {t('sync.otherAccount')}
             </Button>
           </>
@@ -165,15 +165,15 @@ export function JoinFarm({ invitation: initialInvitation = '' }: { invitation?: 
     <form onSubmit={next} className="space-y-4">
       {error ? <Notice tone="error">{error}</Notice> : null}
       <Field label={t('sync.invitationCode')} htmlFor="join-invitation" help={t('sync.invitationHelp')}>
-        <Input id="join-invitation" value={input} onChange={(e) => setInput(e.target.value)} className="h-12 text-base" autoComplete="off" autoCapitalize="off" spellCheck={false} />
+        <Input id="join-invitation" value={input} onChange={(e) => setInput(e.target.value)} autoComplete="off" autoCapitalize="off" spellCheck={false} />
       </Field>
       <ServerField key={parsed.server ?? defaultServer} value={server} onChange={setTypedServer} />
-      <Button type="submit" size="lg" className="h-12 w-full text-base" disabled={!parsed.token}>
+      <Button type="submit" size="lg" className="w-full" disabled={!parsed.token}>
         {t('sync.continue')}
       </Button>
       <div className="space-y-2 border-t pt-4">
         <p className="text-sm text-muted-foreground">{t('sync.alreadyMemberHelp')}</p>
-        <Button type="button" variant="outline" size="lg" className="h-12 w-full text-base" onClick={() => setStep('member')}>
+        <Button type="button" variant="outline" size="lg" className="w-full" onClick={() => setStep('member')}>
           {t('sync.alreadyMember')}
         </Button>
       </div>

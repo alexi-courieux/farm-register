@@ -8,7 +8,7 @@
 import { effectiveEvents, normalizeIdentifier, stateCheckIssues, uuidv7, type AttachmentRef, type FarmEvent, type SubjectRef, type ValidationIssue } from '@farm-register/core';
 import { useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChoiceButtons, Field, Notice } from '@/components/form';
+import { ChoiceButtons, Field, FormActions, Notice } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -228,7 +228,7 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
       {errors.length ? <Notice tone="error">{otherErrors.length ? otherErrors.map(issueText).join(' ') : t('common.fixErrors')}</Notice> : null}
 
       <Field label={t('common.date')} htmlFor="event-date" required>
-        <Input id="event-date" type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} className="h-11 text-base" required />
+        <Input id="event-date" type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} required />
       </Field>
 
       {eitherKind ? (
@@ -286,22 +286,22 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
       {correcting ? (
         <Field label={t('record.correctReason')} htmlFor="correct-reason" required>
           <ReasonChips onPick={setReason} />
-          <Textarea id="correct-reason" value={reason} onChange={(e) => setReason(e.target.value)} required rows={2} className="text-base" />
+          <Textarea id="correct-reason" value={reason} onChange={(e) => setReason(e.target.value)} required rows={2} />
         </Field>
       ) : (
         <AttachmentInput files={files} onChange={setFiles} />
       )}
 
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <Button type="submit" size="lg" className="h-12 w-full text-base sm:w-auto" disabled={busy || (!!correcting && !reason.trim())}>
+      <FormActions>
+        <Button type="submit" size="lg" disabled={busy || (!!correcting && !reason.trim())}>
           {t('common.save')}
         </Button>
         {offerNext ? (
-          <Button type="button" size="lg" variant="outline" className="h-12 w-full text-base sm:w-auto" disabled={busy} onClick={(e) => submit(e, true)}>
+          <Button type="button" variant="outline" disabled={busy} onClick={(e) => submit(e, true)}>
             {t('record.saveAndNext')}
           </Button>
         ) : null}
-      </div>
+      </FormActions>
 
       <Dialog open={confirming} onOpenChange={setConfirming}>
         <DialogContent>
@@ -312,10 +312,10 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button type="button" variant="outline" className="h-12" onClick={() => setConfirming(false)}>
+            <Button type="button" variant="outline" onClick={() => setConfirming(false)}>
               {t('common.back')}
             </Button>
-            <Button type="button" className="h-12" onClick={() => void save()}>
+            <Button type="button" onClick={() => void save()}>
               {t('record.confirmExitButton')}
             </Button>
           </DialogFooter>

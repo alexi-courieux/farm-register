@@ -21,7 +21,7 @@ const QUICK = ['core.weighing', 'core.treatment', 'core.vaccination', 'core.birt
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="space-y-2 rounded-lg border p-4">
+    <section className="space-y-2 rounded-xl border bg-card p-4">
       <h2 className="text-lg font-semibold">{title}</h2>
       {children}
     </section>
@@ -96,7 +96,7 @@ export function AnimalDetailPage() {
       <Flash />
 
       {(a.status === 'exited' || a.status === 'away') && recordable.includes('core.movement') ? (
-        <Button asChild size="lg" className="h-12">
+        <Button asChild size="lg">
           <Link to={`/record?type=core.movement&animal=${a.id}&direction=in`}>{t('animals.bringBack')}</Link>
         </Button>
       ) : null}
@@ -104,7 +104,7 @@ export function AnimalDetailPage() {
       {quick.length && a.status !== 'exited' && a.status !== 'stillborn' ? (
         <div className="flex flex-wrap gap-2">
           {quick.map((type) => (
-            <Button key={type} asChild variant="outline" className="h-11">
+            <Button key={type} asChild variant="outline">
               <Link to={`/record?type=${type}&animal=${a.id}`}>{labels.eventType(type)}</Link>
             </Button>
           ))}
@@ -114,7 +114,7 @@ export function AnimalDetailPage() {
       <div className="grid gap-4 md:grid-cols-2">
         <Section title={t('animals.details')}>
           {canCorrectOrigin && origin ? (
-            <Button asChild variant="outline" className="h-11">
+            <Button asChild variant="outline">
               <Link to={`/record?correct=${origin.id}`}>{t('animals.correctDetails')}</Link>
             </Button>
           ) : null}
@@ -153,12 +153,12 @@ export function AnimalDetailPage() {
           {recordable.includes('core.identification') ? (
             <div className="flex flex-wrap gap-2 pt-1">
               {!activeId(a, 'national_id') ? (
-                <Button asChild variant="outline" className="h-11">
+                <Button asChild variant="outline">
                   <Link to={`/record?type=core.identification&scheme=national_id&animal=${a.id}`}>{t('animals.addNationalId')}</Link>
                 </Button>
               ) : null}
               {!activeId(a, 'eid') ? (
-                <Button asChild variant="outline" className="h-11">
+                <Button asChild variant="outline">
                   <Link to={`/record?type=core.identification&scheme=eid&animal=${a.id}`}>{t('animals.addEid')}</Link>
                 </Button>
               ) : null}

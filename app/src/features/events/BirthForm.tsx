@@ -8,7 +8,8 @@
 import { duplicateBirthWarnings, uuidv7, type ValidationIssue } from '@farm-register/core';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChoiceButtons, Field, NativeSelect, Notice } from '@/components/form';
+import { Plus } from 'lucide-react';
+import { ChoiceButtons, Field, FormActions, NativeSelect, Notice } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useEventsById, useFarm, useFarmStore } from '@/data/farm-context';
@@ -114,7 +115,7 @@ export function BirthForm({ damId = '', onDone }: { damId?: string; onDone: (r: 
         <AnimalSelect id="birth-sire" value={sire} onChange={(v) => pickParents({ sire: v })} filter={{ sex: 'male', species, includeExited: true }} />
       </Field>
       <Field label={t('common.date')} htmlFor="birth-date" required>
-        <Input id="birth-date" type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} className="h-11 text-base" />
+        <Input id="birth-date" type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} />
       </Field>
       <Field label={labels.field('core.birth', 'ease')} htmlFor="birth-ease">
         <NativeSelect id="birth-ease" value={ease} onChange={(e) => setEase(e.target.value)}>
@@ -128,7 +129,7 @@ export function BirthForm({ damId = '', onDone }: { damId?: string; onDone: (r: 
       </Field>
 
       {rows.map((r, i) => (
-        <fieldset key={i} className="space-y-3 rounded-md border p-3">
+        <fieldset key={i} className="space-y-3 rounded-xl border bg-card p-3">
           <legend className="px-1 text-sm font-semibold">{newbornLabel(i + 1)}</legend>
           <ChoiceButtons
             legend={labels.field('core.birth', 'sex')}
@@ -138,7 +139,7 @@ export function BirthForm({ damId = '', onDone }: { damId?: string; onDone: (r: 
             onChange={(v) => update(i, { sex: v })}
           />
           <Field label={labels.field('core.birth', 'weight_kg')} htmlFor={`kid-${i}-weight`}>
-            <Input id={`kid-${i}-weight`} inputMode="decimal" value={r.weight} onChange={(e) => update(i, { weight: e.target.value })} className="h-11 text-base" />
+            <Input id={`kid-${i}-weight`} inputMode="decimal" value={r.weight} onChange={(e) => update(i, { weight: e.target.value })} />
           </Field>
           <Field label={labels.field('core.birth', 'breed')} htmlFor={`kid-${i}-breed`}>
             <NativeSelect id={`kid-${i}-breed`} value={r.breed} onChange={(e) => update(i, { breed: e.target.value, breedAuto: !e.target.value })} disabled={!speciesDef?.breeds.length}>
@@ -151,7 +152,7 @@ export function BirthForm({ damId = '', onDone }: { damId?: string; onDone: (r: 
             </NativeSelect>
           </Field>
           <Field label={labels.field('core.birth', 'name')} htmlFor={`kid-${i}-name`}>
-            <Input id={`kid-${i}-name`} value={r.name} onChange={(e) => update(i, { name: e.target.value })} className="h-11 text-base" />
+            <Input id={`kid-${i}-name`} value={r.name} onChange={(e) => update(i, { name: e.target.value })} />
           </Field>
           <label className="flex min-h-11 items-center gap-3">
             <input type="checkbox" className="size-5 accent-primary" checked={r.stillborn} onChange={(e) => update(i, { stillborn: e.target.checked })} />
@@ -164,14 +165,15 @@ export function BirthForm({ damId = '', onDone }: { damId?: string; onDone: (r: 
           ) : null}
         </fieldset>
       ))}
-      <Button type="button" variant="outline" className="h-11" onClick={() => setRows([...rows, emptyRow(breedFor(dam, sire))])}>
+      <Button type="button" variant="outline" onClick={() => setRows([...rows, emptyRow(breedFor(dam, sire))])}>
+        <Plus aria-hidden="true" />
         {t('record.addOffspring')}
       </Button>
-      <div>
-        <Button type="submit" size="lg" className="h-12 w-full text-base sm:w-auto" disabled={busy || !dam}>
+      <FormActions>
+        <Button type="submit" size="lg" disabled={busy || !dam}>
           {t('common.save')}
         </Button>
-      </div>
+      </FormActions>
     </form>
   );
 }

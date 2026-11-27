@@ -13,20 +13,23 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { Notice } from '@/components/form';
 import { useCan, useFarm, useFarmStore } from '@/data/farm-context';
+import { useTheme, type Theme } from '@/lib/theme';
 import { useWarningText } from '@/shell/Flash';
 import { animalTitle } from '@/features/animals/display';
 import { handleRpc, type HostContext } from './host';
 
 /** The page around the script. Inline script only, and nothing may be loaded from anywhere. */
-function documentFor(code: string): string {
+function documentFor(code: string, theme: Theme): string {
   const safe = code.replace(/<\/script/gi, '<\\/script');
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="color-scheme" content="${theme}"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'">
 </head><body><script>${safe}</script></body></html>`;
 }
 
 export function PluginFrame({ manifest, entry, code, title }: { manifest: ModuleManifest; entry: string; code: string; title: string }) {
   const { i18n } = useTranslation();
+  // A new theme reloads the page with it: a plugin gets its theme once, at connect.
+  const theme = useTheme();
   const store = useFarmStore();
   const snapshot = useFarm();
   const can = useCan();
@@ -75,8 +78,7 @@ export function PluginFrame({ manifest, entry, code, title }: { manifest: Module
     });
     channel.port1.start();
     const start = () => {
-      const dark = globalThis.matchMedia?.('(prefers-color-scheme: dark)').matches;
-      const message: ConnectMessage = { type: 'farm-register:connect', protocol: 0, context: { moduleId: manifest.id, entry, language: i18n.resolvedLanguage ?? 'en', theme: dark ? 'dark' : 'light' } };
+      const message: ConnectMessage = { type: 'farm-register:connect', protocol: 0, context: { moduleId: manifest.id, entry, language: i18n.resolvedLanguage ?? 'en', theme } };
       // The sandboxed page has an opaque origin: '*' is the only target that reaches it. Only
       // this iframe's window receives it, and the port is the only channel back.
       iframe.contentWindow?.postMessage(message, '*', [channel.port2]);
@@ -90,12 +92,12 @@ export function PluginFrame({ manifest, entry, code, title }: { manifest: Module
       window.removeEventListener('resize', resize);
       channel.port1.close();
     };
-  }, [manifest.id, entry, i18n.resolvedLanguage]);
+  }, [manifest.id, entry, i18n.resolvedLanguage, theme]);
 
   return (
     <div className="space-y-3">
       {toast ? <Notice tone={toast.tone}>{toast.message}</Notice> : null}
-      <iframe ref={frame} title={title} sandbox="allow-scripts" referrerPolicy="no-referrer" srcDoc={documentFor(code)} className="w-full rounded-md border bg-background" style={{ height }} />
+      <iframe ref={frame} title={title} sandbox="allow-scripts" referrerPolicy="no-referrer" srcDoc={documentFor(code, theme)} className="w-full rounded-md border bg-background" style={{ height }} />
     </div>
   );
 }

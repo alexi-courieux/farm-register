@@ -7,6 +7,8 @@ import { expect, type Page } from '@playwright/test';
 /** Client-side navigation, waiting for the new page so fields of the old one can't be filled by mistake. */
 export async function go(page: Page, link: string, heading = link) {
   // Phones show Herd, Animals and Record in the bottom bar; the rest is under More.
+  // After a reload the app is still loading: wait for its navigation before looking in it.
+  await expect(page.getByRole('navigation').filter({ visible: true }).first()).toBeVisible();
   const direct = page.getByRole('navigation').getByRole('link', { name: link, exact: true }).filter({ visible: true });
   if (await direct.count()) await direct.first().click();
   else {

@@ -165,14 +165,14 @@ export function RemindersList() {
     return (
       <span className="flex shrink-0 flex-wrap gap-2">
         {record ? (
-          <Button asChild className="h-12">
+          <Button asChild>
             <Link to={record} aria-label={t('reminders.recordNamed', { what: label })}>
               {list.length > 1 ? t('reminders.recordForAll') : t('reminders.record')}
             </Link>
           </Button>
         ) : null}
         {mayRemove(first) ? (
-          <Button variant="outline" className="h-12" onClick={() => void remove(list, label)} aria-label={list.length > 1 ? t('reminders.removeAllNamed', { count: list.length, what: label }) : t('reminders.removeNamed', { what: label })}>
+          <Button variant="outline" onClick={() => void remove(list, label)} aria-label={list.length > 1 ? t('reminders.removeAllNamed', { count: list.length, what: label }) : t('reminders.removeNamed', { what: label })}>
             {list.length > 1 ? t('reminders.removeAll', { count: list.length }) : t('reminders.remove')}
           </Button>
         ) : null}
@@ -269,11 +269,11 @@ export function RemindersList() {
           {t('reminders.failed')}
         </p>
       ) : null}
-      <ul className="divide-y rounded-md border">
+      <ul className="divide-y rounded-xl border bg-card">
         {recent.map(row)}
       </ul>
       {older.length ? (
-        <details className="rounded-md border">
+        <details className="rounded-xl border bg-card">
           <summary className="flex min-h-12 cursor-pointer items-center px-4 font-medium">{t('reminders.older', { count: older.reduce((n, g) => n + g.reminders.length, 0) })}</summary>
           <p className="px-4 pb-2 text-sm text-foreground/75">{t('reminders.olderHelp')}</p>
           <ul className="divide-y border-t">{older.map(row)}</ul>
@@ -281,11 +281,10 @@ export function RemindersList() {
       ) : null}
       {justDone ? (
         // Within thumb reach, above the bottom bar on phones, until undone or replaced.
-        <output className="sticky bottom-[calc(var(--safe-bottom)+5rem)] z-10 flex flex-wrap items-center justify-between gap-2 rounded-md border bg-secondary px-4 py-2 text-sm shadow-md sm:bottom-4">
+        <output className="sticky bottom-[calc(var(--safe-bottom)+5rem)] z-10 flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-secondary px-4 py-2 text-sm shadow-md sm:bottom-4">
           <span>{t('reminders.markedDone', { what: justDone.text })}</span>
           <Button
             variant="outline"
-            className="h-12"
             onClick={() => {
               const events = justDone.events;
               setJustDone(undefined);

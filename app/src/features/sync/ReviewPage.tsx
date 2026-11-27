@@ -60,7 +60,7 @@ export function ReviewPage() {
       {!rejected.length ? <Notice tone="success">{t('review.empty')}</Notice> : null}
       <ul className="space-y-3">
         {rejected.map((r) => (
-          <li key={r.event.id} className="space-y-2 rounded-lg border p-4">
+          <li key={r.event.id} className="space-y-2 rounded-xl border bg-card p-4">
             <p className="font-medium">
               {labels.eventType(r.event.type)} · {labels.date(r.event.occurred_at)}
             </p>
@@ -73,13 +73,12 @@ export function ReviewPage() {
             </Notice>
             <div className="flex flex-wrap gap-2">
               {mayRecord(r) ? (
-                <Button className="h-12" onClick={() => void recordAgain(r)}>
+                <Button onClick={() => void recordAgain(r)}>
                   {t('review.recordAgain', { name: currentUser?.name })}
                 </Button>
               ) : null}
               <Button
                 variant="outline"
-                className="h-12"
                 onClick={() => {
                   if (window.confirm(t('review.dismissConfirm'))) void store.dismissRejection(r.event.id);
                 }}
