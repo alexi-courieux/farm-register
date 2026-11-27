@@ -52,8 +52,11 @@ export function useReminderText(): (r: Reminder, count?: number) => string {
   const { projection, registry } = useFarm();
   const labels = useLabels();
   return (r, count = 1) => {
-    // Groups (boosters, expected births) have their own titles: one sentence per count, no date.
-    if (count > 1) return t(`reminders.group.${r.rule}`, { count, what: r.params?.['what'] ?? '' });
+    // A group has its own title from its rule: one sentence per count, a date only for same-day groups.
+    if (count > 1 && r.group) {
+      const params = { count, what: r.params?.['what'] ?? '', date: labels.date(r.due) };
+      return r.moduleId === 'core' ? t(r.group.title, params) : t(r.group.title, { ...params, ns: moduleNamespace(r.moduleId) });
+    }
     const a = r.animal_id ? projection?.subjects.get(r.animal_id) : undefined;
     const what = r.rule === 'reprint' && r.params?.['module'] ? labels.module(r.params['module'], r.params['what'] ?? '') : r.params?.['what'];
     const params = { ...r.params, what, animal: a?.kind === 'animal' ? animalTitle(a, registry) : '', date: labels.date(r.due) };
@@ -61,21 +64,28 @@ export function useReminderText(): (r: Reminder, count?: number) => string {
   };
 }
 
-/** Where to record what a reminder asks for, if the app can: a booster is a vaccination. */
+/**
+ * Where to record what a reminder asks for, if its rule says (`group.record`) and this person may:
+ * a booster is a vaccination (the earlier vaccine filled in), a weaning a weaning.
+ */
 function useRecordLink(): (list: readonly Reminder[]) => string | undefined {
   const { projection } = useFarm();
   const recordable = useRecordableTypes();
   return (list) => {
     const first = list[0];
-    if (first?.moduleId !== 'core' || first.rule !== 'booster' || !recordable.includes('core.vaccination')) return undefined;
-    const what = first.params?.['what'] ?? '';
-    const a = first.animal_id ? projection?.subjects.get(first.animal_id) : undefined;
-    const earlier = a?.kind === 'animal' ? a.vaccinations[what] : undefined;
+    const type = first?.group?.record;
+    if (!first || !type || !recordable.includes(type)) return undefined;
     const ids = list.flatMap((r) => (r.animal_id ? [r.animal_id] : []));
-    const params = new URLSearchParams({ type: 'core.vaccination', ...(ids.length === 1 ? { animal: ids[0] as string } : { animals: ids.join(',') }) });
-    // Keyed by disease, or by product when no disease was given.
-    if (earlier && earlier.product_name !== what) params.set('disease', what);
-    if (earlier) params.set('product', earlier.product_name);
+    if (!ids.length) return undefined;
+    const params = new URLSearchParams({ type, ...(ids.length === 1 ? { animal: ids[0] as string } : { animals: ids.join(',') }) });
+    if (type === 'core.vaccination') {
+      const what = first.params?.['what'] ?? '';
+      const a = projection?.subjects.get(ids[0] as string);
+      const earlier = a?.kind === 'animal' ? a.vaccinations[what] : undefined;
+      // Keyed by disease, or by product when no disease was given.
+      if (earlier && earlier.product_name !== what) params.set('disease', what);
+      if (earlier) params.set('product', earlier.product_name);
+    }
     return `/record?${params.toString()}`;
   };
 }
@@ -141,10 +151,11 @@ export function RemindersList() {
     return match?.name;
   };
 
-  /** Overdue since the earliest; else the due day, or the days the group spans. */
+  /** Overdue since the earliest; else the due day, or the days the group spans (a legal deadline: the first one). */
   const statusLine = (g: ReminderGroup) => {
-    if (g.status === 'overdue') return t('reminders.status.overdue', { date: labels.date(g.due) });
-    if (g.last_due !== g.due) return t('reminders.between', { from: labels.date(g.due), to: labels.date(g.last_due) });
+    // A legal deadline is the last valid day: say it passed, not "overdue since" that day.
+    if (g.status === 'overdue') return t(g.reminders[0]?.group?.deadline ? 'reminders.deadlinePassed' : 'reminders.status.overdue', { date: labels.date(g.due) });
+    if (g.last_due !== g.due) return g.reminders[0]?.group?.deadline ? t('reminders.firstDeadline', { date: labels.date(g.due) }) : t('reminders.between', { from: labels.date(g.due), to: labels.date(g.last_due) });
     return t(`reminders.status.${g.status}`, { date: labels.date(g.due) });
   };
 
@@ -169,6 +180,87 @@ export function RemindersList() {
     );
   };
 
+  const row = (g: ReminderGroup) => {
+    const first = g.reminders[0] as Reminder;
+    if (g.reminders.length === 1) {
+      const label = text(first);
+      return (
+        <li key={g.key} className="flex flex-wrap items-center justify-between gap-x-2 px-4 py-1">
+          <span className="min-w-0">
+            <ReminderLink r={first} label={label} />
+            <span className={statusClass(first.status)}>
+              {statusLine(g)}
+              {first.source ? (
+                <>
+                  {' · '}
+                  <a href={first.source} target="_blank" rel="noreferrer" className="inline-flex min-h-12 items-center underline">
+                    {t('reminders.source')}
+                  </a>
+                </>
+              ) : null}
+            </span>
+          </span>
+          {actions([first], label)}
+        </li>
+      );
+    }
+    const label = text(first, g.reminders.length);
+    const group = groupName(g);
+    const kind = g.kind ?? g.key;
+    const open = opened.has(kind);
+    return (
+      <li key={kind} className="space-y-1 px-4 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="min-w-0">
+            <span className="block font-medium">
+              {label}
+              {group ? <span className="font-normal text-foreground/75"> · {group}</span> : null}
+            </span>
+            <span className={statusClass(g.status)}>{statusLine(g)}</span>
+          </span>
+          {actions(g.reminders, label)}
+        </div>
+        <details
+          open={open}
+          onToggle={(e) => {
+            const now = e.currentTarget.open;
+            setOpened((prev) => {
+              const next = new Set(prev);
+              if (now) next.add(kind);
+              else next.delete(kind);
+              return next;
+            });
+          }}
+        >
+          <summary className="inline-flex min-h-12 cursor-pointer list-none items-center gap-1 text-sm font-medium underline underline-offset-2 [&::-webkit-details-marker]:hidden">
+            <ChevronDownIcon aria-hidden="true" className={cn('size-5 transition-transform', open && 'rotate-180')} />
+            {open ? t('reminders.hideAnimals') : t('reminders.showAnimals', { count: g.reminders.length })}
+          </summary>
+          <ul className="divide-y border-t">
+            {g.reminders.map((r) => {
+              const a = r.animal_id ? projection?.subjects.get(r.animal_id) : undefined;
+              const name = a?.kind === 'animal' ? animalTitle(a, registry) : '';
+              return (
+                <li key={r.key} className="flex flex-wrap items-center justify-between gap-x-2 py-1">
+                  <span className="min-w-0">
+                    <ReminderLink r={r} label={name} />
+                    <span className={statusClass(r.status)}>{t(r.status === 'overdue' && r.group?.deadline ? 'reminders.deadlinePassed' : `reminders.status.${r.status}`, { date: labels.date(r.due) })}</span>
+                  </span>
+                  {actions([r], text(r))}
+                </li>
+              );
+            })}
+          </ul>
+        </details>
+      </li>
+    );
+  };
+
+  // Overdue by more than two weeks: folded at the bottom, so the list stays about this week.
+  const olderThan = addDays(today(), -14);
+  const recent = groups.filter((g) => !(g.status === 'overdue' && g.due < olderThan));
+  const older = groups.filter((g) => g.status === 'overdue' && g.due < olderThan);
+
   return (
     <div className="space-y-2">
       <h2 className="text-lg font-semibold">{t('reminders.title')}</h2>
@@ -178,82 +270,15 @@ export function RemindersList() {
         </p>
       ) : null}
       <ul className="divide-y rounded-md border">
-        {groups.map((g) => {
-          const first = g.reminders[0] as Reminder;
-          if (g.reminders.length === 1) {
-            const label = text(first);
-            return (
-              <li key={g.key} className="flex flex-wrap items-center justify-between gap-x-2 px-4 py-1">
-                <span className="min-w-0">
-                  <ReminderLink r={first} label={label} />
-                  <span className={statusClass(first.status)}>
-                    {statusLine(g)}
-                    {first.source ? (
-                      <>
-                        {' · '}
-                        <a href={first.source} target="_blank" rel="noreferrer" className="inline-flex min-h-12 items-center underline">
-                          {t('reminders.source')}
-                        </a>
-                      </>
-                    ) : null}
-                  </span>
-                </span>
-                {actions([first], label)}
-              </li>
-            );
-          }
-          const label = text(first, g.reminders.length);
-          const group = groupName(g);
-          const kind = g.kind ?? g.key;
-          const open = opened.has(kind);
-          return (
-            <li key={kind} className="space-y-1 px-4 py-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="min-w-0">
-                  <span className="block font-medium">
-                    {label}
-                    {group ? <span className="font-normal text-foreground/75"> · {group}</span> : null}
-                  </span>
-                  <span className={statusClass(g.status)}>{statusLine(g)}</span>
-                </span>
-                {actions(g.reminders, label)}
-              </div>
-              <details
-                open={open}
-                onToggle={(e) => {
-                  const now = e.currentTarget.open;
-                  setOpened((prev) => {
-                    const next = new Set(prev);
-                    if (now) next.add(kind);
-                    else next.delete(kind);
-                    return next;
-                  });
-                }}
-              >
-                <summary className="inline-flex min-h-12 cursor-pointer list-none items-center gap-1 text-sm font-medium underline underline-offset-2 [&::-webkit-details-marker]:hidden">
-                  <ChevronDownIcon aria-hidden="true" className={cn('size-5 transition-transform', open && 'rotate-180')} />
-                  {open ? t('reminders.hideAnimals') : t('reminders.showAnimals', { count: g.reminders.length })}
-                </summary>
-                <ul className="divide-y border-t">
-                  {g.reminders.map((r) => {
-                    const a = r.animal_id ? projection?.subjects.get(r.animal_id) : undefined;
-                    const name = a?.kind === 'animal' ? animalTitle(a, registry) : '';
-                    return (
-                      <li key={r.key} className="flex flex-wrap items-center justify-between gap-x-2 py-1">
-                        <span className="min-w-0">
-                          <ReminderLink r={r} label={name} />
-                          <span className={statusClass(r.status)}>{t(`reminders.status.${r.status}`, { date: labels.date(r.due) })}</span>
-                        </span>
-                        {actions([r], text(r))}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </details>
-            </li>
-          );
-        })}
+        {recent.map(row)}
       </ul>
+      {older.length ? (
+        <details className="rounded-md border">
+          <summary className="flex min-h-12 cursor-pointer items-center px-4 font-medium">{t('reminders.older', { count: older.reduce((n, g) => n + g.reminders.length, 0) })}</summary>
+          <p className="px-4 pb-2 text-sm text-foreground/75">{t('reminders.olderHelp')}</p>
+          <ul className="divide-y border-t">{older.map(row)}</ul>
+        </details>
+      ) : null}
       {justDone ? (
         // Within thumb reach, above the bottom bar on phones, until undone or replaced.
         <output className="sticky bottom-[calc(var(--safe-bottom)+5rem)] z-10 flex flex-wrap items-center justify-between gap-2 rounded-md border bg-secondary px-4 py-2 text-sm shadow-md sm:bottom-4">

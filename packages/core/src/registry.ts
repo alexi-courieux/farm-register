@@ -242,6 +242,10 @@ export function createRegistry(manifests: readonly ModuleManifest[], options: Re
       if (!eventTypes.has(r.eventType)) problems.push(`${m.id}: requirement on unknown event type ${r.eventType}`);
       else if (!mayRule(r.eventType)) problems.push(`${m.id}: requirement on ${r.eventType}, which it neither owns nor reads`);
     }
+    for (const r of m.reminders ?? []) {
+      const record = r.group?.record;
+      if (record && !eventTypes.has(record)) problems.push(`${m.id}: reminder ${r.id} records unknown event type ${record}`);
+    }
     for (const c of m.stateChecks ?? []) {
       if (!eventTypes.has(c.eventType)) problems.push(`${m.id}: state check on unknown event type ${c.eventType}`);
       else if (!mayRule(c.eventType)) problems.push(`${m.id}: state check on ${c.eventType}, which it neither owns nor reads`);

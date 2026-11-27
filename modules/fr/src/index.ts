@@ -98,6 +98,8 @@ export const frModule = defineModule({
       // most). A DGAL instruction quotes 21 days: to verify. Reminding at 20 days covers both.
       id: 'cattle_birth',
       title: 'reminder.cattle_birth',
+      // Notified together on the EdE portal: one row, led by the earliest deadline.
+      group: { title: 'reminder.group.cattle_birth', deadline: true },
       from: { event: 'core.birth' },
       offsetDays: 20,
       window: { before: 20, after: 14 },
@@ -108,6 +110,8 @@ export const frModule = defineModule({
     {
       id: 'cattle_entry',
       title: 'reminder.notify_entry',
+      // Notified together on the EdE portal: one row, led by the earliest deadline.
+      group: { title: 'reminder.group.cattle_entry', deadline: true },
       from: { event: 'core.movement', when: { field: 'direction', in: ['in'] } },
       offsetDays: 7,
       window: { before: 7, after: 14 },
@@ -118,6 +122,8 @@ export const frModule = defineModule({
     {
       id: 'cattle_exit',
       title: 'reminder.notify_exit',
+      // Notified together on the EdE portal: one row, led by the earliest deadline.
+      group: { title: 'reminder.group.cattle_exit', deadline: true },
       from: { event: 'core.movement', when: { field: 'direction', in: ['out'] } },
       offsetDays: 7,
       window: { before: 7, after: 14 },
@@ -129,6 +135,8 @@ export const frModule = defineModule({
       // Every cattle exit, deaths included (using the date of death).
       id: 'cattle_exit_final',
       title: 'reminder.notify_exit',
+      // Notified together on the EdE portal: one row, led by the earliest deadline.
+      group: { title: 'reminder.group.cattle_exit_final', deadline: true },
       from: { event: 'core.exit' },
       offsetDays: 7,
       window: { before: 7, after: 14 },
@@ -139,6 +147,8 @@ export const frModule = defineModule({
     {
       id: 'goat_entry',
       title: 'reminder.notify_entry',
+      // Notified together on the EdE portal: one row, led by the earliest deadline.
+      group: { title: 'reminder.group.goat_entry', deadline: true },
       from: { event: 'core.movement', when: { field: 'direction', in: ['in'] } },
       offsetDays: 7,
       window: { before: 7, after: 14 },
@@ -149,6 +159,8 @@ export const frModule = defineModule({
     {
       id: 'goat_exit',
       title: 'reminder.notify_exit',
+      // Notified together on the EdE portal: one row, led by the earliest deadline.
+      group: { title: 'reminder.group.goat_exit', deadline: true },
       from: { event: 'core.movement', when: { field: 'direction', in: ['out'] } },
       offsetDays: 7,
       window: { before: 7, after: 14 },
@@ -160,6 +172,8 @@ export const frModule = defineModule({
       // Goat deaths are notified by the rendering company; sales and slaughter by the holder.
       id: 'goat_exit_final',
       title: 'reminder.notify_exit',
+      // Notified together on the EdE portal: one row, led by the earliest deadline.
+      group: { title: 'reminder.group.goat_exit_final', deadline: true },
       from: { event: 'core.exit', when: { field: 'cause', in: ['sale', 'slaughter'] } },
       offsetDays: 7,
       window: { before: 7, after: 14 },
@@ -250,9 +264,23 @@ export const frModule = defineModule({
       'requirement.movement_party': 'The French register records where animals come from or go to.',
       'requirement.exit_party': 'The French register records the buyer or slaughterhouse.',
       'requirement.exit_voucher': "The French register keeps the rendering voucher number (bon d'enlèvement).",
-      "reminder.cattle_birth": "Tag {{animal}}'s calf and notify the birth to the EdE",
+      "reminder.cattle_birth": "Tag {{animal}}'s calf, then notify the birth to the EdE",
       "reminder.notify_entry": "Notify the arrival of {{animal}} to the EdE",
       "reminder.notify_exit": "Notify the departure of {{animal}} to the EdE",
+      "reminder.group.cattle_birth_one": "Tag the calf from {{count}} calving, then notify the birth to the EdE",
+      "reminder.group.cattle_birth_other": "Tag the calves from {{count}} calvings, then notify the births to the EdE",
+      "reminder.group.cattle_entry_one": "Notify {{count}} cattle arrival to the EdE",
+      "reminder.group.cattle_entry_other": "Notify {{count}} cattle arrivals to the EdE",
+      "reminder.group.cattle_exit_one": "Notify {{count}} cattle departure to the EdE",
+      "reminder.group.cattle_exit_other": "Notify {{count}} cattle departures to the EdE",
+      "reminder.group.cattle_exit_final_one": "Notify {{count}} final cattle departure (death, sale, slaughter) to the EdE",
+      "reminder.group.cattle_exit_final_other": "Notify {{count}} final cattle departures (death, sale, slaughter) to the EdE",
+      "reminder.group.goat_entry_one": "Notify {{count}} goat arrival to the EdE",
+      "reminder.group.goat_entry_other": "Notify {{count}} goat arrivals to the EdE",
+      "reminder.group.goat_exit_one": "Notify {{count}} goat departure to the EdE",
+      "reminder.group.goat_exit_other": "Notify {{count}} goat departures to the EdE",
+      "reminder.group.goat_exit_final_one": "Notify {{count}} final goat departure (sale, slaughter) to the EdE",
+      "reminder.group.goat_exit_final_other": "Notify {{count}} final goat departures (sale, slaughter) to the EdE",
       "export.registre": "Farm register (registre d'élevage)",
       "export.registre_help": "Inventory, movements and treatments, in date order, to print and file with the paper register.",
       "export.inventory": "Animals on the farm",
@@ -301,9 +329,23 @@ export const frModule = defineModule({
       'requirement.movement_party': "Le registre d'élevage indique la provenance ou la destination des animaux.",
       'requirement.exit_party': "Le registre d'élevage indique l'acheteur ou l'abattoir.",
       'requirement.exit_voucher': "Le registre d'élevage conserve le numéro du bon d'enlèvement de l'équarrisseur.",
-      "reminder.cattle_birth": "Boucler le veau de {{animal}} et notifier la naissance à l'EdE",
+      "reminder.cattle_birth": "Boucler le veau de {{animal}}, puis notifier la naissance à l'EdE",
       "reminder.notify_entry": "Notifier l'entrée de {{animal}} à l'EdE",
       "reminder.notify_exit": "Notifier la sortie de {{animal}} à l'EdE",
+      "reminder.group.cattle_birth_one": "Boucler le veau d'{{count}} vêlage, puis notifier la naissance à l'EdE",
+      "reminder.group.cattle_birth_other": "Boucler les veaux de {{count}} vêlages, puis notifier les naissances à l'EdE",
+      "reminder.group.cattle_entry_one": "Notifier {{count}} entrée de bovins à l'EdE",
+      "reminder.group.cattle_entry_other": "Notifier {{count}} entrées de bovins à l'EdE",
+      "reminder.group.cattle_exit_one": "Notifier {{count}} sortie de bovins à l'EdE",
+      "reminder.group.cattle_exit_other": "Notifier {{count}} sorties de bovins à l'EdE",
+      "reminder.group.cattle_exit_final_one": "Notifier {{count}} sortie définitive de bovins (mort, vente, abattage) à l'EdE",
+      "reminder.group.cattle_exit_final_other": "Notifier {{count}} sorties définitives de bovins (mort, vente, abattage) à l'EdE",
+      "reminder.group.goat_entry_one": "Notifier {{count}} entrée de caprins à l'EdE",
+      "reminder.group.goat_entry_other": "Notifier {{count}} entrées de caprins à l'EdE",
+      "reminder.group.goat_exit_one": "Notifier {{count}} sortie de caprins à l'EdE",
+      "reminder.group.goat_exit_other": "Notifier {{count}} sorties de caprins à l'EdE",
+      "reminder.group.goat_exit_final_one": "Notifier {{count}} sortie définitive de caprins (vente, abattage) à l'EdE",
+      "reminder.group.goat_exit_final_other": "Notifier {{count}} sorties définitives de caprins (vente, abattage) à l'EdE",
       "export.registre": "Registre d'élevage",
       "export.registre_help": "Inventaire, entrées et sorties, soins et traitements, par ordre chronologique, à imprimer et à joindre au registre papier.",
       "export.inventory": "Animaux présents",

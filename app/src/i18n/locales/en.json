@@ -534,7 +534,11 @@
       "booster_one": "Booster for {{count}} animal ({{what}})",
       "booster_other": "Booster for {{count}} animals ({{what}})",
       "expected_birth_one": "{{count}} animal due to give birth",
-      "expected_birth_other": "{{count}} animals due to give birth"
+      "expected_birth_other": "{{count}} animals due to give birth",
+      "meat_withdrawal_ends_one": "Meat withdrawal ends {{date}} for {{count}} animal",
+      "meat_withdrawal_ends_other": "Meat withdrawal ends {{date}} for {{count}} animals",
+      "milk_withdrawal_ends_one": "Milk withdrawal ends {{date}} for {{count}} animal",
+      "milk_withdrawal_ends_other": "Milk withdrawal ends {{date}} for {{count}} animals"
     },
     "record": "Record",
     "remove": "Remove from list",
@@ -547,7 +551,12 @@
     "removeAllConfirm_other": "Remove these {{count}} from everyone's To do list? ({{what}}) Nothing is recorded: to record the work itself, use Record.",
     "hideAnimals": "Hide the animals",
     "failed": "This could not be saved. Try again.",
-    "recordNamed": "Record: {{what}}"
+    "recordNamed": "Record: {{what}}",
+    "firstDeadline": "First deadline {{date}}",
+    "older_one": "Older than 2 weeks ({{count}})",
+    "older_other": "Older than 2 weeks ({{count}})",
+    "olderHelp": "Still not recorded or removed. Record them, or remove them from the list if they no longer apply.",
+    "deadlinePassed": "Deadline passed: {{date}}"
   },
   "backup": {
     "title": "Backup",

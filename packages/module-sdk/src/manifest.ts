@@ -244,6 +244,27 @@ export interface ReminderRule {
   scope: Scope;
   /** Official source, for regulatory deadlines. */
   source?: string;
+  /** Show the same reminder for several animals as one row (see `ReminderGrouping`). */
+  group?: ReminderGrouping;
+}
+
+/**
+ * How the same reminder for several animals shows as one row in the app: the weanings of a
+ * kidding season, the births of a calving to notify. Reminders group within 7 days of the
+ * earliest one, or only on the same day with `sameDay`.
+ */
+export interface ReminderGrouping {
+  /**
+   * i18n key with `{{count}}` (plural forms `<key>_one`, `<key>_other`) and `{{what}}`. No date,
+   * unless `sameDay` (then `{{date}}` is the day): the row shows the dates.
+   */
+  title: I18nKey;
+  /** An event type that "Record for all" opens for those animals (e.g. `core.weaning`). */
+  record?: string;
+  /** A legal deadline: the row leads with the earliest one. */
+  deadline?: boolean;
+  /** Group only reminders due the same day (the end of one batch's withdrawal). */
+  sameDay?: boolean;
 }
 
 /**

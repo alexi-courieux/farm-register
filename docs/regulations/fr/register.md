@@ -218,6 +218,7 @@ The export should also list the filed prescriptions (number, date, vet, products
 - How is a withdrawal end date counted: is the end date the last day of withdrawal, or the first day the milk can be sold?
 - Is the EdE now officially called "service des chambres" (DGAL 2025-690)? Which name should the app use?
 - When a sold animal comes back (re-entry), does it appear as a new purchase in the cattle register, and does BDNI need anything special?
+- Grouped To do rows (2026-11-27): when several cattle leave the same day, do farmers think of it as one *sortie* or as N? The rows count notifications (one per movement or calving) for now. Is *caprins* or *chèvres* more natural on a goat farmer's list?
 
 ## Roadmap notes (not for Phase 3)
 

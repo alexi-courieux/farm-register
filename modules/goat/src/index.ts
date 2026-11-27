@@ -51,6 +51,8 @@ export const goatModule = defineModule({
       species: ['goat'],
       where: [{ path: 'weaned_at', exists: false }],
       scope: 'register.write',
+      // A kidding season's weanings: one row, recorded at once.
+      group: { title: 'reminder.group.weaning', record: 'core.weaning' },
     },
   ],
   contributions: {
@@ -79,6 +81,8 @@ export const goatModule = defineModule({
       'field.last_kidding_at': 'Last kidding',
       'species.goat': 'Goat',
       'reminder.weaning': 'Wean {{animal}} (8 weeks old on {{date}})',
+      'reminder.group.weaning_one': 'Wean {{count}} kid',
+      'reminder.group.weaning_other': 'Wean {{count}} kids',
       newborn: 'Kid {{n}}',
       'breed.alpine': 'Alpine',
       'breed.saanen': 'Saanen',
@@ -105,6 +109,8 @@ export const goatModule = defineModule({
       'field.last_kidding_at': 'Dernière mise bas',
       'species.goat': 'Chèvre',
       'reminder.weaning': 'Sevrer {{animal}} (8 semaines le {{date}})',
+      'reminder.group.weaning_one': 'Sevrer {{count}} chevreau',
+      'reminder.group.weaning_other': 'Sevrer {{count}} chevreaux',
       newborn: 'Chevreau {{n}}',
       'breed.alpine': 'Alpine',
       'breed.saanen': 'Saanen',

@@ -26,7 +26,14 @@ A new core event, **`core.reminder_done`**. It is about the reminders' animals (
 - **Not a register fact.** Register exports build their rows from specific event types, so these entries never appear there, struck out or not. They do appear in the animal's history and in the farm's History ("Removed from To do · 24 items removed from To do"), which tells everyone who did it and when.
 - **Old per-device marks** are still honoured (read only). New marks are always entries.
 - It may be about an animal that has left: an exit still has to be notified.
-- **Grouping in the list** (`groupReminders`, display only): boosters and expected births that are the same (rule, `what` ignoring case, scope) for several animals within 7 days of the first due date are one row. Withdrawal ends are never grouped, because their date matters per animal. Module rules aren't grouped either, because their titles may carry a deadline.
+- **Grouping in the list** (`groupReminders`, display only): a reminder groups when its rule says how (`group`, a `ReminderGrouping` in the module contract, additive at `apiVersion` 0). The same reminder (rule, `what` ignoring case, scope) for several animals within 7 days of the earliest due date is one row.
+  - The group has its own title with `{{count}}` and no date.
+  - `record`: the event type "Record for all" opens for those animals.
+  - `deadline`: legal deadlines lead with the first one.
+  - `sameDay`: groups only reminders due the same day.
+  - Core: boosters (record a vaccination, vaccine filled in), expected births, and withdrawal ends on the same day only. One batch treatment ends together, and the date stays exact.
+  - Modules: goat weaning (records a weaning for all the kids), and the `fr` notification deadlines (cattle births, entries and exits; goat movements).
+- **Older than two weeks:** reminders more than 14 days overdue fold into a closed "Older than 2 weeks (n)" section at the bottom, so the list stays about this week.
   - The row offers "Record for all" (for a booster: the vaccination for those animals, with the vaccine filled in), "Remove all from list" (after a confirmation that it is for everyone), and the animals one by one.
   - The action is called "Remove from list", not "Done", so it is never read as "vaccinated". A booster row also offers "Record".
   - The entry is labelled "Removed from To do". French avoids "rappel", which also means a vaccine booster.

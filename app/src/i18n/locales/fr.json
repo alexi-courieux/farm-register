@@ -534,7 +534,11 @@
       "booster_one": "Rappel de vaccin pour {{count}} animal ({{what}})",
       "booster_other": "Rappel de vaccin pour {{count}} animaux ({{what}})",
       "expected_birth_one": "{{count}} mise bas prévue",
-      "expected_birth_other": "{{count}} mises bas prévues"
+      "expected_birth_other": "{{count}} mises bas prévues",
+      "meat_withdrawal_ends_one": "Fin du délai d'attente viande le {{date}} pour {{count}} animal",
+      "meat_withdrawal_ends_other": "Fin du délai d'attente viande le {{date}} pour {{count}} animaux",
+      "milk_withdrawal_ends_one": "Fin du délai d'attente lait le {{date}} pour {{count}} animal",
+      "milk_withdrawal_ends_other": "Fin du délai d'attente lait le {{date}} pour {{count}} animaux"
     },
     "record": "Noter",
     "remove": "Retirer de la liste",
@@ -547,7 +551,12 @@
     "removeAllConfirm_other": "Retirer ces {{count}} de la liste À faire de tout le monde ? ({{what}}) Rien n'est noté : pour noter le travail fait, utilisez Noter.",
     "hideAnimals": "Masquer les animaux",
     "failed": "L'enregistrement n'a pas pu se faire. Réessayez.",
-    "recordNamed": "Noter : {{what}}"
+    "recordNamed": "Noter : {{what}}",
+    "firstDeadline": "Première échéance le {{date}}",
+    "older_one": "Plus de 2 semaines ({{count}})",
+    "older_other": "Plus de 2 semaines ({{count}})",
+    "olderHelp": "Toujours pas notés ni retirés. Notez-les, ou retirez-les de la liste s'ils ne s'appliquent plus.",
+    "deadlinePassed": "Échéance dépassée : {{date}}"
   },
   "backup": {
     "title": "Sauvegarde",

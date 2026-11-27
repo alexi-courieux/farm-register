@@ -183,6 +183,7 @@ const r = (n: number, due: string, extra: Partial<Reminder> = {}): Reminder => (
   status: 'upcoming',
   animal_id: uid(n),
   scope: 'health.write',
+  group: { title: 'reminders.group.booster', record: 'core.vaccination' },
   ...extra,
 });
 
@@ -212,9 +213,10 @@ describe('grouping reminders', () => {
     expect(groups[0]).toMatchObject({ due: '2025-07-10', last_due: '2025-07-16', status: 'overdue' });
   });
 
-  it('never groups withdrawal ends (their date matters per animal), and ignores case in what', () => {
-    const meat = (n: number, due: string) => r(n, due, { rule: 'meat_withdrawal_ends', params: {}, key: `core/meat_withdrawal_ends/${uid(n)}//${due}` });
+  it('groups withdrawal ends only on the same day (their date matters per animal), and ignores case in what', () => {
+    const meat = (n: number, due: string) => r(n, due, { rule: 'meat_withdrawal_ends', params: {}, key: `core/meat_withdrawal_ends/${uid(n)}//${due}`, group: { title: 't', sameDay: true } });
     expect(groupReminders([meat(1, '2025-07-10'), meat(2, '2025-07-11')]).map((g) => g.reminders.length)).toEqual([1, 1]);
+    expect(groupReminders([meat(1, '2025-07-10'), meat(2, '2025-07-10'), meat(3, '2025-07-11')]).map((g) => g.reminders.length)).toEqual([2, 1]);
     const upper = r(2, '2025-07-11', { params: { what: 'Enterotoxaemia ' } });
     expect(groupReminders([r(1, '2025-07-10'), upper]).map((g) => g.reminders.length)).toEqual([2]);
   });
@@ -222,8 +224,27 @@ describe('grouping reminders', () => {
   it('keeps apart different rules, diseases, and reminders without an animal', () => {
     const other = r(2, '2025-07-10', { params: { what: 'q_fever' }, key: 'core/booster/b/q_fever/2025-07-10' });
     const birth = r(3, '2025-07-10', { rule: 'expected_birth', params: {}, key: 'core/expected_birth/c//2025-07-10' });
-    const reprint = r(4, '2025-07-10', { rule: 'reprint', animal_id: undefined, key: 'fr/export/register/2025-07-10' });
+    const reprint = r(4, '2025-07-10', { rule: 'reprint', animal_id: undefined, group: undefined, key: 'fr/export/register/2025-07-10' });
     const reprint2 = { ...reprint, key: 'fr/export/other/2025-07-10' };
     expect(groupReminders([r(1, '2025-07-10'), other, birth, reprint, reprint2]).map((g) => g.reminders.length)).toEqual([1, 1, 1, 1, 1]);
+  });
+});
+
+describe('grouping from the rules (module contract)', () => {
+  it("gives a kidding season's weanings and the core reminders their grouping", () => {
+    const kids = [1, 2, 3].map((n) => reg(uid(40 + n), 'female', { birth_date: `2025-03-0${n}` }));
+    const weanings = remindersOn(kids, '2025-04-28').filter((x) => x.rule === 'weaning');
+    expect(weanings.map((x) => x.group)).toEqual([0, 1, 2].map(() => ({ title: 'reminder.group.weaning', record: 'core.weaning' })));
+    expect(groupReminders(weanings).map((g) => g.reminders.length)).toEqual([3]);
+  });
+
+  it("leads French notifications with their deadline", () => {
+    const registry = builtInRegistry();
+    expect(registry.reminders.filter((x) => x.moduleId === 'fr').every((x) => x.group?.deadline === true)).toBe(true);
+  });
+
+  it('refuses a grouping that records an unknown event type', () => {
+    const bad = defineModule({ id: 'bad', name: 'Bad', version: '1.0.0', apiVersion: MODULE_API_VERSION, reminders: [{ id: 'x', title: 'x', from: { animal: 'birth_date' }, window: { before: 1, after: 1 }, scope: 'register.write', group: { title: 'x', record: 'core.nothing' } }] });
+    expect(() => builtInRegistry([bad])).toThrow(RegistryError);
   });
 });
