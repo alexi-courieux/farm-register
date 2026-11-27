@@ -75,7 +75,7 @@ These are the project's core invariants. Pull requests that break them can't be 
 - [ ] Schema changes are backward-compatible and generated code is up to date
 - [ ] New UI text is in the i18n files (at least `en` and `fr`)
 - [ ] New dependencies have a compatible licence
-- [ ] No secrets, `.env` files or real farm data committed
+- [ ] No secrets, `deploy/.env` files or real farm data committed
 - [ ] ADR or docs updated if behaviour or architecture changed
 
 Keep pull requests focused on one change. Write commit messages in the imperative ("Add goat breed list"), with a body explaining *why* if it isn't obvious.

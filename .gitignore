@@ -41,8 +41,8 @@ Thumbs.db
 .claude/worktrees/
 .mcp.json
 
-# Secrets — only .env.example (placeholders) is committed
-.env
+# Secrets: deploy/.env is never committed, only .env.example (placeholders). app/.env holds build settings, no secrets.
+deploy/.env
 .env.*
 !.env.example
 !.env.sample
