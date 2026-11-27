@@ -60,7 +60,20 @@ test('create a missing contact, group, prescription or animal from the event for
     await expect(page.getByRole('main').getByText('Milking')).toBeVisible();
   });
 
+  await test.step('a vet and a transporter in the contacts', async () => {
+    await go(page, 'Contacts');
+    // Folded once there is a contact (Martin).
+    await page.getByText('Add a contact', { exact: true }).click();
+    for (const [name, role] of [['Dr Roux', 'Vet'], ['Bidou', 'Transporter']] as const) {
+      await page.getByLabel('Name').fill(name);
+      await page.getByRole('checkbox', { name: role }).check();
+      await page.getByRole('button', { name: 'Save', exact: true }).click();
+      await expect(page.getByRole('status').filter({ hasText: `${name} added to contacts` })).toBeVisible();
+    }
+  });
+
   await test.step("a new prescription starts with the treatment's animal and date", async () => {
+    await openAnimal(page, 'Blanchette');
     await page.getByRole('link', { name: 'Treatment' }).click();
     const day = new Date(Date.now() - 2 * 86_400_000).toLocaleDateString('sv');
     await page.getByRole('textbox', { name: 'Date', exact: true }).fill(day);
@@ -71,14 +84,26 @@ test('create a missing contact, group, prescription or animal from the event for
     await expect(dialog.getByRole('textbox', { name: 'Date', exact: true })).toHaveValue(day);
     // No "New" in a form that is itself in a dialog.
     await expect(dialog.getByRole('button', { name: /^New contact/ })).toHaveCount(0);
-    await dialog.getByLabel("Vet's name").fill('Dr Roux');
+    // Only vets are offered; picking one fills in the vet's name.
+    const vet = dialog.getByLabel('Vet', { exact: true });
+    await expect(vet.locator('option')).toHaveText(['Choose…', 'Dr Roux']);
+    await vet.selectOption({ label: 'Dr Roux' });
+    await expect(dialog.getByLabel("Vet's name")).toHaveValue('Dr Roux');
     await dialog.getByLabel('Product').fill('Oxytetracycline');
     await dialog.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByLabel('Product')).toHaveValue('Oxytetracycline');
-    await expect(page.getByLabel('Prescription', { exact: true }).locator('option:checked')).toContainText('Dr Roux');
+    await expect(page.getByLabel('Prescription', { exact: true }).locator('option:checked')).toContainText('Dr Roux · Oxytetracycline');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Blanchette' })).toBeVisible();
+  });
+
+  await test.step('a medicine typed before is offered', async () => {
+    await page.goto('/record?type=core.vaccination');
+    const product = page.getByLabel('Product');
+    const list = await product.getAttribute('list');
+    expect(list).toBeTruthy();
+    await expect(page.locator(`datalist[id="${list}"] option`)).toHaveText(['Oxytetracycline']);
   });
 
   await test.step('an animal not found is registered from the picker, then picked', async () => {
@@ -108,5 +133,19 @@ test('create a missing contact, group, prescription or animal from the event for
     await dialog.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByRole('checkbox', { name: /Prune/ })).toBeChecked();
+  });
+
+  await test.step('the last transporter is offered again', async () => {
+    await page.goto('/record?type=core.movement');
+    await page.getByRole('radio', { name: 'Departure' }).check();
+    await page.getByLabel('Reason').selectOption('quarantine');
+    await page.getByRole('checkbox', { name: /Perle/ }).check();
+    // Only transporters are offered for the transporter.
+    await expect(page.getByLabel('Transporter', { exact: true }).locator('option')).toHaveText(['Choose…', 'Bidou']);
+    await page.getByLabel('Transporter', { exact: true }).selectOption({ label: 'Bidou' });
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Perle' })).toBeVisible();
+    await page.goto('/record?type=core.movement');
+    await expect(page.getByLabel('Transporter', { exact: true }).locator('option:checked')).toHaveText('Bidou');
   });
 });

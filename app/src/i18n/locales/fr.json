@@ -1,5 +1,6 @@
 {
   "app": {
+    "backAgainToLeave": "Appuyez encore sur Retour pour quitter l'application",
     "name": "Registre d'élevage",
     "loading": "Ouverture du registre…",
     "error": "Le registre n'a pas pu être ouvert : {{message}}"

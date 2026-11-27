@@ -29,8 +29,9 @@ export const CORE_UI: Readonly<Record<string, AppUiSchema>> = {
     prefillFromLast: ['product_name', 'dose', 'dose_unit', 'route', 'administered_by', 'duration_days', 'meat_withdrawal_until', 'milk_withdrawal_until'],
   },
   'core.prescription': {
-    order: ['prescriber_name', 'prescriber_party_id', 'prescription_number', 'issued_on', 'valid_until', 'items', 'notes'],
-    fields: { prescriber_party_id: { widget: 'party', partyRoles: ['vet'] }, notes: { widget: 'textarea' } },
+    // The vet from the contacts first: picking one fills in the name, which stays editable.
+    order: ['prescriber_party_id', 'prescriber_name', 'prescription_number', 'issued_on', 'valid_until', 'items', 'notes'],
+    fields: { prescriber_party_id: { widget: 'party', partyRoles: ['vet'], nameTo: 'prescriber_name' }, notes: { widget: 'textarea' } },
   },
   'core.vaccination': {
     order: ['product_name', 'disease', 'dose', 'dose_unit', 'route', 'administered_by', 'prescription_id', 'next_due_on', 'meat_withdrawal_until', 'milk_withdrawal_until'],
@@ -40,17 +41,26 @@ export const CORE_UI: Readonly<Record<string, AppUiSchema>> = {
   'core.movement': {
     order: ['direction', 'reason', 'party_id', 'holding_number', 'transporter_party_id', 'document_number'],
     fields: { direction: { widget: 'toggle' }, party_id: { widget: 'party' }, transporter_party_id: { widget: 'party', partyRoles: ['transporter'] } },
+    rememberLast: ['transporter_party_id'],
   },
   'core.exit': {
     order: ['cause', 'party_id', 'holding_number', 'carcass_party_id', 'document_number', 'transporter_party_id', 'reason'],
     fields: {
-      party_id: { widget: 'party', partyRoles: ['buyer', 'slaughterhouse'] },
+      // A breeder who once sold to the farm may buy from it too; "other" covers the rest.
+      party_id: { widget: 'party', partyRoles: ['buyer', 'slaughterhouse', 'seller', 'other'] },
       carcass_party_id: { widget: 'party', partyRoles: ['rendering'] },
       transporter_party_id: { widget: 'party', partyRoles: ['transporter'] },
       reason: { widget: 'textarea' },
     },
+    rememberLast: ['carcass_party_id', 'transporter_party_id'],
   },
 };
+
+/**
+ * Text fields that offer what was typed before, in any entry (a medicine's name in a
+ * treatment, a vaccination or a prescription's lines), most recent first.
+ */
+export const SUGGEST_FROM_PAST: ReadonlySet<string> = new Set(['product_name', 'disease', 'dose_unit', 'administered_by', 'prescriber_name', 'sire_ref']);
 
 /** Core types recorded from the generic form. Registration, birth, contacts and corrections have their own screens. */
 export const GENERIC_CORE_TYPES = [

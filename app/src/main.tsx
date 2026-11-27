@@ -17,6 +17,7 @@ import { SyncEngine } from './data/sync';
 import './i18n';
 import { registerModuleStrings } from './i18n/modules';
 import './index.css';
+import { installBackButton } from './lib/back-button';
 import { initTheme } from './lib/theme';
 import { routes } from './routes';
 import { StorageGate } from './shell/StorageGate';
@@ -79,12 +80,14 @@ function startApp(): void {
 
   const root = document.getElementById('root');
   if (!root) throw new Error('Missing #root element');
+  const router = createBrowserRouter(routes);
+  if (Capacitor.isNativePlatform()) installBackButton(router);
 
   createRoot(root).render(
     <StrictMode>
       <StorageGate lock={lock}>
         <DeviceProvider farms={farms} sync={sync} loading={<p className="p-8 text-center text-muted-foreground">…</p>}>
-          <RouterProvider router={createBrowserRouter(routes)} />
+          <RouterProvider router={router} />
         </DeviceProvider>
       </StorageGate>
     </StrictMode>,

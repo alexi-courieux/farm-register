@@ -193,7 +193,10 @@ export interface FieldUi {
   /** i18n key; defaults to `field.<name>` in the module's strings. */
   label?: I18nKey;
   help?: I18nKey;
-  /** For `party`: only contacts with one of these roles. */
+  /**
+   * For `party`: only contacts with one of these roles are offered (a contact already picked
+   * stays). List every role that could fit; without it, all contacts are offered.
+   */
   partyRoles?: readonly string[];
 }
 

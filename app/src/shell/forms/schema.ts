@@ -28,7 +28,11 @@ export type SchemaNode = {
  * - `daysAfter`: a date entered as a number of days after the event date (withdrawal periods,
  *   which vets prescribe in days); the payload still stores the end date.
  */
-export type AppFieldUi = Omit<FieldUi, 'widget'> & { widget?: FieldUi['widget'] | 'prescription' | 'species' | 'breed' | 'toggle' | 'daysAfter' };
+export type AppFieldUi = Omit<FieldUi, 'widget'> & {
+  widget?: FieldUi['widget'] | 'prescription' | 'species' | 'breed' | 'toggle' | 'daysAfter';
+  /** For `party`: picking a contact writes its name in this text field (the prescribing vet's name). */
+  nameTo?: string;
+};
 export type AppUiSchema = {
   order?: readonly string[];
   fields?: Readonly<Record<string, AppFieldUi>>;
@@ -36,6 +40,8 @@ export type AppUiSchema = {
   prefillFromLast?: readonly string[];
   /** Fields emptied by "Save and next"; the others (date, product) are kept for the next animal. */
   clearOnNext?: readonly string[];
+  /** Fields prefilled from the last entry of this type, whatever the animals (the usual transporter). */
+  rememberLast?: readonly string[];
 };
 
 export interface FormField {

@@ -5,7 +5,7 @@
  * Generic event form, generated from the event type's payload schema and UI hints.
  * Also used to correct an existing event (which records a core.correction).
  */
-import { effectiveEvents, normalizeIdentifier, stateCheckIssues, uuidv7, type AttachmentRef, type FarmEvent, type SubjectRef, type ValidationIssue } from '@farm-register/core';
+import { normalizeIdentifier, stateCheckIssues, uuidv7, type AttachmentRef, type FarmEvent, type SubjectRef, type ValidationIssue } from '@farm-register/core';
 import { useId, useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChoiceButtons, Field, FormActions, Notice } from '@/components/form';
@@ -14,7 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { useLabels } from '@/lib/labels';
-import { useCan, useFarm, useFarmStore } from '@/data/farm-context';
+import { useCan, useEffectiveEvents, useFarm, useFarmStore } from '@/data/farm-context';
 import { groupMembers, type AppendResult } from '@/data/farm-store';
 import { moduleNamespace } from '@/i18n/modules';
 import { useWarningText } from '@/shell/Flash';
@@ -75,11 +75,12 @@ export function useIssueText() {
 export function EventForm({ type, initialAnimals = [], initialValues = {}, addRowTo, initialReason = '', correcting, onDone, inDialog = false, initialDate }: EventFormProps) {
   const { t } = useTranslation();
   const store = useFarmStore();
-  const { registry, modules, projection, events } = useFarm();
+  const { registry, modules, projection } = useFarm();
   const can = useCan();
   const issueText = useIssueText();
   const warningText = useWarningText();
   const info = registry?.eventType(type);
+  const effective = useEffectiveEvents();
   // Unique per form: a form in a dialog sits over another one with the same fields.
   const uid = useId();
 
@@ -119,13 +120,19 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
     const keep = ui?.prefillFromLast ?? [];
     const species = speciesOf(initialSubjects.find((s) => s.kind === 'animal')?.id) ?? (registry?.species.length === 1 ? registry.species[0]?.id : undefined);
     if (correcting || !keep.length || !species) return undefined;
-    const last = effectiveEvents(events).events.findLast((e) => e.type === type && e.subjects.some((s) => speciesOf(s.id) === species));
+    const last = effective.findLast((e) => e.type === type && e.subjects.some((s) => speciesOf(s.id) === species));
     if (!last) return undefined;
     const prev = datesToDays(fromPayload(last.payload), dayFields, last.occurred_at);
     return { species, at: last.occurred_at, product: String(last.payload['product_name'] ?? ''), values: Object.fromEntries(Object.entries(prev).filter(([k]) => keep.includes(k))) };
   });
   const [values, setValues] = useState<FormValues>(() => {
-    if (!correcting) return { ...prefilled?.values, ...initialValues };
+    if (!correcting) {
+      // The usual transporter or rendering service: the last entry's, whatever the animals.
+      const remember = ui?.rememberLast ?? [];
+      const last = remember.length ? effective.findLast((e) => e.type === type) : undefined;
+      const remembered = last ? Object.fromEntries(Object.entries(fromPayload(last.payload)).filter(([k]) => remember.includes(k))) : {};
+      return { ...remembered, ...prefilled?.values, ...initialValues };
+    }
     const v = datesToDays(fromPayload(correcting.payload), dayFields, correcting.occurred_at);
     if (addRowTo) v[addRowTo] = [...(Array.isArray(v[addRowTo]) ? (v[addRowTo] as FormValues[]) : []), {}];
     return v;
@@ -164,6 +171,18 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
     const a = w.params?.['animal'] ? projection?.subjects.get(w.params['animal']) : undefined;
     return a?.kind === 'animal' ? animalTitle(a, registry) : '';
   });
+
+  /** A contact picked: its name goes into the `nameTo` field, unless something else was typed there. */
+  const partyName = (id: FormValue) => {
+    const p = typeof id === 'string' && id ? projection?.subjects.get(id) : undefined;
+    return p?.kind === 'party' ? p.name : '';
+  };
+  const withName = (nameTo: string | undefined, prev: FormValues, name: string, v: FormValue): FormValues => {
+    const next = { ...prev, [name]: v };
+    const typed = typeof prev[nameTo ?? ''] === 'string' ? (prev[nameTo ?? ''] as string) : '';
+    if (nameTo && (!typed.trim() || typed === partyName(prev[name])) && partyName(v)) next[nameTo] = partyName(v);
+    return next;
+  };
 
   if (!info) return <Notice tone="error">{t('notFound.title')}</Notice>;
 
@@ -293,7 +312,7 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
       ) : null}
 
       {fields.filter((f) => !f.ui.subjectKind || f.ui.subjectKind === (eitherKind ? subjectKind : currentSubjects[0]?.kind)).map((f) => (
-        <FieldInput key={f.name} eventType={type} field={f} value={values[f.name]} onChange={(v: FormValue) => setValues((prev) => ({ ...prev, [f.name]: v }))} error={fieldError(f.name)} hiddenValues={hidden[f.name]} values={values} eventDate={date} animalIds={animalIds} noCreate={inDialog} />
+        <FieldInput key={f.name} eventType={type} field={f} value={values[f.name]} onChange={(v: FormValue) => setValues((prev) => withName(f.ui.nameTo, prev, f.name, v))} error={fieldError(f.name)} hiddenValues={hidden[f.name]} values={values} eventDate={date} animalIds={animalIds} noCreate={inDialog} />
       ))}
 
       {correcting ? (

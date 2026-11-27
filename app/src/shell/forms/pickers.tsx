@@ -9,10 +9,11 @@ import { Link } from 'react-router';
 import { NativeSelect } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { useCan, useFarm } from '@/data/farm-context';
+import { useCan, useEffectiveEvents, useFarm } from '@/data/farm-context';
 import { animalTitle, activeId, isInHerd, registerParamFor, searchAnimals, uniqueMatch } from '@/features/animals/display';
 import { useLabels } from '@/lib/labels';
 import { NewAnimalDialog } from './CreateNew';
+import { applicablePrescriptions, prescriptionMedicines } from './past-entries';
 
 const MAX_SHOWN = 8;
 
@@ -321,12 +322,12 @@ export function PartySelect({ id, value, onChange, roles }: { id?: string; value
   const { t } = useTranslation();
   const parties = useParties(roles);
   const all = useParties();
-  // Show contacts with the expected role first; others stay selectable.
-  const others = all.filter((p) => !parties.includes(p));
+  // Only contacts with a role that fits (vets for a prescription); one picked before keeps showing (a correction).
+  const kept = value && !parties.some((p) => p.id === value) ? all.filter((p) => p.id === value) : [];
   return (
     <NativeSelect id={id} value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="">{t('common.choose')}</option>
-      {[...parties, ...others].map((p) => (
+      {[...parties, ...kept].map((p) => (
         <option key={p.id} value={p.id}>
           {p.name}
           {p.holding_number ? ` · ${p.holding_number}` : ''}
@@ -336,19 +337,20 @@ export function PartySelect({ id, value, onChange, roles }: { id?: string; value
   );
 }
 
-export function PrescriptionSelect({ id, value, onChange }: { id?: string; value: string; onChange: (v: string) => void }) {
+/** The prescriptions that fit the entry (its animals, its date), labelled with the vet and the medicines. */
+export function PrescriptionSelect({ id, value, onChange, animalIds = [], date }: { id?: string; value: string; onChange: (v: string) => void; animalIds?: readonly string[]; date?: string }) {
   const { t } = useTranslation();
-  const { events } = useFarm();
+  const effective = useEffectiveEvents();
   const labels = useLabels();
-  const voided = useMemo(() => new Set(events.filter((e) => e.type === 'core.void').map((e) => e.payload['target_event_id'])), [events]);
-  const prescriptions = events.filter((e) => e.type === 'core.prescription' && !voided.has(e.id)).toReversed();
+  const prescriptions = applicablePrescriptions(effective, animalIds, date, value || undefined);
   return (
     <NativeSelect id={id} value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="">{t('common.none')}</option>
       {prescriptions.map((p) => (
         <option key={p.id} value={p.id}>
-          {labels.date(String(p.payload['issued_on']))} · {String(p.payload['prescriber_name'])}
-          {p.payload['prescription_number'] ? ` · ${String(p.payload['prescription_number'])}` : ''}
+          {[labels.date(String(p.payload['issued_on'])), String(p.payload['prescriber_name']), prescriptionMedicines(p).join(', '), p.payload['prescription_number'] ? `n° ${String(p.payload['prescription_number'])}` : '']
+            .filter(Boolean)
+            .join(' · ')}
         </option>
       ))}
     </NativeSelect>

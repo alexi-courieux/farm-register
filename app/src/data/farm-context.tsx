@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Farm Register contributors
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { can as canScope, type FarmEvent } from '@farm-register/core';
+import { can as canScope, effectiveEvents, type FarmEvent } from '@farm-register/core';
 import { createContext, useContext, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { membershipOf, type FarmSnapshot, type FarmStore } from './farm-store.ts';
 
@@ -20,6 +20,19 @@ export function useFarmStore(): FarmStore {
 export function useFarm(): FarmSnapshot {
   const store = useFarmStore();
   return useSyncExternalStore(store.subscribe, store.getSnapshot);
+}
+
+const effectiveCache = new WeakMap<readonly FarmEvent[], FarmEvent[]>();
+
+/** The log with corrections applied and voided entries left out, worked out once per log for every field that needs it. */
+export function useEffectiveEvents(): FarmEvent[] {
+  const { events } = useFarm();
+  let effective = effectiveCache.get(events);
+  if (!effective) {
+    effective = effectiveEvents(events).events;
+    effectiveCache.set(events, effective);
+  }
+  return effective;
 }
 
 /** Whether the current profile has a scope now (to hide actions it can't take). */

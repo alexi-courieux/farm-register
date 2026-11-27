@@ -1,5 +1,6 @@
 {
   "app": {
+    "backAgainToLeave": "Press Back again to leave the app",
     "name": "Farm Register",
     "loading": "Opening your register…",
     "error": "The register could not be opened: {{message}}"

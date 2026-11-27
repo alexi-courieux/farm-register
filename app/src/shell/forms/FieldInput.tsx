@@ -2,15 +2,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /** Renders one payload field from its JSON Schema and UI hints. */
-import { useId } from 'react';
+import { useId, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { ChoiceButtons, Field, NativeSelect } from '@/components/form';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { useFarm } from '@/data/farm-context';
+import { useEffectiveEvents, useFarm } from '@/data/farm-context';
 import { addDays } from '@/data/time';
 import { useLabels } from '@/lib/labels';
+import { SUGGEST_FROM_PAST } from './core-ui';
+import { pastValues } from './past-entries';
 import { WithNewGroup, WithNewParty, WithNewPrescription } from './CreateNew';
 import { AnimalSelect, GroupSelect, PartySelect, PrescriptionSelect } from './pickers';
 import { resolve, type FormField, type FormValue, type FormValues } from './schema';
@@ -37,7 +39,11 @@ export function FieldInput({ eventType, field, value, onChange, error, hiddenVal
   const { t } = useTranslation();
   const labels = useLabels();
   const { registry } = useFarm();
+  const effective = useEffectiveEvents();
   const id = useId();
+  // A medicine's name, a vet's: what was typed before, offered as the farmer types.
+  const suggest = SUGGEST_FROM_PAST.has(field.name);
+  const suggestions = useMemo(() => (suggest ? pastValues(effective, field.name) : []), [suggest, effective, field.name]);
   const { schema, ui, name } = field;
   const label = ui.label ? labels.module(eventType.split('.')[0] ?? '', ui.label) : labels.field(eventType, name);
   const str = typeof value === 'string' ? value : '';
@@ -52,7 +58,7 @@ export function FieldInput({ eventType, field, value, onChange, error, hiddenVal
     const picker = <GroupSelect id={id} value={str} onChange={set} />;
     control = noCreate ? picker : <WithNewGroup field={label} onCreated={set} picker={picker} />;
   } else if (ui.widget === 'prescription') {
-    const picker = <PrescriptionSelect id={id} value={str} onChange={set} />;
+    const picker = <PrescriptionSelect id={id} value={str} onChange={set} animalIds={animalIds} date={eventDate} />;
     control = noCreate ? picker : <WithNewPrescription onCreated={set} picker={picker} animalIds={animalIds} date={eventDate} />;
   }
   else if (ui.widget === 'species' || ui.widget === 'breed') {
@@ -137,7 +143,20 @@ export function FieldInput({ eventType, field, value, onChange, error, hiddenVal
   } else if (ui.widget === 'textarea' || (schema.maxLength ?? 0) > 500) {
     control = <Textarea id={id} value={str} required={field.required} onChange={(e) => set(e.target.value)} rows={3} />;
   } else {
-    control = <Input id={id} type={schema.format === 'email' ? 'email' : 'text'} value={str} required={field.required} onChange={(e) => set(e.target.value)} />;
+    control = <Input id={id} type={schema.format === 'email' ? 'email' : 'text'} value={str} required={field.required} onChange={(e) => set(e.target.value)} list={suggestions.length ? `${id}-past` : undefined} autoComplete="off" />;
+    if (suggestions.length)
+      control = (
+        <>
+          {control}
+          <datalist id={`${id}-past`}>
+            {suggestions.map((v) => (
+              <option key={v} value={v}>
+                {v}
+              </option>
+            ))}
+          </datalist>
+        </>
+      );
   }
 
   return (
