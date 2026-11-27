@@ -16,6 +16,10 @@ services:
       POSTGRES_DB: farm_register
       POSTGRES_USER: farm_register
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
+    # On this computer only (127.0.0.1), for a database client. 5433 by default, as 5432 is
+    # often taken by a local PostgreSQL. Remove it if nothing outside Docker needs the database.
+    ports:
+      - "127.0.0.1:${FARM_DB_PORT:-5433}:5432"
     volumes:
       - db:/var/lib/postgresql
     healthcheck:
