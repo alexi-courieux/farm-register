@@ -17,10 +17,12 @@ If the owner puts the same farm online again within those days, the kept copy is
 Run them where the server runs. With Docker Compose:
 
 ```sh
-docker compose -f deploy/docker-compose.yml exec server farm-register farms removed
-docker compose -f deploy/docker-compose.yml exec server farm-register farms restore <farm id>
-docker compose -f deploy/docker-compose.yml exec server farm-register farms purge <farm id>
+docker compose -f deploy/docker-compose.yml exec server /farm-register farms removed
+docker compose -f deploy/docker-compose.yml exec server /farm-register farms restore <farm id>
+docker compose -f deploy/docker-compose.yml exec server /farm-register farms purge <farm id>
 ```
+
+In Git Bash on Windows, prefix the command with `MSYS_NO_PATHCONV=1`, or Git Bash rewrites `/farm-register` into a Windows path.
 
 - `farms removed` lists the farms kept: id, name, who removed it (email), when, when it will be erased, and how many entries it holds.
 - `farms restore <id>` puts a farm back exactly as it was: members, access periods, invitations still valid, log and files. The audit log gets `farm.restored`.
