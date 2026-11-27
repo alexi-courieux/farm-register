@@ -16,6 +16,8 @@ pnpm android:smoke                # drives the app on the device/emulator over C
 ```
 `android:smoke` sets up a farm if needed, registers a goat, kills and restarts the app, checks the goat is still there, and checks that a backup opens the share sheet. It needs a debug build (WebView debugging on) and one device or emulator in `adb devices`.
 
+`pnpm android:background` checks the background sync ([ADR 0011](adr/0011-background-sync-android.md)): the Settings switch schedules and cancels the job, a run syncs in the app's page while the app is in memory and in the hidden page once its process is gone, and the app opens afterwards. It uses the debug-only `DebugBackgroundSyncReceiver` to start a run at once (`adb shell am broadcast -n com.alexicourieux.farmregister.app/.DebugBackgroundSyncReceiver`; the log tag is `FarmBackgroundSync`). The phone must be unlocked for the DevTools steps.
+
 `pnpm android:bench` measures start-up and save times on a generated year of a goat farm (`e2e-android/herd.ts`, 200 does by default, `--does 1000` for a bigger one), restored from a backup. **It clears the app's data first.** Results so far are in [ADR 0007](adr/0007-native-app-storage.md#measurements-2026-11-26). `node e2e-android/bench.mjs --out herd.zip` only writes the backup, to restore it by hand (on the phone or in the browser).
 
 Language: the WebView writes `localStorage` lazily, so a setting changed just before the app is killed (`am force-stop`) can be lost. The tests set the language again after each restart.

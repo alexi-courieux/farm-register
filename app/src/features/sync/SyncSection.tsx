@@ -5,10 +5,11 @@
  * Settings: the farm's connection to a server (ADR 0010). A farm stays on this device until its
  * owner puts it on a server; then it syncs on its own, and the people on this device sign in.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Field, Notice, PageHeader } from '@/components/form';
+import { CheckboxRow, Field, Notice, PageHeader } from '@/components/form';
+import { BackgroundSync, backgroundSyncAvailable } from '@/data/background-sync';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { accountsOn, type Account } from '@/data/device';
@@ -17,6 +18,32 @@ import type { LocalUser } from '@/data/farm-store';
 import { useFarms, useFarmsManager, useSyncEngine, useSyncStatus } from '@/data/sync-context';
 import type { PendingSignIn } from '@/data/sync';
 import { SignInForm, useApiErrorText, useSyncErrorText } from './SignInForm';
+
+/**
+ * Sync while the app is closed (Android, ADR 0011). A setting of this phone, for all its farms;
+ * on by default, as people expect entries to reach the others without opening the app.
+ */
+function BackgroundSyncSwitch() {
+  const { t } = useTranslation();
+  const [enabled, setEnabled] = useState<boolean>();
+  useEffect(() => {
+    void BackgroundSync.isEnabled()
+      .then((r) => setEnabled(r.enabled))
+      .catch(() => setEnabled(undefined));
+  }, []);
+  if (enabled === undefined) return null;
+  return (
+    <CheckboxRow
+      label={t('sync.background')}
+      description={t('sync.backgroundHelp')}
+      checked={enabled}
+      onChange={(on) => {
+        setEnabled(on);
+        void BackgroundSync.setEnabled({ enabled: on }).catch(() => setEnabled(!on));
+      }}
+    />
+  );
+}
 
 export function useLastSync(): string {
   const { t, i18n } = useTranslation();
@@ -143,6 +170,8 @@ export function SyncSection() {
           </Button>
         ) : null}
       </div>
+
+      {backgroundSyncAvailable() ? <BackgroundSyncSwitch /> : null}
 
       <h3 className="pt-2 font-medium">{t('sync.accountsHere')}</h3>
       <ul className="divide-y">

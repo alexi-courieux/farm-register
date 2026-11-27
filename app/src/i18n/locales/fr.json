@@ -808,7 +808,9 @@
     "removeOnlineButton": "Retirer la version en ligne",
     "removeOnlineWhat_one": "Plus personne ne peut l'ouvrir en ligne. Le serveur le garde encore {{count}} jour, seulement pour l'assistance en cas d'erreur, puis efface le registre, les photos et documents, les personnes et les invitations.",
     "removeOnlineWhat_other": "Plus personne ne peut l'ouvrir en ligne. Le serveur le garde encore {{count}} jours, seulement pour l'assistance en cas d'erreur, puis efface le registre, les photos et documents, les personnes et les invitations.",
-    "removeOnlineWhatNow": "Le serveur efface tout ce qu'il garde de cet élevage : le registre, les photos et documents, les personnes et les invitations."
+    "removeOnlineWhatNow": "Le serveur efface tout ce qu'il garde de cet élevage : le registre, les photos et documents, les personnes et les invitations.",
+    "background": "Synchroniser en arrière-plan",
+    "backgroundHelp": "Quand l'application est fermée, ce téléphone envoie ce qui a été noté et récupère ce que les autres ont noté, environ toutes les 30 minutes quand il a une connexion. Pour tous les élevages de ce téléphone."
   },
   "members": {
     "title": "Personnes et accès",

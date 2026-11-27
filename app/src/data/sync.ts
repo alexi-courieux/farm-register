@@ -29,6 +29,15 @@ export interface PendingSignIn {
   invitation?: string;
 }
 
+/** What a sync of every farm on the device did (counts only: it is reported to the Android job). */
+export interface AllFarmsResult {
+  /** Farms on a server. */
+  farms: number;
+  synced: number;
+  offline: number;
+  failed: number;
+}
+
 const PUSH_BATCH = 500;
 const IMPORT_BATCH = 2000;
 const PERIODIC_MS = 5 * 60_000;
@@ -163,7 +172,59 @@ export class SyncEngine {
     return this.running;
   }
 
+  /**
+   * Syncs every farm of this device that is on a server: what was recorded is sent, then what
+   * others recorded is fetched. Run by the Android background job (ADR 0011), with the app open
+   * in the background or not started. The open farm goes through `sync()`, so it never runs twice
+   * at once.
+   */
+  async syncAllFarms(): Promise<AllFarmsResult> {
+    const result: AllFarmsResult = { farms: 0, synced: 0, offline: 0, failed: 0 };
+    const current = this.farms.current;
+    const currentId = current?.getSnapshot().farm?.id;
+    // A farm removed during the loop replaces the device record: this list stays as it was.
+    for (const entry of this.farms.device.farms) {
+      const store = entry.id === currentId ? current : await this.farms.storeFor(entry.id);
+      const snap = store?.getSnapshot();
+      if (!store || snap?.status !== 'ready' || !snap.syncServer) continue;
+      result.farms++;
+      if (store === current) {
+        await this.sync();
+        const state = this.status.state;
+        if (state === 'offline') result.offline++;
+        else if (state === 'error') result.failed++;
+        else result.synced++;
+        continue;
+      }
+      try {
+        // Checked again inside: the farm may have been removed meanwhile.
+        const done = await this.exclusive(store, async () => (store.getSnapshot().syncServer ? (await this.syncStore(store), true) : false));
+        if (done) result.synced++;
+      } catch (e) {
+        if (e instanceof NetworkError) result.offline++;
+        else result.failed++;
+      }
+    }
+    return result;
+  }
+
   private lastOthersCheck = 0;
+  private storeRuns = new Map<FarmStore, Promise<unknown>>();
+
+  /**
+   * Runs `fn` alone on this farm's database: a sync, the check of a farm that isn't open, or its
+   * removal never interleave (the background job syncs farms the app may be syncing too).
+   */
+  private exclusive<T>(store: FarmStore, fn: () => Promise<T>): Promise<T> {
+    const previous = this.storeRuns.get(store) ?? Promise.resolve();
+    const run = previous.catch(() => undefined).then(fn);
+    const settled = run.catch(() => undefined);
+    this.storeRuns.set(store, settled);
+    void settled.then(() => {
+      if (this.storeRuns.get(store) === settled) this.storeRuns.delete(store);
+    });
+    return run;
+  }
 
   /**
    * Farms on this device that aren't open: a member removed from one (a vet's former client)
@@ -177,30 +238,38 @@ export class SyncEngine {
     for (const entry of this.farms.device.farms) {
       if (entry.id === current) continue;
       const store = await this.farms.storeFor(entry.id);
-      const snap = store?.getSnapshot();
-      if (!store || snap?.status !== 'ready' || !snap.syncServer) continue;
-      const accounts = accountsOn(this.farms.device, snap.syncServer).filter((a) => snap.users.some((u) => u.account_id === a.user_id));
-      if (!accounts.length) continue;
-      let revoked = 0;
-      let gone = 0;
-      for (const a of accounts) {
-        try {
-          await this.api(snap.syncServer, a.token).getFarm(entry.id);
-        } catch (e) {
-          if (e instanceof ApiError && e.code === 'farm_access_revoked') revoked++;
-          else if (e instanceof ApiError && e.code === 'not_found') gone++;
-          else if (!(e instanceof ApiError)) return;
-        }
-      }
-      if (revoked === accounts.length) await this.farms.removeFarm(entry.id, 'farm_removed');
-      else if (gone === accounts.length) {
-        // Removed from the server by its owner: an owner keeps it here, a member's copy goes.
-        if (snap.users.some((u) => u.account_id && u.access?.role === 'owner')) {
-          await store.detachFromServer();
-          this.farms.notify('farm_offline', entry.name);
-        } else await this.farms.removeFarm(entry.id, 'farm_deleted_online');
+      if (!store) continue;
+      const reached = await this.exclusive(store, () => this.checkFarm(entry, store));
+      if (!reached) return;
+    }
+  }
+
+  /** One farm that isn't open: removed from it, or the farm removed from the server? False when offline. */
+  private async checkFarm(entry: { id: string; name: string }, store: FarmStore): Promise<boolean> {
+    const snap = store.getSnapshot();
+    if (snap.status !== 'ready' || !snap.syncServer) return true;
+    const accounts = accountsOn(this.farms.device, snap.syncServer).filter((a) => snap.users.some((u) => u.account_id === a.user_id));
+    if (!accounts.length) return true;
+    let revoked = 0;
+    let gone = 0;
+    for (const a of accounts) {
+      try {
+        await this.api(snap.syncServer, a.token).getFarm(entry.id);
+      } catch (e) {
+        if (e instanceof ApiError && e.code === 'farm_access_revoked') revoked++;
+        else if (e instanceof ApiError && e.code === 'not_found') gone++;
+        else if (!(e instanceof ApiError)) return false;
       }
     }
+    if (revoked === accounts.length) await this.farms.removeFarm(entry.id, 'farm_removed');
+    else if (gone === accounts.length) {
+      // Removed from the server by its owner: an owner keeps it here, a member's copy goes.
+      if (snap.users.some((u) => u.account_id && u.access?.role === 'owner')) {
+        await store.detachFromServer();
+        this.farms.notify('farm_offline', entry.name);
+      } else await this.farms.removeFarm(entry.id, 'farm_deleted_online');
+    }
+    return true;
   }
 
   private async syncOnce(): Promise<void> {
@@ -213,7 +282,7 @@ export class SyncEngine {
     }
     this.setStatus({ state: 'syncing' });
     try {
-      const waiting = await this.syncStore(store);
+      const waiting = await this.exclusive(store, () => this.syncStore(store));
       this.setStatus({ state: store.getSnapshot().syncServer ? 'idle' : 'off', error: undefined, waiting, last_sync_at: this.now().toISOString() });
     } catch (e) {
       if (e instanceof NetworkError) this.setStatus({ state: 'offline', error: undefined });

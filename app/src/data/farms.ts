@@ -93,6 +93,15 @@ export class FarmsManager {
     }
   }
 
+  /**
+   * For a sync while the app is closed (ADR 0011): reads the device record only. No farm is
+   * shown and no new one is created; the farms synced are opened as the app opens them (the
+   * hidden page runs the same code, so the same migrations).
+   */
+  async loadForBackground(): Promise<void> {
+    this.set({ device: await loadDevice(this.options.files), status: 'ready' });
+  }
+
   private async openStore(dbKey: string, deviceId: string): Promise<FarmStore> {
     let store = this.stores.get(dbKey);
     if (!store) {

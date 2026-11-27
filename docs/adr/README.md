@@ -14,3 +14,4 @@ Short records of decisions contributors will later ask "why is it like this?" ab
 | [0008](0008-tag-ocr-tesseract.md) | Read printed ear tags on the device with Tesseract | Withdrawn |
 | [0009](0009-sync-server.md) | Sync server: protocol, accounts and tenant isolation | Accepted |
 | [0010](0010-client-sync.md) | Client sync: optional connection, accounts on the device, authors and rejected events | Accepted |
+| [0011](0011-background-sync-android.md) | Background sync on Android runs the app's own sync in a hidden web view | Accepted |

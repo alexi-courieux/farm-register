@@ -6,6 +6,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router';
 import wasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
+import { answerBackgroundJob, holdStorageLock, isBackgroundPage, runBackgroundPage } from './data/background-sync';
 import { FarmsManager } from './data/farms';
 import { IndexedDbFileStore } from './data/files';
 import { BUILT_IN_MODULES } from './data/modules';
@@ -36,8 +37,12 @@ window.addEventListener('vite:preloadError', (event) => {
 // Offline on the web: a service worker keeps the app shell. Not in the Android/iOS app, which
 // serves its files itself: there a service worker kept serving the previous version after an
 // update. Builds before 2026-11-26 registered one in the app; remove it and its caches.
+// The hidden page of the Android background sync (ADR 0011) is not the app: no service worker.
+const background = isBackgroundPage();
 if (Capacitor.isNativePlatform()) void dropServiceWorker();
-else if ('serviceWorker' in navigator) window.addEventListener('load', () => void navigator.serviceWorker.register('/sw.js', { scope: '/' }));
+else if (background) {
+  // Synced below, without showing anything.
+} else if ('serviceWorker' in navigator) window.addEventListener('load', () => void navigator.serviceWorker.register('/sw.js', { scope: '/' }));
 
 async function dropServiceWorker(): Promise<void> {
   if (!('serviceWorker' in navigator)) return;
@@ -52,18 +57,26 @@ async function dropServiceWorker(): Promise<void> {
 // The farms on this device, each in its own database, and their sync with a server (ADR 0010).
 const farms = new FarmsManager({ openDb: (data) => openSqlJs(data, wasmUrl), files: new IndexedDbFileStore(), modules: BUILT_IN_MODULES });
 const sync = new SyncEngine(farms);
-// An invitation link (/join#token=…, from the invitation email; ?token= from older emails) opens the join screen.
-const joinToken = window.location.pathname === '/join' ? (new URLSearchParams(window.location.hash.slice(1)).get('token') ?? new URLSearchParams(window.location.search).get('token') ?? undefined) : undefined;
-if (window.location.pathname === '/join') window.history.replaceState(null, '', '/');
-void farms.init(joinToken);
 
-const root = document.getElementById('root');
-if (!root) throw new Error('Missing #root element');
+if (background) void runBackgroundPage(farms, sync);
+else startApp();
 
-createRoot(root).render(
-  <StrictMode>
-    <DeviceProvider farms={farms} sync={sync} loading={<p className="p-8 text-center text-muted-foreground">…</p>}>
-      <RouterProvider router={createBrowserRouter(routes)} />
-    </DeviceProvider>
-  </StrictMode>,
-);
+function startApp(): void {
+  // An invitation link (/join#token=…, from the invitation email; ?token= from older emails) opens the join screen.
+  const joinToken = window.location.pathname === '/join' ? (new URLSearchParams(window.location.hash.slice(1)).get('token') ?? new URLSearchParams(window.location.search).get('token') ?? undefined) : undefined;
+  if (window.location.pathname === '/join') window.history.replaceState(null, '', '/');
+  // On Android, a background sync may be finishing: the farms load once it has (ADR 0011).
+  void holdStorageLock().then(() => farms.init(joinToken));
+  answerBackgroundJob(sync);
+
+  const root = document.getElementById('root');
+  if (!root) throw new Error('Missing #root element');
+
+  createRoot(root).render(
+    <StrictMode>
+      <DeviceProvider farms={farms} sync={sync} loading={<p className="p-8 text-center text-muted-foreground">…</p>}>
+        <RouterProvider router={createBrowserRouter(routes)} />
+      </DeviceProvider>
+    </StrictMode>,
+  );
+}

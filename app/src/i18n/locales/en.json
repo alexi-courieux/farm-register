@@ -808,7 +808,9 @@
     "removeOnlineButton": "Remove the online version",
     "removeOnlineWhat_one": "Nobody can open it online any more. The server keeps it {{count}} day only, for support if this was a mistake, then erases the register, photos and documents, people and invitations.",
     "removeOnlineWhat_other": "Nobody can open it online any more. The server keeps it {{count}} days only, for support if this was a mistake, then erases the register, photos and documents, people and invitations.",
-    "removeOnlineWhatNow": "The server erases everything it holds for this farm: the register, photos and documents, people and invitations."
+    "removeOnlineWhatNow": "The server erases everything it holds for this farm: the register, photos and documents, people and invitations.",
+    "background": "Sync in the background",
+    "backgroundHelp": "When the app is closed, this phone sends what was recorded and fetches what others recorded, about every 30 minutes when it has a connection. For all farms on this phone."
   },
   "members": {
     "title": "People and access",
