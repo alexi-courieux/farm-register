@@ -235,7 +235,11 @@
     "prefilled": "Same as on {{date}}: {{product}}. Change it if needed.",
     "aboutWhat": "About",
     "oneAnimal": "One animal",
-    "oneGroup": "One group"
+    "oneGroup": "One group",
+    "change": "Change",
+    "changeNamed": "Change {{type}} of {{date}}",
+    "changeTitle": "Change this entry",
+    "voidHelp": "Struck out entries stay in the register, with the reason."
   },
   "settings": {
     "title": "Settings",

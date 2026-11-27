@@ -121,7 +121,8 @@ test('phase 2: a goat herd recorded offline', async ({ page, context }) => {
     await expect(page.locator('section', { hasText: 'Family' }).getByRole('link')).toHaveCount(3);
 
     // A fourth kid comes out after the birth was recorded: add it to the same birth.
-    await page.getByRole('link', { name: 'Add a newborn' }).click();
+    await page.getByRole('button', { name: /^Change Birth/ }).click();
+    await page.getByRole('dialog').getByRole('link', { name: 'Add a newborn' }).click();
     await expect(page.getByLabel('What was wrong?')).toHaveValue('A newborn arrived later');
     const rows = page.getByRole('group', { name: 'Newborns' });
     await rows.getByLabel('Sex').last().selectOption({ label: 'Male' });

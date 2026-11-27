@@ -3,6 +3,7 @@
 
 /** History entries: effective events (corrections applied, cancelled ones hidden), newest first. */
 import { effectiveEvents, requiredScope, type AnimalState, type AttachmentRef, type FarmEvent } from '@farm-register/core';
+import { PencilIcon, PlusIcon, StrikethroughIcon } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -73,8 +74,9 @@ export function AttachmentLink({ attachment }: { attachment: AttachmentRef }) {
 }
 
 /**
- * Entries as cards, with what the current profile may do to each: correct it, add a newborn to
- * a birth, or cancel it (with a reason; the entry stays in the log). `showSubjects` names the
+ * Entries as cards. One "Change" button per entry the current profile may change opens the
+ * choices in big labelled buttons: correct it, add a newborn to a birth, or strike it out (with a
+ * reason; the entry stays in the log). `showSubjects` names the
  * animals an entry is about, for lists that mix animals (the farm's History).
  */
 export function EventList({ events, showSubjects = false }: { events: readonly FarmEvent[]; showSubjects?: boolean }) {
@@ -85,8 +87,15 @@ export function EventList({ events, showSubjects = false }: { events: readonly F
   const labels = useLabels();
   const can = useCan();
   const summary = useSummary();
-  const [voiding, setVoiding] = useState<FarmEvent>();
+  // The entry being changed, and whether the farmer chose to strike it out (then a reason is asked).
+  const [changing, setChanging] = useState<FarmEvent>();
+  const [voiding, setVoiding] = useState(false);
   const [reason, setReason] = useState('');
+  const close = () => {
+    setChanging(undefined);
+    setVoiding(false);
+    setReason('');
+  };
 
   const mayChange = (e: FarmEvent) => {
     if (!registry) return false;
@@ -137,52 +146,74 @@ export function EventList({ events, showSubjects = false }: { events: readonly F
                 </div>
               ) : null}
               {mayChange(e) ? (
-                <div className="mt-3 flex flex-wrap gap-3">
-                  <Button asChild variant="outline" className="h-11">
-                    <Link to={`/record?correct=${e.id}`}>{t('record.correct')}</Link>
-                  </Button>
-                  {e.type === 'core.birth' ? (
-                    <Button asChild variant="outline" className="h-11">
-                      <Link to={`/record?correct=${e.id}&add=offspring`}>{t('record.addOffspring')}</Link>
-                    </Button>
-                  ) : null}
-                  <Button variant="outline" className="h-11" onClick={() => setVoiding(e)}>
-                    {t('record.void')}
-                  </Button>
-                </div>
+                <Button variant="outline" className="mt-3 h-12 gap-2" onClick={() => setChanging(e)} aria-label={t('record.changeNamed', { type: labels.eventType(e.type), date: labels.date(e.occurred_at) })}>
+                  <PencilIcon aria-hidden="true" className="size-5" />
+                  {t('record.change')}
+                </Button>
               ) : null}
             </li>
           );
         })}
       </ol>
 
-      <Dialog open={!!voiding} onOpenChange={(open) => !open && setVoiding(undefined)}>
+      <Dialog open={!!changing} onOpenChange={(open) => !open && close()}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t('record.voidTitle')}</DialogTitle>
-            <DialogDescription>{voiding ? `${labels.eventType(voiding.type)} · ${labels.date(voiding.occurred_at)}` : ''}</DialogDescription>
+            <DialogTitle>{voiding ? t('record.voidTitle') : t('record.changeTitle')}</DialogTitle>
+            <DialogDescription>{changing ? `${labels.eventType(changing.type)} · ${labels.date(changing.occurred_at)}` : ''}</DialogDescription>
           </DialogHeader>
-          <Field label={t('record.voidReason')} htmlFor="void-reason" required>
-            <ReasonChips onPick={setReason} />
-            <Textarea id="void-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={2} className="text-base" />
-          </Field>
-          <DialogFooter>
-            <Button variant="outline" className="h-12" onClick={() => setVoiding(undefined)}>
-              {t('record.keep')}
-            </Button>
-            <Button
-              variant="destructive"
-              className="h-12"
-              disabled={!reason.trim()}
-              onClick={async () => {
-                if (voiding) await store.voidEvent(voiding, reason.trim());
-                setVoiding(undefined);
-                setReason('');
-              }}
-            >
-              {t('record.voidConfirm')}
-            </Button>
-          </DialogFooter>
+          {changing && !voiding ? (
+            <div className="grid gap-3">
+              <Button asChild variant="outline" className="h-14 justify-start gap-3 text-base">
+                <Link to={`/record?correct=${changing.id}`}>
+                  <PencilIcon aria-hidden="true" className="size-5" />
+                  {t('record.correct')}
+                </Link>
+              </Button>
+              {changing.type === 'core.birth' ? (
+                <Button asChild variant="outline" className="h-14 justify-start gap-3 text-base">
+                  <Link to={`/record?correct=${changing.id}&add=offspring`}>
+                    <PlusIcon aria-hidden="true" className="size-5" />
+                    {t('record.addOffspring')}
+                  </Link>
+                </Button>
+              ) : null}
+              {/* Struck out, not deleted: the entry stays in the register with the reason. */}
+              <Button variant="outline" className="h-14 justify-start gap-3 text-base text-destructive" onClick={() => setVoiding(true)}>
+                <StrikethroughIcon aria-hidden="true" className="size-5" />
+                {t('record.void')}
+              </Button>
+              <p className="text-sm text-muted-foreground">{t('record.voidHelp')}</p>
+              <DialogFooter>
+                <Button variant="outline" className="h-12" onClick={close}>
+                  {t('common.cancel')}
+                </Button>
+              </DialogFooter>
+            </div>
+          ) : (
+            <>
+              <Field label={t('record.voidReason')} htmlFor="void-reason" required>
+                <ReasonChips onPick={setReason} />
+                <Textarea id="void-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={2} className="text-base" />
+              </Field>
+              <DialogFooter>
+                <Button variant="outline" className="h-12" onClick={close}>
+                  {t('record.keep')}
+                </Button>
+                <Button
+                  variant="destructive"
+                  className="h-12"
+                  disabled={!reason.trim()}
+                  onClick={async () => {
+                    if (changing) await store.voidEvent(changing, reason.trim());
+                    close();
+                  }}
+                >
+                  {t('record.voidConfirm')}
+                </Button>
+              </DialogFooter>
+            </>
+          )}
         </DialogContent>
       </Dialog>
     </>

@@ -235,7 +235,11 @@
     "prefilled": "Comme le {{date}} : {{product}}. Modifiez si besoin.",
     "aboutWhat": "Concerne",
     "oneAnimal": "Un animal",
-    "oneGroup": "Un lot"
+    "oneGroup": "Un lot",
+    "change": "Modifier",
+    "changeNamed": "Modifier {{type}} du {{date}}",
+    "changeTitle": "Modifier cette saisie",
+    "voidHelp": "Une saisie retirée reste dans le registre, avec la raison."
   },
   "settings": {
     "title": "Réglages",

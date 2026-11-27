@@ -121,7 +121,8 @@ test('phase 3: find animals and record a run of them', async ({ page }) => {
 
   await test.step('one tap gives the reason for a strike-out', async () => {
     await openAnimal(page, 'Blanchette');
-    await page.getByRole('button', { name: 'Strike out' }).first().click();
+    await page.getByRole('button', { name: /^Change / }).first().click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Strike out' }).click();
     await page.getByRole('button', { name: 'Typing error' }).click();
     await expect(page.getByLabel('Why strike it out?')).toHaveValue('Typing error');
   });
