@@ -931,5 +931,12 @@
     "to": "Au",
     "fromDate": "Depuis le {{date}}",
     "toDate": "Jusqu'au {{date}}"
+  },
+  "tabs": {
+    "elsewhereTitle": "Farm Register est ouvert dans un autre onglet",
+    "elsewhereText": "Un seul onglet à la fois peut utiliser le registre, pour que rien de ce qui est noté dans l'un ne soit perdu par l'autre.",
+    "handedOverTitle": "Farm Register est maintenant ouvert dans un autre onglet",
+    "handedOverText": "Cet onglet s'est arrêté pour que l'autre puisse noter sans risque. Tout ce qui a été noté ici est enregistré.",
+    "useHere": "Utiliser ici"
   }
 }

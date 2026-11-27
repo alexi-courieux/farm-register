@@ -36,4 +36,9 @@ A periodic Android **WorkManager** job (every 30 minutes, network required, not 
 - Every page that opens the databases on Android must hold the storage lock first (`holdStorageLock`). New entry points must keep to this.
 - `DebugBackgroundSyncReceiver` (debug builds only, guarded by the `DUMP` permission that only the adb shell holds) starts a run on demand. `node e2e-android/background.mjs` checks the switch, a run with the app in memory, a run with the app closed, and that the app opens afterwards.
 - Each run loads the app's code in a web view: a few seconds of CPU every 30 minutes or more, only with a network and enough battery.
-- On the web, two tabs still don't coordinate (as before). The lock is only taken on Android, where the hidden page exists.
+- **Browser tabs use the same lock** (`app/src/data/storage-lock.ts`, added the same day). A second tab doesn't wait: it says the register is open in another tab and offers "Use it here".
+  - On "Use it here", the first tab is asked over a BroadcastChannel. It stops every write (`IndexedDbFileStore.freeze`), hands the lock over and says so.
+  - A tab that doesn't answer within 5 s has the lock stolen, and stops as soon as it learns of it.
+  - Closing the tab that has the register hands it to the waiting one.
+  - Before this, two tabs could overwrite each other's saves.
+- **Testing a run on demand.** `DebugBackgroundSyncReceiver` queues an *expedited* job, so it goes through JobScheduler like the periodic job. Work run only inside the app's process can be frozen by Android 14+ while the app is cached.

@@ -931,5 +931,12 @@
     "to": "To",
     "fromDate": "From {{date}}",
     "toDate": "Until {{date}}"
+  },
+  "tabs": {
+    "elsewhereTitle": "Farm Register is open in another tab",
+    "elsewhereText": "Only one tab can use the register at a time, so nothing recorded in one is lost by the other.",
+    "handedOverTitle": "Farm Register is now open in another tab",
+    "handedOverText": "This tab stopped so the other one can record safely. Everything recorded here is saved.",
+    "useHere": "Use it here"
   }
 }

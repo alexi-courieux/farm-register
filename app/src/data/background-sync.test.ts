@@ -3,11 +3,12 @@
 
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { runBackgroundPage, STORAGE_LOCK } from './background-sync.ts';
+import { runBackgroundPage } from './background-sync.ts';
 import { FarmsManager } from './farms.ts';
 import { MemoryFileStore } from './files.ts';
 import { BUILT_IN_MODULES } from './modules.ts';
 import { openSqlJs } from './sql.ts';
+import { STORAGE_LOCK } from './storage-lock.ts';
 import { SyncEngine } from './sync.ts';
 
 const SERVER = 'https://farm.example';

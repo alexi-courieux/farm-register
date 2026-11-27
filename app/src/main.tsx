@@ -6,17 +6,19 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router';
 import wasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
-import { answerBackgroundJob, holdStorageLock, isBackgroundPage, runBackgroundPage } from './data/background-sync';
+import { answerBackgroundJob, isBackgroundPage, runBackgroundPage } from './data/background-sync';
 import { FarmsManager } from './data/farms';
 import { IndexedDbFileStore } from './data/files';
 import { BUILT_IN_MODULES } from './data/modules';
 import { openSqlJs } from './data/sql';
+import { StorageLock } from './data/storage-lock';
 import { DeviceProvider } from './data/sync-context';
 import { SyncEngine } from './data/sync';
 import './i18n';
 import { registerModuleStrings } from './i18n/modules';
 import './index.css';
 import { routes } from './routes';
+import { StorageGate } from './shell/StorageGate';
 
 registerModuleStrings(BUILT_IN_MODULES);
 
@@ -55,7 +57,8 @@ async function dropServiceWorker(): Promise<void> {
 }
 
 // The farms on this device, each in its own database, and their sync with a server (ADR 0010).
-const farms = new FarmsManager({ openDb: (data) => openSqlJs(data, wasmUrl), files: new IndexedDbFileStore(), modules: BUILT_IN_MODULES });
+const files = new IndexedDbFileStore();
+const farms = new FarmsManager({ openDb: (data) => openSqlJs(data, wasmUrl), files, modules: BUILT_IN_MODULES });
 const sync = new SyncEngine(farms);
 
 if (background) void runBackgroundPage(farms, sync);
@@ -65,8 +68,11 @@ function startApp(): void {
   // An invitation link (/join#token=…, from the invitation email; ?token= from older emails) opens the join screen.
   const joinToken = window.location.pathname === '/join' ? (new URLSearchParams(window.location.hash.slice(1)).get('token') ?? new URLSearchParams(window.location.search).get('token') ?? undefined) : undefined;
   if (window.location.pathname === '/join') window.history.replaceState(null, '', '/');
-  // On Android, a background sync may be finishing: the farms load once it has (ADR 0011).
-  void holdStorageLock().then(() => farms.init(joinToken));
+  // One page at a time on the storage (ADR 0011): the farms load once this page has it. On
+  // Android a background sync may be finishing; in a browser another tab may have the register.
+  const lock = new StorageLock({ wait: Capacitor.isNativePlatform(), onRelease: () => files.freeze() });
+  void lock.start();
+  void lock.whenHeld().then(() => farms.init(joinToken));
   answerBackgroundJob(sync);
 
   const root = document.getElementById('root');
@@ -74,9 +80,11 @@ function startApp(): void {
 
   createRoot(root).render(
     <StrictMode>
-      <DeviceProvider farms={farms} sync={sync} loading={<p className="p-8 text-center text-muted-foreground">…</p>}>
-        <RouterProvider router={createBrowserRouter(routes)} />
-      </DeviceProvider>
+      <StorageGate lock={lock}>
+        <DeviceProvider farms={farms} sync={sync} loading={<p className="p-8 text-center text-muted-foreground">…</p>}>
+          <RouterProvider router={createBrowserRouter(routes)} />
+        </DeviceProvider>
+      </StorageGate>
     </StrictMode>,
   );
 }
