@@ -6,7 +6,9 @@
  * the offer to save a new farm online). An
  * invitation link (/join?token=…) opens the join screen in a new farm database (main.tsx).
  */
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
 import { Notice } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { useCan, useFarm } from '@/data/farm-context';
@@ -54,6 +56,17 @@ export function AppGate() {
   const { t } = useTranslation();
   const { status, error, currentUser } = useFarm();
   const { invitation } = useFarms();
+  const navigate = useNavigate();
+  // A farm just set up, joined or restored opens on its home page, not on the page "Add a farm"
+  // was chosen from (Settings).
+  const wasSetup = useRef(false);
+  useEffect(() => {
+    if (status === 'needs_setup') wasSetup.current = true;
+    else if (status === 'ready' && wasSetup.current) {
+      wasSetup.current = false;
+      void navigate('/', { replace: true });
+    }
+  }, [status, navigate]);
 
   if (status === 'loading') return <p className="p-8 text-center text-muted-foreground">{t('app.loading')}</p>;
   if (status === 'error') {

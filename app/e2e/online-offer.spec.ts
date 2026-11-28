@@ -7,7 +7,7 @@
  * goes straight to the farm (every other test).
  */
 import { expect, test, type Page } from '@playwright/test';
-import { go } from './helpers';
+import { go, setUpGoatFarm } from './helpers';
 
 /** The app's own origin answers as a farm server (as the self-hosted image does). */
 async function fakeServer(page: Page, signup: 'open' | 'invite'): Promise<() => number> {
@@ -49,4 +49,17 @@ test('a server that only takes invited people offers nothing', async ({ page }) 
   await setUp(page, await fakeServer(page, 'invite'));
   await expect(page.getByRole('heading', { name: 'La Chèvrerie' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Save your register online' })).toBeHidden();
+});
+
+test('a farm added from the settings opens on its home page', async ({ page }) => {
+  await setUpGoatFarm(page, 'Premier');
+  await go(page, 'Settings');
+  await page.getByRole('button', { name: 'Add a farm' }).click();
+  await expect(page.getByRole('button', { name: 'Back to my farm' })).toBeVisible();
+  await page.getByLabel('Farm name').fill('Second');
+  await page.getByRole('checkbox', { name: 'Goat' }).check();
+  await page.getByLabel('Your name').fill('Alex');
+  await page.getByRole('button', { name: 'Start' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Second' })).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
 });
