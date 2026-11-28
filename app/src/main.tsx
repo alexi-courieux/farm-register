@@ -10,6 +10,7 @@ import { answerBackgroundJob, isBackgroundPage, runBackgroundPage } from './data
 import { FarmsManager } from './data/farms';
 import { IndexedDbFileStore } from './data/files';
 import { BUILT_IN_MODULES } from './data/modules';
+import { deviceSecrets } from './data/secrets';
 import { openSqlJs } from './data/sql';
 import { StorageLock } from './data/storage-lock';
 import { DeviceProvider } from './data/sync-context';
@@ -60,7 +61,8 @@ async function dropServiceWorker(): Promise<void> {
 
 // The farms on this device, each in its own database, and their sync with a server (ADR 0010).
 const files = new IndexedDbFileStore();
-const farms = new FarmsManager({ openDb: (data) => openSqlJs(data, wasmUrl), files, modules: BUILT_IN_MODULES });
+// Account tokens in the Android Keystore (ADR 0014); in a browser, in the device record.
+const farms = new FarmsManager({ openDb: (data) => openSqlJs(data, wasmUrl), files, modules: BUILT_IN_MODULES, secrets: deviceSecrets(background) });
 const sync = new SyncEngine(farms);
 
 if (background) void runBackgroundPage(farms, sync);

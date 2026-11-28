@@ -7,6 +7,7 @@
  */
 import { uuidv7 } from '@farm-register/core';
 import type { ModuleManifest } from '@farm-register/module-sdk';
+import type { SecretStore } from './secrets.ts';
 import { loadDevice, saveDevice, type Account, type DeviceRecord, type FarmEntry, type OnlineOffer } from './device.ts';
 import { FarmStore } from './farm-store.ts';
 import type { FileStore } from './files.ts';
@@ -35,6 +36,8 @@ export interface FarmsManagerOptions {
   files: FileStore;
   modules: readonly ModuleManifest[];
   now?: () => Date;
+  /** Where account tokens are kept, if the device has a secure store (Android, ADR 0014). */
+  secrets?: SecretStore;
 }
 
 const LEGACY_DB_KEY = 'db';
@@ -71,7 +74,7 @@ export class FarmsManager {
   async init(invitation?: string): Promise<void> {
     try {
       const saved = await this.options.files.get('device');
-      const device = await loadDevice(this.options.files);
+      const device = await loadDevice(this.options.files, undefined, this.options.secrets);
       // A device set up before Phase 6 has one farm in the `db` key, with its own device id.
       if (!device.farms.length && (await this.options.files.get(LEGACY_DB_KEY)) instanceof Uint8Array) {
         const legacy = await this.openStore(LEGACY_DB_KEY, device.device_id);
@@ -82,8 +85,8 @@ export class FarmsManager {
           device.current_farm = farm.id;
         }
       }
-      await saveDevice(this.options.files, device);
       this.set({ device });
+      await this.writeDevice();
       const entry = device.farms.find((f) => f.id === device.current_farm) ?? device.farms[0];
       if (entry) await this.show(entry);
       if (!entry || invitation) await this.startNew();
@@ -99,7 +102,7 @@ export class FarmsManager {
    * hidden page runs the same code, so the same migrations).
    */
   async loadForBackground(): Promise<void> {
-    this.set({ device: await loadDevice(this.options.files), status: 'ready' });
+    this.set({ device: await loadDevice(this.options.files, undefined, this.options.secrets), status: 'ready' });
   }
 
   private async openStore(dbKey: string, deviceId: string): Promise<FarmStore> {
@@ -137,7 +140,19 @@ export class FarmsManager {
 
   async saveDevice(device: DeviceRecord): Promise<void> {
     this.set({ device });
-    await saveDevice(this.options.files, device);
+    await this.writeDevice();
+  }
+
+  private writing: Promise<void> = Promise.resolve();
+
+  /**
+   * Writes the device record as it is now, one write at a time: with a secure store a write is
+   * several steps, and an older write must never remove a token a newer one just added.
+   */
+  private writeDevice(): Promise<void> {
+    const run = this.writing.catch(() => undefined).then(() => saveDevice(this.options.files, this.device, this.options.secrets));
+    this.writing = run;
+    return run;
   }
 
   /** The database of a farm of this device, opened if needed (without showing it). */
@@ -211,7 +226,8 @@ export class FarmsManager {
   async markSignedOut(server: string, userId: string): Promise<void> {
     const marks = (this.device.signed_out ?? []).filter((m) => !(m.server === server && m.user_id === userId));
     const accounts = this.device.accounts.filter((a) => !(a.server === server && a.user_id === userId));
-    await this.saveDevice({ ...this.device, accounts, signed_out: [...marks, { server, user_id: userId }] });
+    const unreadable = this.device.unreadable_accounts?.filter((a) => !(a.server === server && a.user_id === userId));
+    await this.saveDevice({ ...this.device, accounts, ...(unreadable ? { unreadable_accounts: unreadable } : {}), signed_out: [...marks, { server, user_id: userId }] });
   }
 
   async clearSignedOut(server: string, userId: string): Promise<void> {
@@ -221,6 +237,8 @@ export class FarmsManager {
   }
 
   async removeAccount(server: string, userId: string): Promise<void> {
-    await this.saveDevice({ ...this.device, accounts: this.device.accounts.filter((a) => !(a.server === server && a.user_id === userId)) });
+    const gone = (a: { server: string; user_id: string }) => a.server === server && a.user_id === userId;
+    const unreadable = this.device.unreadable_accounts?.filter((a) => !gone(a));
+    await this.saveDevice({ ...this.device, accounts: this.device.accounts.filter((a) => !gone(a)), ...(unreadable ? { unreadable_accounts: unreadable } : {}) });
   }
 }

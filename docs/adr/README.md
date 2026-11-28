@@ -17,3 +17,4 @@ Short records of decisions contributors will later ask "why is it like this?" ab
 | [0011](0011-background-sync-android.md) | Background sync on Android runs the app's own sync in a hidden web view | Accepted |
 | [0012](0012-farm-wide-reminder-marks.md) | Reminders marked done for the whole farm, as entries in the log | Accepted |
 | [0013](0013-online-save-at-farm-creation.md) | Offer the online save at farm creation | Accepted |
+| [0014](0014-account-tokens-android-keystore.md) | Account tokens kept with an Android Keystore key | Accepted |

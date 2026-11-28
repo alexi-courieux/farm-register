@@ -9,5 +9,8 @@
     "SystemBars": {
       "initialViewportFitValueHint": "cover"
     }
+  },
+  "android": {
+    "loggingBehavior": "none"
   }
 }

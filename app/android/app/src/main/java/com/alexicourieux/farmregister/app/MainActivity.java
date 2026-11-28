@@ -12,6 +12,7 @@ public class MainActivity extends BridgeActivity {
         // A sync running in the hidden page stops before the app opens the same databases (ADR 0011).
         BackgroundSync.stopHidden();
         registerPlugin(BackgroundSyncPlugin.class);
+        registerPlugin(SecureTokensPlugin.class);
         super.onCreate(savedInstanceState);
         BackgroundSync.activityCreated(this);
         BackgroundSync.applySchedule(this);

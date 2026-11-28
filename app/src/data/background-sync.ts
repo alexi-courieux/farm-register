@@ -58,7 +58,10 @@ export async function runBackgroundPage(farms: FarmsManager, sync: SyncEngine, l
     return { status: 'done', ...(await sync.syncAllFarms()) };
   };
   let result: BackgroundResult;
+  const channel = (globalThis as { FarmRegisterBackground?: unknown }).FarmRegisterBackground;
   try {
+    // Without its channel it can neither reach the account tokens (ADR 0014) nor report: it doesn't sync.
+    if (!channel) return { status: 'busy' };
     // Without Web Locks (a very old system WebView) it can't know the app is away: it doesn't sync.
     result = locks ? await locks.request(STORAGE_LOCK, { ifAvailable: true }, (lock) => (lock ? work() : { status: 'busy' as const })) : { status: 'busy' };
   } catch {

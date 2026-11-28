@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 // @vitest-environment node
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runBackgroundPage } from './background-sync.ts';
 import { FarmsManager } from './farms.ts';
 import { MemoryFileStore } from './files.ts';
@@ -48,7 +48,25 @@ function locks(held = false): LockManager {
   } as unknown as LockManager;
 }
 
+/** The report channel the job opens for the hidden page (BackgroundSync.java). */
+const g = globalThis as { FarmRegisterBackground?: { postMessage(message: string): void } };
+
 describe('background sync (ADR 0011)', () => {
+  beforeEach(() => {
+    g.FarmRegisterBackground = { postMessage: () => undefined };
+  });
+  afterEach(() => {
+    delete g.FarmRegisterBackground;
+  });
+
+  it('does nothing without its channel: it could neither reach the tokens nor report', async () => {
+    const { files } = await device();
+    delete g.FarmRegisterBackground;
+    const page = hiddenPage(files);
+    expect(await runBackgroundPage(page.farms, page.sync, locks())).toEqual({ status: 'busy' });
+    expect(page.farms.getSnapshot().status).toBe('loading');
+  });
+
   it('counts only farms on a server, and keeps unsent entries when the server is out of reach', async () => {
     const { files, farmId } = await device();
     const page = hiddenPage(files);

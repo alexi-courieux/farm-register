@@ -18,6 +18,7 @@
     "android:smoke": "node e2e-android/smoke.mjs",
     "android:bench": "node e2e-android/bench.mjs",
     "android:background": "node e2e-android/background.mjs",
+    "android:tokens": "node e2e-android/secure-tokens.mjs",
     "icons": "node scripts/icons.mjs"
   },
   "dependencies": {

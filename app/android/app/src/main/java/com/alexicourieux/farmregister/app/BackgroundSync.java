@@ -18,6 +18,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.webkit.JavaScriptReplyProxy;
 import androidx.webkit.WebViewAssetLoader;
 import androidx.webkit.WebViewClientCompat;
 import androidx.webkit.WebViewCompat;
@@ -215,12 +216,55 @@ public final class BackgroundSync {
             Collections.singleton(ORIGIN),
             (v, message, origin, isMainFrame, reply) -> {
                 String data = message.getData();
-                if (isMainFrame && data != null) reportDone(data);
+                if (!isMainFrame || data == null) return;
+                if (data.contains("\"secrets.")) answerSecrets(context, v, data, reply);
+                else reportDone(data);
             }
         );
         hidden = view;
         Log.i(TAG, "hidden page started");
         view.loadUrl(ORIGIN + "/?background-sync=" + run);
+    }
+
+    /**
+     * The hidden page's access to the account tokens (ADR 0014): it has no Capacitor bridge, so it
+     * asks over the channel opened for the app's own origin. Off the main thread; answered on it.
+     */
+    private static void answerSecrets(Context context, WebView page, String request, JavaScriptReplyProxy reply) {
+        Handler main = new Handler(Looper.getMainLooper());
+        new Thread(() -> {
+            JSONObject answer = new JSONObject();
+            String type = "?";
+            try {
+                JSONObject r = new JSONObject(request);
+                type = r.optString("type");
+                // The page matches each answer to its request.
+                answer.put("id", r.optString("id"));
+                if ("secrets.getAll".equals(type)) {
+                    answer.put("values", new JSONObject(SecureTokens.all(context)));
+                } else if ("secrets.set".equals(type) && r.has("key") && r.has("value")) {
+                    SecureTokens.put(context, r.getString("key"), r.getString("value"));
+                } else if ("secrets.remove".equals(type) && r.has("key")) {
+                    SecureTokens.remove(context, r.getString("key"));
+                } else {
+                    throw new IllegalArgumentException("unknown request");
+                }
+                answer.put("ok", true);
+            } catch (Exception e) {
+                try {
+                    answer.put("ok", false);
+                } catch (JSONException ignored) {
+                    // A literal key: can't fail.
+                }
+            }
+            // The request's type only: never a key or a value.
+            Log.i(TAG, "secure store: " + type + (answer.optBoolean("ok") ? "" : " refused"));
+            String text = answer.toString();
+            main.post(() -> {
+                // Only to the page that asked, if it is still the hidden page.
+                if (hidden == page) reply.postMessage(text);
+            });
+        }).start();
     }
 
     /** The app's files (assets/public), served as Capacitor serves them: index.html for any page. */
