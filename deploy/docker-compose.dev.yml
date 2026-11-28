@@ -6,7 +6,8 @@
 # See docs/development.md.
 #
 # Mailpit catches every email the server sends (nothing leaves this computer) and shows them,
-# HTML and plain text, at http://localhost:8025.
+# HTML and plain text, at http://localhost:8025. pgweb browses the database, read-only, at
+# http://localhost:8081.
 
 services:
   server:
@@ -30,3 +31,20 @@ services:
     ports:
       # The web page, on this computer only. SMTP (1025) is reachable only from the server.
       - "127.0.0.1:${FARM_MAILPIT_PORT:-8025}:8025"
+
+  # pgweb browses the database at http://localhost:8081. Read-only: the event log is a legal
+  # record that is never edited (the app records corrections as new events), so changes go
+  # through the app or the API, not here.
+  pgweb:
+    image: sosedoff/pgweb:0.17.0
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    command:
+      - --url=postgres://farm_register:${POSTGRES_PASSWORD}@db:5432/farm_register?sslmode=disable
+      - --readonly
+      - --lock-session
+      - --no-ssh
+    ports:
+      - "127.0.0.1:${FARM_PGWEB_PORT:-8081}:8081"
