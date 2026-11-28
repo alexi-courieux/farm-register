@@ -80,7 +80,7 @@ Start the Docker stack as above, then:
 pnpm dev    # http://localhost:5173
 ```
 
-In the app, go to **Settings → Server and sharing** and use `http://localhost:8080` as the server address. Under "Advanced", the app suggests `VITE_SERVER_URL`. To have it suggest your local server, put `VITE_SERVER_URL=http://localhost:8080` in `app/.env.local`, which is git-ignored. Don't change `app/.env`.
+In the app, go to **Settings → Server and sharing** and use `http://localhost:8080` as the server address. Under "Advanced", the app suggests `VITE_SERVER_URL`. To have it suggest your local server, put `VITE_SERVER_URL=http://localhost:8080` in `app/.env.development.local`, which is git-ignored and read only by `pnpm dev`. Don't use `app/.env.local` for this: `vite build`, and so the APK, reads it too, and a phone's `localhost` is the phone itself. Don't change `app/.env`.
 
 The server answers `/v1/` requests from any origin, so no proxy is needed.
 
