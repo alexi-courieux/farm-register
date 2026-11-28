@@ -158,7 +158,9 @@ func (c *client) do(method, path string, body any) response {
 	return c.h.request(method, path, c.token, body, "")
 }
 
-var codePattern = regexp.MustCompile(`\b(\d{8})\b`)
+// codePattern finds a code as emails show it, in groups of four digits ("1234 5678"); the
+// server takes it with or without the space.
+var codePattern = regexp.MustCompile(`\b\d{4} \d{4}\b`)
 
 // waitMail waits for an email to arrive after the efore ones (codes are sent in the background).
 func (h *harness) waitMail(to string, before int) (mail.Message, bool) {

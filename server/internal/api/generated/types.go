@@ -49,6 +49,24 @@ func (e EmailStartRequestLanguage) Valid() bool {
 	}
 }
 
+// Defines values for EmailStartRequestPurpose.
+const (
+	SignIn        EmailStartRequestPurpose = "sign_in"
+	SignOutDevice EmailStartRequestPurpose = "sign_out_device"
+)
+
+// Valid indicates whether the value is a known member of the EmailStartRequestPurpose enum.
+func (e EmailStartRequestPurpose) Valid() bool {
+	switch e {
+	case SignIn:
+		return true
+	case SignOutDevice:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PushResultStatus.
 const (
 	Accepted  PushResultStatus = "accepted"
@@ -230,10 +248,16 @@ type EmailStartRequest struct {
 
 	// Language Language of the email.
 	Language *EmailStartRequestLanguage `json:"language,omitempty"`
+
+	// Purpose What the code is for. sign_in (the default) for /v1/auth/email/verify; sign_out_device for DELETE /v1/me/devices/{deviceId}, sent only to an existing account, with its own email. A code works only for its purpose.
+	Purpose *EmailStartRequestPurpose `json:"purpose,omitempty"`
 }
 
 // EmailStartRequestLanguage Language of the email.
 type EmailStartRequestLanguage string
+
+// EmailStartRequestPurpose What the code is for. sign_in (the default) for /v1/auth/email/verify; sign_out_device for DELETE /v1/me/devices/{deviceId}, sent only to an existing account, with its own email. A code works only for its purpose.
+type EmailStartRequestPurpose string
 
 // EmailStartResponse defines model for EmailStartResponse.
 type EmailStartResponse struct {

@@ -84,7 +84,7 @@ func dropDatabase(ctx context.Context, adminURL, dbURL string) {
 }
 
 var (
-	codePattern  = regexp.MustCompile(`\b(\d{8})\b`)
+	codePattern  = regexp.MustCompile(`\b(\d{4}) (\d{4})\b`) // "1234 5678", as emails show codes
 	tokenPattern = regexp.MustCompile(`token=([A-Za-z0-9_%\-]+)`)
 )
 
@@ -153,7 +153,7 @@ func run(log *slog.Logger) error {
 		}
 		res := map[string]any{"to": m.To, "subject": m.Subject, "count": captured.Count(to)}
 		if c := codePattern.FindStringSubmatch(m.Body); c != nil {
-			res["code"] = c[1]
+			res["code"] = c[1] + c[2]
 		}
 		if t := tokenPattern.FindStringSubmatch(m.Body); t != nil {
 			res["invitation"] = t[1]

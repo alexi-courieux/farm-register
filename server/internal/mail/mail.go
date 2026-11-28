@@ -1,16 +1,21 @@
 // SPDX-FileCopyrightText: Farm Register contributors
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Package mail sends the server's few emails: sign-in codes and invitations, in English or French.
+// Package mail sends the server's few emails (sign-in and sign-out codes, the device sign-out
+// notice, invitations) in English or French, as plain text and as HTML styled like the app.
 package mail
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"mime"
+	"mime/multipart"
+	"mime/quotedprintable"
 	"net"
 	netmail "net/mail"
 	"net/smtp"
@@ -24,69 +29,15 @@ import (
 type Message struct {
 	To      string
 	Subject string
-	Body    string
+	// Body is the plain-text part; HTML the same words styled like the app (see templates.go).
+	Body string
+	HTML string
 }
 
 type Mailer interface {
 	Send(ctx context.Context, m Message) error
 	// Enabled reports whether mail actually leaves the server.
 	Enabled() bool
-}
-
-// --- Texts ----------------------------------------------------------------------
-
-func lang(l string) string {
-	if l == "fr" {
-		return "fr"
-	}
-	return "en"
-}
-
-// SignInCode is the email with a sign-in code.
-func SignInCode(to, language, code string) Message {
-	if lang(language) == "fr" {
-		return Message{To: to, Subject: "Votre code de connexion : " + code, Body: fmt.Sprintf(
-			"Bonjour,\n\nVotre code pour vous connecter à Farm Register : %s\n\nIl est valable 15 minutes. Si vous n'avez rien demandé, ignorez ce message.\n", code)}
-	}
-	return Message{To: to, Subject: "Your sign-in code: " + code, Body: fmt.Sprintf(
-		"Hello,\n\nYour code to sign in to Farm Register: %s\n\nIt is valid for 15 minutes. If you didn't ask for it, ignore this email.\n", code)}
-}
-
-// DeviceSignedOut tells a person that one of their devices was signed out from another one.
-func DeviceSignedOut(to, language, device, from string) Message {
-	if lang(language) == "fr" {
-		return Message{To: to, Subject: "Un appareil a été déconnecté de votre compte", Body: fmt.Sprintf(
-			"Bonjour,\n\nL'appareil « %s » a été déconnecté de votre compte Farm Register depuis « %s ». À sa prochaine connexion, il supprimera les élevages qu'il avait par ce compte.\n\nSi ce n'est pas vous, connectez-vous sur un autre appareil, déconnectez les appareils que vous ne reconnaissez pas, et prévenez l'exploitant de vos élevages.\n", device, from)}
-	}
-	return Message{To: to, Subject: "A device was signed out of your account", Body: fmt.Sprintf(
-		"Hello,\n\nThe device %q was signed out of your Farm Register account from %q. When it next connects, it will delete the farms it held through this account.\n\nIf this wasn't you, sign in on another device, sign out the devices you don't recognise, and tell the owners of your farms.\n", device, from)}
-}
-
-// Invitation is the email inviting someone to a farm.
-func Invitation(to, language, farmName, inviter, token, publicURL string) Message {
-	link := ""
-	if publicURL != "" {
-		// In the fragment: browsers never send it, so it stays out of proxy and server logs.
-		link = publicURL + "/join#token=" + url.QueryEscape(token)
-	}
-	if lang(language) == "fr" {
-		body := fmt.Sprintf("Bonjour,\n\n%s vous invite à rejoindre l'élevage « %s » sur Farm Register.\n\n", inviter, farmName)
-		if link != "" {
-			body += "Pour accepter : " + link + "\n\nOu, dans l'application, "
-		} else {
-			body += "Dans l'application, "
-		}
-		body += "choisissez « Rejoindre un élevage » et saisissez ce code d'invitation :\n" + token + "\n\nL'invitation expire dans quelques jours.\n"
-		return Message{To: to, Subject: "Invitation à rejoindre « " + farmName + " »", Body: body}
-	}
-	body := fmt.Sprintf("Hello,\n\n%s invites you to join the farm \"%s\" on Farm Register.\n\n", inviter, farmName)
-	if link != "" {
-		body += "To accept: " + link + "\n\nOr, in the app, "
-	} else {
-		body += "In the app, "
-	}
-	body += "choose \"Join a farm\" and enter this invitation code:\n" + token + "\n\nThe invitation expires in a few days.\n"
-	return Message{To: to, Subject: "Invitation to join \"" + farmName + "\"", Body: body}
 }
 
 // --- Senders --------------------------------------------------------------------
@@ -167,23 +118,48 @@ func (s *SMTP) Send(ctx context.Context, m Message) error {
 	if err != nil {
 		return step("data", err)
 	}
-	headers := []string{
-		"From: " + s.From.String(),
-		"To: " + m.To,
-		"Subject: " + mime.QEncoding.Encode("utf-8", m.Subject),
-		"Date: " + time.Now().Format(time.RFC1123Z),
-		"MIME-Version: 1.0",
-		"Content-Type: text/plain; charset=utf-8",
-		"Content-Transfer-Encoding: 8bit",
-	}
-	body := strings.ReplaceAll(m.Body, "\n", "\r\n")
-	if _, err := w.Write([]byte(strings.Join(headers, "\r\n") + "\r\n\r\n" + body)); err != nil {
+	headers := "From: " + s.From.String() + "\r\n" +
+		"To: " + m.To + "\r\n" +
+		"Subject: " + mime.QEncoding.Encode("utf-8", m.Subject) + "\r\n" +
+		"Date: " + time.Now().Format(time.RFC1123Z) + "\r\n"
+	if _, err := w.Write(append([]byte(headers), mimeBody(m)...)); err != nil {
 		return step("data", err)
 	}
 	if err := w.Close(); err != nil {
 		return step("data", err)
 	}
 	return c.Quit()
+}
+
+// mimeBody is the MIME-Version header onwards: the text part alone, or text and HTML as
+// alternatives (clients show the last one they can). Quoted-printable keeps every line under
+// SMTP's length limit.
+func mimeBody(m Message) []byte {
+	var b bytes.Buffer
+	b.WriteString("MIME-Version: 1.0\r\n")
+	if m.HTML == "" {
+		b.WriteString("Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n")
+		writeQP(&b, m.Body)
+		return b.Bytes()
+	}
+	mw := multipart.NewWriter(&b)
+	b.WriteString("Content-Type: multipart/alternative; boundary=\"" + mw.Boundary() + "\"\r\n\r\n")
+	for _, part := range []struct{ typ, body string }{{"text/plain", m.Body}, {"text/html", m.HTML}} {
+		pw, _ := mw.CreatePart(textproto.MIMEHeader{
+			"Content-Type":              {part.typ + "; charset=utf-8"},
+			"Content-Transfer-Encoding": {"quoted-printable"},
+		})
+		writeQP(pw, part.body)
+	}
+	_ = mw.Close()
+	return b.Bytes()
+}
+
+// writeQP encodes s as quoted-printable; its line breaks become CRLF.
+func writeQP(w io.Writer, s string) {
+	q := quotedprintable.NewWriter(w)
+	_, _ = q.Write([]byte(s))
+	_ = q.Close()
 }
 
 // step describes a failed SMTP step. A server's reply text may quote an address, so only its code is kept.

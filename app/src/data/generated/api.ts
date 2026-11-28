@@ -132,6 +132,10 @@ export interface EmailStartRequest {
    * An invitation token, so someone invited by link can create an account on a server where sign-up is by invitation.
    */
   invitation?: string;
+  /**
+   * What the code is for. sign_in (the default) for /v1/auth/email/verify; sign_out_device for DELETE /v1/me/devices/{deviceId}, sent only to an existing account, with its own email. A code works only for its purpose.
+   */
+  purpose?: 'sign_in' | 'sign_out_device';
 }
 /**
  * This interface was referenced by `ApiSchemas`'s JSON-Schema

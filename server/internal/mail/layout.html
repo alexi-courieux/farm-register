@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<!-- SPDX-FileCopyrightText: Farm Register contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<html lang="{{.Lang}}" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>{{.Title}}</title>
+<style>
+  /* The app's "Pasture" palette. Every text pair is at least 4.5:1, most above 7:1. */
+  body { margin: 0; padding: 0; }
+  a { color: #3f6212; }
+  @media (max-width: 600px) {
+    .fr-card { padding: 24px 20px !important; }
+    .fr-code { font-size: 28px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    .fr-page { background: #1c1a16 !important; }
+    .fr-card { background: #26231d !important; border-color: #3d382f !important; }
+    .fr-text { color: #f1ece0 !important; }
+    .fr-muted { color: #b5ac99 !important; }
+    .fr-chip { background: #302c25 !important; border-color: #7a705e !important; }
+    .fr-code, .fr-token { color: #f1ece0 !important; }
+    .fr-button { background: #9cc25f !important; }
+    .fr-button a { color: #1c1a16 !important; }
+    .fr-link { color: #9cc25f !important; }
+    .fr-warning { background: #352a14 !important; border-color: #e3b45a !important; }
+    .fr-warning-text { color: #f0d49a !important; }
+    .fr-rule { border-color: #3d382f !important; }
+  }
+</style>
+</head>
+<body class="fr-page" style="margin:0;padding:0;background:#f7f4ec;">
+{{if .Preheader}}<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">{{.Preheader}}</div>{{end}}
+<table role="presentation" class="fr-page" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f7f4ec;">
+<tr><td align="center" style="padding:24px 12px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+    <tr><td style="padding:0 4px 16px 4px;">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td width="32" height="32" align="center" valign="middle" style="width:32px;height:32px;background:#3f6212;border-radius:8px;color:#ffffff;font:bold 18px/32px -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;" aria-hidden="true">F</td>
+        <td class="fr-text" style="padding-left:10px;color:#2b2620;font:600 17px/1.3 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">Farm Register</td>
+      </tr></table>
+    </td></tr>
+    <tr><td class="fr-card" style="background:#fdfbf6;border:1px solid #ddd4c1;border-radius:16px;padding:32px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+      <h1 class="fr-text" style="margin:0 0 16px 0;color:#2b2620;font-size:24px;line-height:1.3;font-weight:700;">{{.Title}}</h1>
+      {{range .Intro}}<p class="fr-text" style="margin:0 0 16px 0;color:#2b2620;font-size:16px;line-height:1.6;">{{.}}</p>{{end}}
+
+      {{if .Facts}}
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px 0;">
+        {{range .Facts}}<tr>
+          <td class="fr-muted fr-rule" width="1%" style="padding:10px 16px 10px 0;border-bottom:1px solid #ddd4c1;color:#5e5648;font-size:15px;line-height:1.4;white-space:nowrap;vertical-align:top;">{{.Label}}</td>
+          <td class="fr-text fr-rule" style="padding:10px 0;border-bottom:1px solid #ddd4c1;color:#2b2620;font-size:16px;line-height:1.4;font-weight:600;word-break:break-word;">{{.Value}}</td>
+        </tr>{{end}}
+      </table>
+      {{end}}
+
+      {{if .Button}}
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px 0;"><tr>
+        <td class="fr-button" style="background:#3f6212;border-radius:12px;">
+          <a href="{{.Button.URL}}" style="display:inline-block;padding:14px 28px;color:#ffffff;font-size:17px;font-weight:600;line-height:1.2;text-decoration:none;border-radius:12px;">{{.Button.Label}}</a>
+        </td>
+      </tr></table>
+      {{if .Button.Fallback}}<p class="fr-muted" style="margin:0 0 24px 0;color:#5e5648;font-size:14px;line-height:1.5;word-break:break-all;">{{.Button.Fallback}} <a class="fr-link" href="{{.Button.URL}}" style="color:#3f6212;text-decoration:underline;">{{.Button.URL}}</a></p>{{end}}
+      {{end}}
+
+      {{if .Code}}
+      {{if .CodeLabel}}<p class="fr-muted" style="margin:0 0 8px 0;color:#5e5648;font-size:15px;line-height:1.5;">{{.CodeLabel}}</p>{{end}}
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px 0;"><tr>
+        <td class="fr-chip" style="background:#efeadd;border:2px solid #8c8270;border-radius:14px;padding:14px 22px;">
+          <span class="fr-code" style="color:#2b2620;font-family:ui-monospace,'SF Mono','Cascadia Mono',Menlo,Consolas,'Liberation Mono',monospace;font-size:32px;line-height:1.2;font-weight:700;letter-spacing:4px;white-space:nowrap;">{{range $i, $g := .Code}}{{if $i}}<span style="letter-spacing:0;">&nbsp;&nbsp;</span>{{end}}{{$g}}{{end}}</span>
+        </td>
+      </tr></table>
+      {{end}}
+
+      {{if .Token}}
+      {{if .TokenLabel}}<p class="fr-muted" style="margin:0 0 8px 0;color:#5e5648;font-size:15px;line-height:1.5;">{{.TokenLabel}}</p>{{end}}
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px 0;"><tr>
+        <td class="fr-chip" style="background:#efeadd;border:2px solid #8c8270;border-radius:14px;padding:12px 16px;">
+          <span class="fr-token" style="color:#2b2620;font-family:ui-monospace,'SF Mono','Cascadia Mono',Menlo,Consolas,'Liberation Mono',monospace;font-size:16px;line-height:1.5;word-break:break-all;">{{.Token}}</span>
+        </td>
+      </tr></table>
+      {{end}}
+
+      {{range .After}}<p class="fr-text" style="margin:0 0 16px 0;color:#2b2620;font-size:16px;line-height:1.6;">{{.}}</p>{{end}}
+
+      {{if .Warning}}
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 0 0;"><tr>
+        <td class="fr-warning" style="background:#f6ebcf;border-left:4px solid #8a5e08;border-radius:8px;padding:14px 16px;">
+          <p class="fr-warning-text" style="margin:0;color:#6b4806;font-size:15px;line-height:1.55;"><strong>{{.Warning.Title}}</strong> {{.Warning.Text}}</p>
+        </td>
+      </tr></table>
+      {{end}}
+    </td></tr>
+    <tr><td class="fr-muted" style="padding:16px 4px 0 4px;color:#5e5648;font:14px/1.5 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">{{.Footer}}</td></tr>
+  </table>
+</td></tr>
+</table>
+</body>
+</html>

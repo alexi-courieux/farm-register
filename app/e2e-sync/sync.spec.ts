@@ -16,12 +16,19 @@ test.skip(!SERVER, 'needs the end-to-end server: pnpm test:sync');
 const stamp = Date.now();
 const emails = { owner: `alex-${stamp}@example.org`, sam: `sam-${stamp}@example.org`, vet: `vet-${stamp}@example.org` };
 
+/** How many emails each address had when its last code was read: the next code must come in a newer one. */
+const mailsSeen = new Map<string, number>();
+
+/** The code from the next email to this address (emails go out in the background, so it waits). */
 async function mailCode(page: Page, to: string): Promise<string> {
   for (let i = 0; i < 50; i++) {
     const res = await page.request.get(`${SERVER}/e2e/mail?to=${encodeURIComponent(to)}`);
     if (res.ok()) {
-      const body = (await res.json()) as { code?: string };
-      if (body.code) return body.code;
+      const body = (await res.json()) as { code?: string; count: number };
+      if (body.code && body.count > (mailsSeen.get(to) ?? 0)) {
+        mailsSeen.set(to, body.count);
+        return body.code;
+      }
     }
     await page.waitForTimeout(100);
   }

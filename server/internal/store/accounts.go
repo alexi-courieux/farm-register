@@ -21,6 +21,7 @@ type User struct {
 type LoginCode struct {
 	ID        uuid.UUID
 	Email     string
+	Purpose   string
 	CodeHash  []byte
 	Attempts  int
 	ExpiresAt time.Time
@@ -73,16 +74,17 @@ func (q Q) SetDisplayName(ctx context.Context, id uuid.UUID, name string) error 
 }
 
 // CreateLoginCodeWithID stores a code under an id chosen by the caller (the code's hash includes it).
-func (q Q) CreateLoginCodeWithID(ctx context.Context, id uuid.UUID, email string, codeHash []byte, expiresAt time.Time) error {
-	_, err := q.tx.Exec(ctx, "INSERT INTO login_codes (id, email, code_hash, expires_at) VALUES ($1, $2, $3, $4)", id, email, codeHash, expiresAt)
+// purpose is "sign_in" or "sign_out_device".
+func (q Q) CreateLoginCodeWithID(ctx context.Context, id uuid.UUID, email, purpose string, codeHash []byte, expiresAt time.Time) error {
+	_, err := q.tx.Exec(ctx, "INSERT INTO login_codes (id, email, purpose, code_hash, expires_at) VALUES ($1, $2, $3, $4, $5)", id, email, purpose, codeHash, expiresAt)
 	return err
 }
 
 // LoginCodeForUpdate reads a code and locks it, so two tries can't race past the attempt limit.
 func (q Q) LoginCodeForUpdate(ctx context.Context, id uuid.UUID) (LoginCode, error) {
 	var c LoginCode
-	err := q.tx.QueryRow(ctx, "SELECT id, email, code_hash, attempts, expires_at, used_at FROM login_codes WHERE id = $1 FOR UPDATE", id).
-		Scan(&c.ID, &c.Email, &c.CodeHash, &c.Attempts, &c.ExpiresAt, &c.UsedAt)
+	err := q.tx.QueryRow(ctx, "SELECT id, email, purpose, code_hash, attempts, expires_at, used_at FROM login_codes WHERE id = $1 FOR UPDATE", id).
+		Scan(&c.ID, &c.Email, &c.Purpose, &c.CodeHash, &c.Attempts, &c.ExpiresAt, &c.UsedAt)
 	return c, notFound(err)
 }
 

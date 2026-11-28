@@ -469,7 +469,7 @@ function MyDevices({ account }: { account: Account }) {
     run(async () => {
       if (!(await confirm({ title: t('sync.devices.signOut'), text: t('sync.devices.signOutConfirm', { device: label(d) }), action: t('sync.devices.sendCode'), destructive: true }))) return;
       setDone('');
-      const res = await sync.api(account.server).emailStart({ email: account.email, language });
+      const res = await sync.api(account.server).emailStart({ email: account.email, language, purpose: 'sign_out_device' });
       setCode('');
       setTarget({ device: d, login_id: res.login_id });
     });
@@ -477,7 +477,7 @@ function MyDevices({ account }: { account: Account }) {
     e.preventDefault();
     if (!target) return;
     void run(async () => {
-      await sync.api(account.server, account.token).signOutDevice(target.device.id, { login_id: target.login_id, code: code.replace(/s+/g, ''), language });
+      await sync.api(account.server, account.token).signOutDevice(target.device.id, { login_id: target.login_id, code: code.replace(/\s+/g, ''), language });
       setDevices((list) => list?.filter((x) => x.id !== target.device.id));
       setDone(t('sync.devices.signedOut', { device: label(target.device) }));
       setTarget(undefined);
@@ -496,7 +496,7 @@ function MyDevices({ account }: { account: Account }) {
             <Input id={`device-code-${account.user_id}`} inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} className="text-lg tracking-widest" />
           </Field>
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" variant="destructive" disabled={busy || code.replace(/D/g, '').length < 8}>
+            <Button type="submit" variant="destructive" disabled={busy || code.replace(/\D/g, '').length < 8}>
               {t('sync.devices.signOutNamed', { device: label(target.device) })}
             </Button>
             <Button type="button" variant="outline" onClick={() => setTarget(undefined)}>

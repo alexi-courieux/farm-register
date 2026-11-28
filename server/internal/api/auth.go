@@ -114,6 +114,14 @@ func (s *Server) emailStart(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "mail_not_configured", "This server can't send email, so it can't send sign-in codes")
 		return
 	}
+	purpose := apitypes.SignIn
+	if req.Purpose != nil {
+		purpose = *req.Purpose
+	}
+	if !purpose.Valid() {
+		writeError(w, http.StatusBadRequest, "invalid_request", "purpose must be sign_in or sign_out_device")
+		return
+	}
 	now := s.now()
 	// Counts requests, whether or not a code goes out, so the answer doesn't tell who has an account.
 	if !s.limiter.allowN("email:"+email, codesPerEmail, now) {
@@ -128,10 +136,12 @@ func (s *Server) emailStart(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case err == nil:
 			send = true
-		case errors.Is(err, store.ErrNotFound):
+		case errors.Is(err, store.ErrNotFound) && purpose == apitypes.SignIn:
 			if send, err = s.maySignUp(r, q, email, req.Invitation); err != nil {
 				return err
 			}
+		case errors.Is(err, store.ErrNotFound):
+			// No account: there is no device to sign out.
 		default:
 			return err
 		}
@@ -141,7 +151,7 @@ func (s *Server) emailStart(w http.ResponseWriter, r *http.Request) {
 		if err := q.DeleteExpiredLoginCodes(r.Context(), now.Add(-24*time.Hour)); err != nil {
 			return err
 		}
-		return q.CreateLoginCodeWithID(r.Context(), loginID, email, codeHash(loginID, code), now.Add(codeTTL))
+		return q.CreateLoginCodeWithID(r.Context(), loginID, email, string(purpose), codeHash(loginID, code), now.Add(codeTTL))
 	})
 	if err != nil {
 		s.fail(w, r, err)
@@ -154,6 +164,9 @@ func (s *Server) emailStart(w http.ResponseWriter, r *http.Request) {
 		}
 		// In the background: how long sending takes, or whether it fails, mustn't show who has an account.
 		msg := mail.SignInCode(email, language, code)
+		if purpose == apitypes.SignOutDevice {
+			msg = mail.DeviceSignOutCode(email, language, code)
+		}
 		go func() {
 			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 			defer cancel()
@@ -190,7 +203,7 @@ func (s *Server) emailVerify(w http.ResponseWriter, r *http.Request) {
 	var wrongCode bool
 	var sess apitypes.Session
 	err := s.store.Tx(r.Context(), func(q store.Q) error {
-		c, wrong, err := useLoginCode(r.Context(), q, req.LoginId, req.Code, now)
+		c, wrong, err := useLoginCode(r.Context(), q, req.LoginId, req.Code, apitypes.SignIn, now)
 		if err != nil || wrong {
 			wrongCode = wrong
 			return err
@@ -232,8 +245,9 @@ func (s *Server) emailVerify(w http.ResponseWriter, r *http.Request) {
 
 // useLoginCode checks an emailed code and uses it up. wrong: the code doesn't match, and the
 // try was counted (the caller must commit, so return nil). An unknown, used or expired code is
-// an invalid_code error.
-func useLoginCode(ctx context.Context, q store.Q, loginID uuid.UUID, input string, now time.Time) (store.LoginCode, bool, error) {
+// an invalid_code error, and so is a code asked for another purpose (a sign-out code can't sign
+// anyone in, and a sign-in code can't sign a device out).
+func useLoginCode(ctx context.Context, q store.Q, loginID uuid.UUID, input string, purpose apitypes.EmailStartRequestPurpose, now time.Time) (store.LoginCode, bool, error) {
 	invalid := errorf(http.StatusBadRequest, "invalid_code", "This code is wrong or has expired; ask for a new one")
 	c, err := q.LoginCodeForUpdate(ctx, loginID)
 	if errors.Is(err, store.ErrNotFound) {
@@ -242,7 +256,7 @@ func useLoginCode(ctx context.Context, q store.Q, loginID uuid.UUID, input strin
 	if err != nil {
 		return c, false, err
 	}
-	if c.UsedAt != nil || now.After(c.ExpiresAt) || c.Attempts >= codeMaxAttempts {
+	if c.UsedAt != nil || now.After(c.ExpiresAt) || c.Attempts >= codeMaxAttempts || c.Purpose != string(purpose) {
 		return c, false, invalid
 	}
 	code := strings.ReplaceAll(strings.TrimSpace(input), " ", "")
@@ -347,7 +361,7 @@ func (s *Server) revokeMyDevice(w http.ResponseWriter, r *http.Request, sess ses
 	var wrongCode bool
 	var target store.Device
 	err = s.store.Tx(r.Context(), func(q store.Q) error {
-		c, wrong, err := useLoginCode(r.Context(), q, req.LoginId, req.Code, s.now())
+		c, wrong, err := useLoginCode(r.Context(), q, req.LoginId, req.Code, apitypes.SignOutDevice, s.now())
 		if err != nil || wrong {
 			wrongCode = wrong
 			return err

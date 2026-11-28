@@ -232,7 +232,7 @@ describe.skipIf(!SERVER)('sync with the server', () => {
     const api = laptop.sync.api(SERVER as string, again.token);
     const lost = (await api.myDevices()).find((d) => d.client_device_id === phone.farms.device.device_id)!;
     await expect(api.signOutDevice(lost.id)).rejects.toMatchObject({ code: 'code_required' });
-    const start = await api.emailStart({ email: account.email });
+    const start = await api.emailStart({ email: account.email, purpose: 'sign_out_device' });
     const { code } = await codeFor(account.email);
     await api.signOutDevice(lost.id, { login_id: start.login_id, code: code as string });
 

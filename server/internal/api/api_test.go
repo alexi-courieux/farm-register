@@ -79,10 +79,32 @@ func TestSignInWithEmailCode(t *testing.T) {
 	if res := laptop.do("DELETE", "/v1/me/devices/"+phoneID, nil); res.status != 403 || res.errorCode() != "code_required" {
 		t.Fatalf("sign out without a code: %d %s", res.status, res.body)
 	}
+	// A sign-in code can't sign a device out.
 	before = h.mail.Count("owner@example.org")
 	start := h.request("POST", "/v1/auth/email/start", "", map[string]any{"email": "owner@example.org"}, "")
 	msg, _ = h.waitMail("owner@example.org", before)
+	if res := laptop.do("DELETE", "/v1/me/devices/"+phoneID, map[string]any{"login_id": start.json(t)["login_id"], "code": codePattern.FindString(msg.Body)}); res.status != 400 || res.errorCode() != "invalid_code" {
+		t.Fatalf("sign out with a sign-in code: %d %s", res.status, res.body)
+	}
+	// Nobody gets a sign-out code for an address without an account.
+	h.request("POST", "/v1/auth/email/start", "", map[string]any{"email": "nobody@example.org", "purpose": "sign_out_device"}, "")
+	if _, sent := h.waitMail("nobody@example.org", 0); sent {
+		t.Error("a sign-out code was sent to an address without an account")
+	}
+	if res := h.request("POST", "/v1/auth/email/start", "", map[string]any{"email": "owner@example.org", "purpose": "steal"}, ""); res.status != 400 {
+		t.Errorf("unknown purpose: %d", res.status)
+	}
+	// The sign-out code has its own email, and can't sign anyone in.
+	before = h.mail.Count("owner@example.org")
+	start = h.request("POST", "/v1/auth/email/start", "", map[string]any{"email": "owner@example.org", "purpose": "sign_out_device"}, "")
+	msg, _ = h.waitMail("owner@example.org", before)
+	if !strings.Contains(msg.Subject, "sign out a device") || !strings.Contains(msg.HTML, "Sign-out code") {
+		t.Errorf("sign-out code email expected: %q", msg.Subject)
+	}
 	body := map[string]any{"login_id": start.json(t)["login_id"], "code": codePattern.FindString(msg.Body)}
+	if res := h.request("POST", "/v1/auth/email/verify", "", map[string]any{"login_id": body["login_id"], "code": body["code"], "device": device}, ""); res.status != 400 || res.errorCode() != "invalid_code" {
+		t.Fatalf("sign in with a sign-out code: %d %s", res.status, res.body)
+	}
 	if res := laptop.do("DELETE", "/v1/me/devices/"+phoneID, map[string]any{"login_id": body["login_id"], "code": "00000000"}); res.status != 400 || res.errorCode() != "invalid_code" {
 		t.Fatalf("sign out with a wrong code: %d %s", res.status, res.body)
 	}

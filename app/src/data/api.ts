@@ -12,6 +12,7 @@ import type {
   CreatedInvitation,
   CreateInvitationRequest,
   Device,
+  EmailStartRequest,
   EmailStartResponse,
   FarmAccess,
   FarmDevice,
@@ -131,14 +132,14 @@ export class ApiClient {
   }
 
   info = () => this.json<ServerInfo>('GET', '/v1/info');
-  emailStart = (body: { email: string; language?: 'en' | 'fr'; invitation?: string }) => this.json<EmailStartResponse>('POST', '/v1/auth/email/start', body);
+  emailStart = (body: EmailStartRequest) => this.json<EmailStartResponse>('POST', '/v1/auth/email/start', body);
   emailVerify = (body: { login_id: string; code: string; device: { id: string; name?: string; platform?: string }; display_name?: string; invitation?: string }) => this.json<Session>('POST', '/v1/auth/email/verify', body);
   logout = () => this.json<void>('POST', '/v1/auth/logout');
   me = () => this.json<Me>('GET', '/v1/me');
   myDevices = () => this.json<Device[]>('GET', '/v1/me/devices');
   /**
    * Signs another of this person's devices out for good, with a code just emailed to them
-   * (emailStart): it deletes the farms it held through this account (ADR 0010).
+   * (emailStart with purpose 'sign_out_device'): it deletes the farms it held through this account (ADR 0010).
    */
   signOutDevice = (deviceId: string, body?: SignOutDeviceRequest) => this.json<void>('DELETE', `/v1/me/devices/${encodeURIComponent(deviceId)}`, body);
 

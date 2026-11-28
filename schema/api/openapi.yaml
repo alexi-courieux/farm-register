@@ -607,6 +607,11 @@ components:
         email: { type: string, maxLength: 254 }
         language: { type: string, enum: [en, fr], description: Language of the email. }
         invitation: { type: string, description: 'An invitation token, so someone invited by link can create an account on a server where sign-up is by invitation.' }
+        purpose:
+          type: string
+          enum: [sign_in, sign_out_device]
+          default: sign_in
+          description: 'What the code is for. sign_in (the default) for /v1/auth/email/verify; sign_out_device for DELETE /v1/me/devices/{deviceId}, sent only to an existing account, with its own email. A code works only for its purpose.'
 
     EmailStartResponse:
       type: object
