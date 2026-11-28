@@ -42,6 +42,8 @@ export type AppUiSchema = {
   clearOnNext?: readonly string[];
   /** Fields prefilled from the last entry of this type, whatever the animals (the usual transporter). */
   rememberLast?: readonly string[];
+  /** Date fields that start at the form's date and follow it until changed (a prescription's issue date). */
+  followDate?: readonly string[];
 };
 
 export interface FormField {

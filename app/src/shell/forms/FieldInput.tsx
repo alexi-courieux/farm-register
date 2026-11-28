@@ -23,6 +23,8 @@ interface Props {
   value: FormValue;
   onChange: (value: FormValue) => void;
   error?: string;
+  /** The error inside a list row, by its path below this field (`0/product_name`). */
+  nestedError?: (path: string) => string | undefined;
   /** Enum values the current person may not use (e.g. "sale" for an employee). */
   hiddenValues?: readonly string[];
   /** The whole form, for fields that depend on another (breed on species). */
@@ -39,7 +41,7 @@ interface Props {
   animalIds?: string[];
 }
 
-export function FieldInput({ eventType, field, value, onChange, error, hiddenValues = [], values = {}, eventDate, noCreate = false, animalIds }: Props) {
+export function FieldInput({ eventType, field, value, onChange, error, nestedError, hiddenValues = [], values = {}, eventDate, noCreate = false, animalIds }: Props) {
   const { t } = useTranslation();
   const labels = useLabels();
   const { registry } = useFarm();
@@ -132,7 +134,7 @@ export function FieldInput({ eventType, field, value, onChange, error, hiddenVal
       </fieldset>
     );
   } else if (schema.type === 'array' && resolve(schema.items).type === 'object') {
-    return <ObjectRows eventType={eventType} label={label} field={field} value={Array.isArray(value) ? (value as FormValues[]) : []} onChange={onChange} error={error} />;
+    return <ObjectRows eventType={eventType} label={label} field={field} value={Array.isArray(value) ? (value as FormValues[]) : []} onChange={onChange} error={error} nestedError={nestedError} />;
   } else if (schema.type === 'boolean') {
     return (
       <label className="flex min-h-11 items-center gap-3">
@@ -171,7 +173,7 @@ export function FieldInput({ eventType, field, value, onChange, error, hiddenVal
 }
 
 /** Repeated sub-forms, e.g. the medicines of a prescription. */
-function ObjectRows({ eventType, label, field, value, onChange, error }: { eventType: string; label: string; field: FormField; value: FormValues[]; onChange: (v: FormValue) => void; error?: string }) {
+function ObjectRows({ eventType, label, field, value, onChange, error, nestedError }: { eventType: string; label: string; field: FormField; value: FormValues[]; onChange: (v: FormValue) => void; error?: string; nestedError?: (path: string) => string | undefined }) {
   const { t } = useTranslation();
   const items = resolve(field.schema.items);
   const props = Object.entries(items.properties ?? {}).filter(([name]) => name !== 'id');
@@ -183,7 +185,7 @@ function ObjectRows({ eventType, label, field, value, onChange, error }: { event
       {rows.map((row, i) => (
         <div key={i} className="space-y-3 rounded-xl border bg-card p-3">
           {props.map(([name, node]) => (
-            <FieldInput key={name} eventType={eventType} field={{ name, schema: resolve(node), ui: {}, required: (items.required ?? []).includes(name) }} value={row[name]} onChange={(v) => update(i, name, v)} />
+            <FieldInput key={name} eventType={eventType} field={{ name, schema: resolve(node), ui: {}, required: (items.required ?? []).includes(name) }} value={row[name]} onChange={(v) => update(i, name, v)} error={nestedError?.(`${i}/${name}`)} />
           ))}
           {rows.length > 1 ? (
             <Button type="button" variant="ghost" onClick={() => onChange(rows.filter((_, j) => j !== i))}>

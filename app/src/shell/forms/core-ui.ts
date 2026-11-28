@@ -32,6 +32,8 @@ export const CORE_UI: Readonly<Record<string, AppUiSchema>> = {
     // The vet from the contacts first: picking one fills in the name, which stays editable.
     order: ['prescriber_party_id', 'prescriber_name', 'prescription_number', 'issued_on', 'valid_until', 'items', 'notes'],
     fields: { prescriber_party_id: { widget: 'party', partyRoles: ['vet'], nameTo: 'prescriber_name' }, notes: { widget: 'textarea' } },
+    // Usually written the day it is recorded: the form's date, changed only for an older one.
+    followDate: ['issued_on'],
   },
   'core.vaccination': {
     order: ['product_name', 'disease', 'dose', 'dose_unit', 'route', 'administered_by', 'prescription_id', 'next_due_on', 'meat_withdrawal_until', 'milk_withdrawal_until'],

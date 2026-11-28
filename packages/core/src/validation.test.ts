@@ -33,6 +33,11 @@ describe('envelope and payload', () => {
     expect(codes(validator.validate({ ...ok, payload: { weight_kg: -1 } }))).toEqual(['invalid_payload']);
     expect(codes(validator.validate({ ...ok, payload: { weight_kg: 50, colour: 'brown' } }))).toEqual(['invalid_payload']);
   });
+
+  it('points a missing field at the field itself, also inside a list row, so a form can highlight it', () => {
+    const prescription = ev('core.prescription', { at: '2025-05-01', subjects: [animal(A)], payload: { prescriber_name: 'Dr Vet', items: [{ dose: 2 }] } });
+    expect(validator.validate(prescription).errors.map((e) => e.path).toSorted()).toEqual(['/payload/issued_on', '/payload/items/0/product_name']);
+  });
 });
 
 describe('subjects', () => {

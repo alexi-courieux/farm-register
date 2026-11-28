@@ -89,11 +89,12 @@ export interface EventValidator {
 const X_KEYWORDS = ['x-event-type', 'x-schema-version', 'x-subjects', 'x-required-for-kind'];
 
 function ajvIssues(errors: ErrorObject[] | null | undefined, prefix: string, code: string): ValidationIssue[] {
-  return (errors ?? []).map((e) => ({
-    code,
-    message: `${prefix}${e.instancePath || '/'} ${e.message ?? 'is invalid'}`,
-    path: `${prefix}${e.instancePath}`,
-  }));
+  return (errors ?? []).map((e) => {
+    // Ajv puts a missing property on its parent object: point at the property, so forms can highlight it.
+    const missing = e.keyword === 'required' ? (e.params as { missingProperty?: string }).missingProperty : undefined;
+    const path = `${prefix}${e.instancePath}${missing ? `/${missing}` : ''}`;
+    return { code, message: `${path} ${e.message ?? 'is invalid'}`, path };
+  });
 }
 
 export function createValidator(registry: Registry): EventValidator {

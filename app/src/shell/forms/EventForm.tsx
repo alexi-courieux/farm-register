@@ -50,6 +50,12 @@ function daysToDates(values: FormValues, dayFields: readonly string[], from: str
   return out;
 }
 
+/** A payload path (`/payload/items/0/product_name`) relative to the payload, also inside a correction's. */
+const payloadPath = (path: string | undefined) => path?.replace(/^\/payload(\/changes\/payload)?\//, '') ?? '';
+const isPayload = (e: ValidationIssue) => /^\/payload(\/changes\/payload)?\//.test(e.path ?? '');
+/** A field inside a list row (a prescription's medicine) shows its own error; the list shows the rest. */
+const inRow = (rel: string, name: string) => new RegExp(`^${name}/\\d+/`).test(rel);
+
 export interface EventFormProps {
   type: string;
   initialAnimals?: string[];
@@ -131,7 +137,8 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
       const remember = ui?.rememberLast ?? [];
       const last = remember.length ? effective.findLast((e) => e.type === type) : undefined;
       const remembered = last ? Object.fromEntries(Object.entries(fromPayload(last.payload)).filter(([k]) => remember.includes(k))) : {};
-      return { ...remembered, ...prefilled?.values, ...initialValues };
+      const followed = Object.fromEntries((ui?.followDate ?? []).map((k) => [k, date]));
+      return { ...followed, ...remembered, ...prefilled?.values, ...initialValues };
     }
     const v = datesToDays(fromPayload(correcting.payload), dayFields, correcting.occurred_at);
     if (addRowTo) v[addRowTo] = [...(Array.isArray(v[addRowTo]) ? (v[addRowTo] as FormValues[]) : []), {}];
@@ -149,6 +156,15 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
     setPrefillDropped(true);
     setValues((v) => Object.fromEntries(Object.entries(v).filter(([k]) => !(k in prefilled.values) || v[k] !== prefilled.values[k])));
   }
+  /** A new date carries the `followDate` fields along, unless one was set to another date. */
+  const changeDate = (next: string) => {
+    setValues((v) => {
+      const out = { ...v };
+      for (const k of ui?.followDate ?? []) if (!out[k] || out[k] === date) out[k] = next;
+      return out;
+    });
+    setDate(next);
+  };
   /** "Save and next": how many were saved in a row, the last animal's name, and what to check about it. */
   const [run, setRun] = useState<{ count: number; last: string; warnings: ValidationIssue[] }>();
   const [round, setRound] = useState(0);
@@ -187,12 +203,29 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
 
   if (!info) return <Notice tone="error">{t('notFound.title')}</Notice>;
 
+  const visibleFields = fields.filter((f) => !f.ui.subjectKind || f.ui.subjectKind === (eitherKind ? subjectKind : currentSubjects[0]?.kind));
+  const fieldIssue = (name: string) =>
+    errors.find((e) => {
+      const rel = payloadPath(e.path);
+      return isPayload(e) && (rel === name || rel.startsWith(`${name}/`)) && !inRow(rel, name);
+    });
   const fieldError = (name: string) => {
-    const issue = errors.find((e) => e.path === `/payload/${name}` || e.path?.startsWith(`/payload/${name}/`) || e.path?.startsWith(`/payload/changes/payload/${name}`));
+    const issue = fieldIssue(name);
+    return issue ? issueText(issue) : undefined;
+  };
+  const nestedError = (name: string) => (sub: string) => {
+    const issue = errors.find((e) => isPayload(e) && payloadPath(e.path) === `${name}/${sub}`);
     return issue ? issueText(issue) : undefined;
   };
   const subjectError = errors.find((e) => e.path === '/subjects');
-  const otherErrors = errors.filter((e) => !e.path?.startsWith('/payload') && e.path !== '/subjects');
+  const showsOnField = (e: ValidationIssue) => {
+    if (e.path === '/subjects') return true;
+    if (!isPayload(e)) return false;
+    const rel = payloadPath(e.path);
+    return visibleFields.some((f) => rel === f.name || rel.startsWith(`${f.name}/`));
+  };
+  // Whatever no field on screen can show is said in the notice, never just "check the highlighted fields".
+  const otherErrors = errors.filter((e) => !showsOnField(e));
 
   const save = async (next = false) => {
     setConfirming(false);
@@ -257,7 +290,7 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
       {errors.length ? <Notice tone="error">{otherErrors.length ? otherErrors.map(issueText).join(' ') : t('common.fixErrors')}</Notice> : null}
 
       <Field label={t('common.date')} htmlFor={`${uid}-date`} required>
-        <Input id={`${uid}-date`} type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} required />
+        <Input id={`${uid}-date`} type="date" value={date} max={today()} onChange={(e) => changeDate(e.target.value)} required />
       </Field>
 
       {eitherKind ? (
@@ -312,8 +345,8 @@ export function EventForm({ type, initialAnimals = [], initialValues = {}, addRo
         </Notice>
       ) : null}
 
-      {fields.filter((f) => !f.ui.subjectKind || f.ui.subjectKind === (eitherKind ? subjectKind : currentSubjects[0]?.kind)).map((f) => (
-        <FieldInput key={f.name} eventType={type} field={f} value={values[f.name]} onChange={(v: FormValue) => setValues((prev) => withName(f.ui.nameTo, prev, f.name, v))} error={fieldError(f.name)} hiddenValues={hidden[f.name]} values={values} eventDate={date} animalIds={animalIds} noCreate={inDialog} />
+      {visibleFields.map((f) => (
+        <FieldInput key={f.name} eventType={type} field={f} value={values[f.name]} onChange={(v: FormValue) => setValues((prev) => withName(f.ui.nameTo, prev, f.name, v))} error={fieldError(f.name)} nestedError={nestedError(f.name)} hiddenValues={hidden[f.name]} values={values} eventDate={date} animalIds={animalIds} noCreate={inDialog} />
       ))}
 
       {correcting ? (
