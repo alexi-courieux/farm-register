@@ -17,6 +17,8 @@ import { cn } from '@/lib/utils';
 import { BUILT_IN_MODULES, COUNTRY_MODULES, SPECIES_MODULES } from '@/data/modules';
 import { moduleNamespace } from '@/i18n/modules';
 import { ImportBackupInput } from '@/features/settings/Backup';
+import { useCanGoOnline } from '@/features/sync/SignInForm';
+import { today } from '@/data/time';
 import { LanguageSwitch } from '@/shell/LanguageSwitch';
 
 export function SetupPage({ invitation }: { invitation?: string } = {}) {
@@ -24,6 +26,8 @@ export function SetupPage({ invitation }: { invitation?: string } = {}) {
   const store = useFarmStore();
   const farms = useFarmsManager();
   const { previousFarm, device } = useFarms();
+  // Asked while the form is filled in, so starting the farm never waits on the network.
+  const online = useCanGoOnline();
   const [chosen, setMode] = useState<'start' | 'join'>();
   // An invitation, or a vet adding a farm with an account already on this phone: joining is likelier.
   const mode = chosen ?? (invitation || (previousFarm && device.accounts.length) ? 'join' : 'start');
@@ -46,6 +50,10 @@ export function SetupPage({ invitation }: { invitation?: string } = {}) {
     setBusy(true);
     try {
       await store.setupFarm({ name: form.name, holding_number: form.holding, country: form.country, species: form.species, owner: { name: form.owner, ...(form.pin ? { pin: form.pin } : {}) } });
+      // Next: offer to save it online (ADR 0013). Not possible now (offline, no server that takes
+      // new accounts): the reminder may offer it later, when it is.
+      const farmId = store.getSnapshot().farm?.id;
+      if (farmId) await farms.setOnlineOffer(farmId, { state: online.can ? 'pending' : 'skipped', since: today() });
     } catch (err) {
       setError(t('common.error', { message: err instanceof Error ? err.message : String(err) }));
     } finally {

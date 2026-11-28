@@ -52,7 +52,7 @@
   },
   "setup": {
     "title": "Configurer votre élevage",
-    "intro": "Tout reste sur cet appareil. Vous pourrez modifier ces réglages, et mettre l'élevage en ligne plus tard (Réglages).",
+    "intro": "Votre élevage est créé sur cet appareil et fonctionne sans connexion. Vous pourrez modifier ces réglages plus tard.",
     "farmName": "Nom de l'élevage",
     "holdingNumber": "Numéro d'exploitation (EDE)",
     "country": "Pays",
@@ -71,7 +71,26 @@
       "start": "Gratuit, sans compte, fonctionne hors connexion.",
       "join": "Votre élevage est déjà en ligne, ou vous avez reçu une invitation (salarié, vétérinaire)."
     },
-    "joinTitle": "Rejoindre un élevage"
+    "joinTitle": "Rejoindre un élevage",
+    "online": {
+      "title": "Sauvegarder votre registre en ligne",
+      "intro": "{{name}} est prêt sur ce téléphone. Sauvegardez-le aussi en ligne :",
+      "benefits": {
+        "safe": "Si vous perdez ou cassez votre téléphone, votre registre est à l'abri.",
+        "shared": "Partagez-le avec d'autres téléphones et votre vétérinaire.",
+        "offline": "L'application fonctionne toujours sans réseau : les saisies partent dès qu'il y a une connexion."
+      },
+      "free": "Nous vous envoyons un code par e-mail pour vous connecter, sans mot de passe à retenir.",
+      "save": "Sauvegarder en ligne",
+      "skip": "Garder uniquement sur ce téléphone",
+      "later": "Vous pourrez le mettre en ligne plus tard dans les Réglages.",
+      "reminder": {
+        "title": "Votre registre n'est que sur ce téléphone",
+        "text": "Si le téléphone est perdu ou cassé, le registre part avec. Sauvegardez-le en ligne pour en garder une copie et le partager avec votre équipe ou votre vétérinaire.",
+        "stop": "Ne plus me le rappeler"
+      },
+      "sendCode": "Sauvegarder en ligne : recevoir un code"
+    }
   },
   "users": {
     "whoIsRecording": "Qui enregistre ?",

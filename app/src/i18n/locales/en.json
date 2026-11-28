@@ -52,7 +52,7 @@
   },
   "setup": {
     "title": "Set up your farm",
-    "intro": "Everything stays on this device. You can change these settings later, and put the farm online later too (Settings).",
+    "intro": "Your farm is created on this device and works without a connection. You can change these settings later.",
     "farmName": "Farm name",
     "holdingNumber": "Holding number (EDE)",
     "country": "Country",
@@ -71,7 +71,26 @@
       "start": "Free, no account, works offline.",
       "join": "Your farm is already online, or you received an invitation (employee, vet)."
     },
-    "joinTitle": "Join a farm"
+    "joinTitle": "Join a farm",
+    "online": {
+      "title": "Save your register online",
+      "intro": "{{name}} is ready on this phone. Save it online too:",
+      "benefits": {
+        "safe": "If you lose or break your phone, your register is safe.",
+        "shared": "Share it with other phones and your vet.",
+        "offline": "The app still works without network: entries go out when there is a connection."
+      },
+      "free": "We email you a code to sign in, no password to remember.",
+      "save": "Save online",
+      "skip": "Keep it on this phone only",
+      "later": "You can put it online later in Settings.",
+      "reminder": {
+        "title": "Your register is only on this phone",
+        "text": "If the phone is lost or broken, the register goes with it. Save it online to keep a copy and share it with your team or your vet.",
+        "stop": "Don't remind me"
+      },
+      "sendCode": "Save online: email me a code"
+    }
   },
   "users": {
     "whoIsRecording": "Who's recording?",

@@ -7,7 +7,7 @@
  */
 import { uuidv7 } from '@farm-register/core';
 import type { ModuleManifest } from '@farm-register/module-sdk';
-import { loadDevice, saveDevice, type Account, type DeviceRecord, type FarmEntry } from './device.ts';
+import { loadDevice, saveDevice, type Account, type DeviceRecord, type FarmEntry, type OnlineOffer } from './device.ts';
 import { FarmStore } from './farm-store.ts';
 import type { FileStore } from './files.ts';
 import type { SqlDriver } from './sql.ts';
@@ -191,6 +191,12 @@ export class FarmsManager {
 
   dismissNotice(): void {
     this.set({ notice: undefined });
+  }
+
+  /** Records where the offer to save a farm online stands (ADR 0013). */
+  async setOnlineOffer(farmId: string, offer: OnlineOffer): Promise<void> {
+    if (!this.device.farms.some((f) => f.id === farmId)) return;
+    await this.saveDevice({ ...this.device, farms: this.device.farms.map((f) => (f.id === farmId ? { ...f, online_offer: offer } : f)) });
   }
 
   async addAccount(account: Account): Promise<void> {

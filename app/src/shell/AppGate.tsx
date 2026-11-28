@@ -2,14 +2,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /**
- * Shows setup on first launch (or "Add a farm"), then "who's recording?", then the app. An
+ * Shows setup on first launch (or "Add a farm"), then "who's recording?", then the app (after
+ * the offer to save a new farm online). An
  * invitation link (/join?token=…) opens the join screen in a new farm database (main.tsx).
  */
 import { useTranslation } from 'react-i18next';
 import { Notice } from '@/components/form';
 import { Button } from '@/components/ui/button';
-import { useFarm } from '@/data/farm-context';
+import { useCan, useFarm } from '@/data/farm-context';
 import { useFarms, useFarmsManager } from '@/data/sync-context';
+import { showOnlineStep } from '@/features/setup/online-offer';
+import { SaveOnlineStep } from '@/features/setup/SaveOnlineStep';
 import { SetupPage } from '@/features/setup/SetupPage';
 import { AppLayout } from './AppLayout';
 import { WhoIsRecording } from './WhoIsRecording';
@@ -29,6 +32,21 @@ function FarmRemovedNotice() {
         </Button>
       </Notice>
     </div>
+  );
+}
+
+/** The app, or first the offer to save a farm just set up online (ADR 0013). */
+function FarmApp() {
+  const { farm, syncServer } = useFarm();
+  const { device } = useFarms();
+  const can = useCan();
+  const offer = device.farms.find((f) => f.id === farm?.id)?.online_offer;
+  if (offer && showOnlineStep({ offer, syncServer, owner: can('farm.settings') && can('members.manage') })) return <SaveOnlineStep offer={offer} />;
+  return (
+    <>
+      <FarmRemovedNotice />
+      <AppLayout />
+    </>
   );
 }
 
@@ -54,10 +72,5 @@ export function AppGate() {
     );
   }
   if (!currentUser) return <WhoIsRecording />;
-  return (
-    <>
-      <FarmRemovedNotice />
-      <AppLayout />
-    </>
-  );
+  return <FarmApp />;
 }

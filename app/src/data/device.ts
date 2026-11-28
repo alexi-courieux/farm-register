@@ -18,11 +18,29 @@ export interface Account {
   token: string;
 }
 
+/**
+ * Where the offer to save a farm online stands on this device (ADR 0013; the rules are in
+ * features/setup/online-offer.ts). A preference, not a fact about the farm: never in the register.
+ * - `pending`: the step is shown (just set up, or asked again from the reminder);
+ * - `skipped`: kept on this phone at setup; the reminder may come once;
+ * - `dismissed`: said no twice; only Settings offers it now;
+ * - `done`: the farm went online.
+ */
+export interface OnlineOffer {
+  state: 'pending' | 'skipped' | 'dismissed' | 'done';
+  /** The day the farm was set up (YYYY-MM-DD). */
+  since: string;
+  /** The step was opened again from the reminder: a second "no" is final. */
+  reminded?: boolean;
+}
+
 export interface FarmEntry {
   id: string;
   name: string;
   /** The key of the farm's database in the device storage. */
   db_key: string;
+  /** The offer to save this farm online, for a farm set up on this device (ADR 0013). */
+  online_offer?: OnlineOffer;
 }
 
 export interface DeviceRecord {

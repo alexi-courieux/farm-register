@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /** Sign in to a sync server with an emailed code (ADR 0009): address, then the code. */
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Field, FormActions, Notice } from '@/components/form';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ApiError, NetworkError, normalizeServerUrl } from '@/data/api';
-import type { Account } from '@/data/device';
+import { accountsOn, type Account } from '@/data/device';
+import { canGoOnline, type Signup } from '@/features/setup/online-offer';
 import { useFarms, useSyncEngine } from '@/data/sync-context';
 import type { PendingSignIn } from '@/data/sync';
 
@@ -37,6 +38,45 @@ export function useDefaultServer(): string {
     };
   }, []);
   return server;
+}
+
+/**
+ * Whether new accounts can be made on a server (`/v1/info`): `undefined` while asking, `unknown`
+ * when it can't be reached in a few seconds (offline, no server). Never holds anything up.
+ */
+export function useSignup(server: string): Signup | undefined {
+  const [answer, setAnswer] = useState<{ server: string; signup: Signup }>();
+  useEffect(() => {
+    const base = normalizeServerUrl(server);
+    if (!base) return;
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), 3000);
+    fetch(`${base}/v1/info`, { signal: abort.signal })
+      .then(async (r) => (r.ok ? ((await r.json()) as { signup?: string }).signup : undefined))
+      .then((signup) => setAnswer({ server, signup: signup === 'open' || signup === 'invite' ? signup : 'unknown' }))
+      // Unreachable or too slow. A stale answer is harmless: it is kept with its server's address.
+      .catch(() => setAnswer({ server, signup: 'unknown' }))
+      .finally(() => clearTimeout(timer));
+    return () => {
+      clearTimeout(timer);
+      abort.abort();
+    };
+  }, [server]);
+  if (!normalizeServerUrl(server)) return 'unknown';
+  return answer?.server === server ? answer.signup : undefined;
+}
+
+/**
+ * Whether the farm could be put on the default server now (ADR 0013): online, a server known,
+ * and it takes new accounts or this person already has one there. `undefined` while asking.
+ */
+export function useCanGoOnline(): { server: string; can: boolean | undefined } {
+  const server = useDefaultServer();
+  const { device } = useFarms();
+  const signup = useSignup(server);
+  const online = globalThis.navigator?.onLine ?? true;
+  if (signup === undefined && server && online) return { server, can: undefined };
+  return { server, can: canGoOnline({ server, signup, online, hasAccount: accountsOn(device, server).length > 0 }) };
 }
 
 /** A sync error code (from the sync status) in words. */
@@ -95,6 +135,8 @@ export function SignInForm({
   defaultEmail = '',
   invitation,
   submitLabel,
+  sendLabel,
+  secondaryAction,
   lockServer,
 }: {
   /** Called with the new account. Throw to show the error and let the person try again. */
@@ -106,6 +148,10 @@ export function SignInForm({
   defaultEmail?: string;
   invitation?: string;
   submitLabel?: string;
+  /** The first button (sends the code), when "Email me a code" isn't enough. */
+  sendLabel?: string;
+  /** Another way out on the first screen, beside the main button (instead of Cancel). */
+  secondaryAction?: ReactNode;
   /** The server is fixed (a farm already on one). */
   lockServer?: string;
 }) {
@@ -174,14 +220,14 @@ export function SignInForm({
           <Button type="submit" size="lg" disabled={busy || code.replace(/\D/g, '').length < 8}>
             {busy ? t('sync.working') : (submitLabel ?? t('sync.signIn'))}
           </Button>
-          <Button type="button" variant="outline" onClick={() => setPending(undefined)}>
+          <Button type="button" variant="outline" size="lg" onClick={() => setPending(undefined)}>
             {t('common.back')}
           </Button>
         </FormActions>
         <Button
           type="button"
           variant="link"
-          className="px-0"
+          className="min-h-12 px-0"
           disabled={busy}
           onClick={() =>
             void run(async () => {
@@ -212,9 +258,9 @@ export function SignInForm({
       ) : null}
       <FormActions sticky={false}>
         <Button type="submit" size="lg" disabled={busy || !email.includes('@')}>
-          {busy ? t('sync.working') : t('sync.sendCode')}
+          {busy ? t('sync.working') : (sendLabel ?? t('sync.sendCode'))}
         </Button>
-        {cancel}
+        {secondaryAction ?? cancel}
       </FormActions>
     </form>
   );

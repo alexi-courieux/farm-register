@@ -13,6 +13,7 @@ import { today } from '@/data/time';
 import { animalTitle } from '@/features/animals/display';
 import { FindAnimal } from '@/features/animals/FindAnimal';
 import { RemindersList } from '@/features/reminders/Reminders';
+import { OnlineReminder } from '@/features/setup/OnlineReminder';
 import { useRecordableTypes } from '@/features/events/RecordEventPage';
 import { useLabels } from '@/lib/labels';
 import { Flash } from '@/shell/Flash';
@@ -73,6 +74,7 @@ export function HerdPage() {
       />
 
       <Flash />
+      <OnlineReminder />
       {animals.length ? <FindAnimal /> : null}
       {animals.length === 0 ? (
         <div className="space-y-3 rounded-xl border border-dashed p-8 text-center text-muted-foreground">

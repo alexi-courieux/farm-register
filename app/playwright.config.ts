@@ -21,6 +21,8 @@ export default defineConfig({
   ],
   webServer: {
     command: `pnpm build && pnpm preview --port ${PORT} --strictPort`,
+    // No default server: these tests never reach a real one (online-offer.spec.ts fakes it).
+    env: { VITE_SERVER_URL: '' },
     port: PORT,
     reuseExistingServer: !process.env['CI'],
   },
