@@ -1003,7 +1003,8 @@ export const CORE_PAYLOAD_SCHEMAS: Readonly<Record<CoreEventType, JsonSchema>> =
           "health.write",
           "movement.write",
           "sales.write",
-          "production.write"
+          "production.write",
+          "stock.write"
         ]
       }
     }
@@ -1331,6 +1332,7 @@ export const PERMISSIONS = {
     "movement.write": "Movements in and out, and exits other than sales (death, slaughter...).",
     "sales.write": "Sales.",
     "production.write": "Production records (dairy and other production modules).",
+    "stock.write": "Stock of consumables: products received, used, counted and discarded (stock modules).",
     "exports.run": "Print and export the register.",
     "members.manage": "Invite members, change roles, revoke access.",
     "farm.settings": "Farm settings, enabled modules and plugins."
@@ -1343,6 +1345,7 @@ export const PERMISSIONS = {
       "movement.write",
       "sales.write",
       "production.write",
+      "stock.write",
       "exports.run",
       "members.manage",
       "farm.settings"
@@ -1353,6 +1356,7 @@ export const PERMISSIONS = {
       "health.write",
       "movement.write",
       "production.write",
+      "stock.write",
       "exports.run"
     ],
     "vet": [
@@ -1424,6 +1428,13 @@ export const PERMISSIONS = {
             "production.write"
           ],
           "scope": "production.write"
+        },
+        {
+          "field": "scope",
+          "in": [
+            "stock.write"
+          ],
+          "scope": "stock.write"
         }
       ]
     },

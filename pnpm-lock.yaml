@@ -68,6 +68,9 @@ importers:
       '@farm-register/module-sdk':
         specifier: workspace:^
         version: link:../packages/module-sdk
+      '@farm-register/module-stock':
+        specifier: workspace:^
+        version: link:../modules/stock
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -218,6 +221,19 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@26.6.10)(jsdom@31.0.1)(vite@8.3.8(@types/node@26.6.10)(jiti@2.7.0)(terser@5.51.4))
 
+  modules/stock:
+    dependencies:
+      '@farm-register/module-sdk':
+        specifier: workspace:*
+        version: link:../../packages/module-sdk
+    devDependencies:
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@26.6.10)(jsdom@31.0.1)(vite@8.3.8(@types/node@26.6.10)(jiti@2.7.0)(terser@5.51.4))
+
   packages/core:
     dependencies:
       '@farm-register/module-sdk':
@@ -242,6 +258,9 @@ importers:
       '@farm-register/module-goat':
         specifier: workspace:^
         version: link:../../modules/goat
+      '@farm-register/module-stock':
+        specifier: workspace:^
+        version: link:../../modules/stock
       typescript:
         specifier: 'catalog:'
         version: 7.0.2

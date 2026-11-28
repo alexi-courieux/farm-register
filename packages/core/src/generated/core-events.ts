@@ -291,7 +291,7 @@ export interface ReminderDonePayload {
   /**
    * The permission needed to mark these reminders done: the reminder's own write scope, or register.write for any other (read and export scopes don't write to the log). The app honours a mark only when this matches the reminder (ADR 0012).
    */
-  scope: 'register.write' | 'health.write' | 'movement.write' | 'sales.write' | 'production.write';
+  scope: 'register.write' | 'health.write' | 'movement.write' | 'sales.write' | 'production.write' | 'stock.write';
 }
 /**
  * Registers an animal or a group. Animals need species and sex; groups need a name.

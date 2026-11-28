@@ -13,7 +13,7 @@ import { dateOf, type FarmEvent } from './events.ts';
 import { CORE_PAYLOAD_SCHEMAS } from './generated/schemas.ts';
 import { getPath } from './paths.ts';
 import { effectiveEvents } from './projection/effective.ts';
-import type { AnimalState, ProjectionState } from './projection/state.ts';
+import { recordKey, type AnimalState, type ProjectionState } from './projection/state.ts';
 import type { Registry } from './registry.ts';
 
 export interface Reminder {
@@ -31,6 +31,8 @@ export interface Reminder {
   status: 'upcoming' | 'due' | 'overdue';
   animal_id?: string;
   event_id?: string;
+  /** A module record it is about, when not an animal (a lot of a stock item). */
+  record_id?: string;
   scope: string;
   source?: string;
   /** Can show with the same reminder for other animals as one row (`groupReminders`). */
@@ -55,7 +57,7 @@ function make(input: Omit<Reminder, 'key' | 'status'>, today: string, window: { 
   if (today < addDays(input.due, -window.before) || today > addDays(input.due, window.after)) return undefined;
   const status = input.due > today ? 'upcoming' : input.due === today ? 'due' : 'overdue';
   // Stored in core.reminder_done entries (ADR 0012): this format must not change, or old marks stop matching.
-  const key = [input.moduleId, input.rule, input.animal_id ?? input.event_id ?? '', input.params?.['what'] ?? '', input.due].join('/');
+  const key = [input.moduleId, input.rule, input.animal_id ?? input.event_id ?? input.record_id ?? '', input.params?.['what'] ?? '', input.due].join('/');
   return { ...input, key, status };
 }
 
@@ -80,14 +82,31 @@ function coreReminders(a: AnimalState, today: string): Reminder[] {
   return out.filter((r): r is Reminder => !!r);
 }
 
+function matchesWhere(rule: ReminderRule, value: unknown): boolean {
+  for (const w of rule.where ?? []) {
+    const v = getPath(value, w.path);
+    if ('exists' in w) {
+      if ((v !== undefined && v !== null) !== w.exists) return false;
+    } else if ('above' in w) {
+      if (typeof v !== 'number' || !(v > w.above)) return false;
+    } else if (!w.in.includes(v as never)) return false;
+  }
+  return true;
+}
+
 function matchesAnimal(rule: ReminderRule, a: AnimalState): boolean {
   if (rule.species && !rule.species.includes(a.species)) return false;
   if (rule.sex && a.sex !== rule.sex) return false;
-  for (const w of rule.where ?? []) {
-    const v = getPath(a, w.path);
-    if ('exists' in w ? (v !== undefined && v !== null) !== w.exists : !w.in.includes(v as never)) return false;
-  }
-  return true;
+  return matchesWhere(rule, a);
+}
+
+/** How a number shows in a title: as recorded, without float noise. */
+const showNumber = (n: number): string => String(Math.round(n * 1e6) / 1e6);
+
+/** A subject's name from one of the module's records (a stock item's name), or ''. */
+function labelOf(state: ProjectionState, moduleId: string, label: { record: string; field: string }, subject: string): string {
+  const v = state.records.get(recordKey(moduleId, label.record, subject))?.data[label.field];
+  return typeof v === 'string' ? v : '';
 }
 
 /** A module's declarative rule, evaluated over the herd, the log or its records. */
@@ -117,10 +136,34 @@ function moduleReminders(rule: ReminderRule & { moduleId: string }, state: Proje
       const due = a ? dueFrom(getPath(e, date)) : undefined;
       if (a && due) out.push(make({ ...base, animal_id: a.id, event_id: e.id, due }, today, rule.window));
     }
+  } else if ('total' in rule.from) {
+    const { total, atMost, label } = rule.from;
+    const sums = new Map<string, number>();
+    for (const r of state.records.values()) {
+      if (r.module_id !== rule.moduleId || r.kind !== total.record || !r.subject) continue;
+      const v = r.data[total.field];
+      if (typeof v === 'number') sums.set(r.subject, (sums.get(r.subject) ?? 0) + v);
+    }
+    for (const r of state.records.values()) {
+      if (r.module_id !== rule.moduleId || r.kind !== atMost.record || !r.subject) continue;
+      const limit = r.data[atMost.field];
+      if (typeof limit !== 'number' || !matchesWhere(rule, r.data)) continue;
+      const sum = Math.round((sums.get(r.subject) ?? 0) * 1e9) / 1e9;
+      if (sum > limit) continue;
+      const what = labelOf(state, rule.moduleId, label, r.subject);
+      // Due today, every day it stays low: done for today only.
+      out.push(make({ ...base, record_id: r.subject, params: { what, total: showNumber(sum) }, due: today }, today, rule.window));
+    }
   } else {
-    const { record: kind, field } = rule.from;
+    const { record: kind, field, label } = rule.from;
     for (const r of state.records.values()) {
       if (r.module_id !== rule.moduleId || r.kind !== kind || !r.subject) continue;
+      if (label) {
+        if (!matchesWhere(rule, r.data)) continue;
+        const due = dueFrom(r.data[field]);
+        if (due) out.push(make({ ...base, record_id: r.id, params: { what: labelOf(state, rule.moduleId, label, r.subject) }, due }, today, rule.window));
+        continue;
+      }
       const a = state.subjects.get(r.subject);
       if (a?.kind !== 'animal' || !inHerd(a) || !matchesAnimal(rule, a)) continue;
       const due = dueFrom(r.data[field]);

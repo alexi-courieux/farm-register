@@ -160,7 +160,8 @@ export type ProjectionOp =
   | { op: 'set'; field: string; value: ValueRef }
   | { op: 'append'; field: string; value: ValueRef }
   | { op: 'count'; field: string }
-  | { op: 'sum'; field: string; value: ValueRef }
+  /** Adds the value, times `factor` (default 1): -1 subtracts (stock used from stock received). */
+  | { op: 'sum'; field: string; value: ValueRef; factor?: number }
   | { op: 'min'; field: string; value: ValueRef }
   | { op: 'max'; field: string; value: ValueRef };
 
@@ -174,8 +175,13 @@ export interface DeclarativeProjection {
   on: readonly string[];
   record: {
     kind: string;
-    /** One record per subject of the event, per event, or per value of a path (e.g. `payload.dam_id`). */
-    key: 'subject' | 'event' | { path: string };
+    /**
+     * One record per subject of the event, per event, per value of a path (e.g. `payload.dam_id`),
+     * or per combination of several paths (a lot of an item: `['subjects.0.id', 'payload.lot_number']`;
+     * the record's subject is the first value). The first value must be there, else no record; a
+     * later one missing counts as null (the stock of an item without a lot number).
+     */
+    key: 'subject' | 'event' | { path: string } | { paths: readonly string[] };
     /** With key `subject`: only subjects of this kind. */
     subjectKind?: string;
   };
@@ -221,6 +227,11 @@ export interface RecordField {
   label: I18nKey;
   /** `enum`: the value's label from the module's strings (`enum.<field>.<value>`). */
   format?: 'text' | 'number' | 'date' | 'datetime' | 'enum';
+  /**
+   * The value from the module's records of another kind about the same subject: an item's name on
+   * a row of its lots. With `sum`, added up over every such record (an item's stock over its lots).
+   */
+  from?: { record: string; sum?: boolean };
 }
 
 /** A panel on the animal detail page, showing one of the module's records for that animal. */
@@ -275,14 +286,28 @@ export interface ReminderRule {
   from:
     | { animal: string }
     | { event: string; date?: string; when?: { field: string; in: readonly JsonPrimitive[] } }
-    | { record: string; field: string };
+    /**
+     * A date in the module's records of a kind. About the record's animal; or, with `label`, about
+     * records of any subject (a lot of a stock item), named `{{what}}` from another record of the
+     * same subject (the item's name). `where` then tests the record's data.
+     */
+    | { record: string; field: string; label?: { record: string; field: string } }
+    /**
+     * A total that ran low: per subject, the sum of `field` over the module's records of kind
+     * `record` (every lot of an item) at or below the number in `atMost` (the item's threshold).
+     * Due today, named `{{what}}` from `label`; `{{total}}` is the total.
+     */
+    | { total: { record: string; field: string }; atMost: { record: string; field: string }; label: { record: string; field: string } };
   offsetDays?: number;
   window: { before: number; after: number };
   /** Only animals (or events about animals) of these species. */
   species?: readonly string[];
   sex?: 'female' | 'male';
-  /** Conditions on the animal's state: a path is (not) set, or holds one of the values. */
-  where?: readonly ({ path: string; exists: boolean } | { path: string; in: readonly JsonPrimitive[] })[];
+  /**
+   * Conditions on the animal's state (or on the record's data, for a record reminder with
+   * `label`): a path is (not) set, holds one of the values, or is a number above one.
+   */
+  where?: readonly ({ path: string; exists: boolean } | { path: string; in: readonly JsonPrimitive[] } | { path: string; above: number })[];
   /** Who sees it, e.g. `register.write` for something to record or notify. */
   scope: Scope;
   /** Official source, for regulatory deadlines. */

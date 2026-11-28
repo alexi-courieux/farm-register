@@ -286,12 +286,15 @@ const CREATES_SUBJECTS = new Set(['core.subject_registered', 'core.party_registe
 // A reminder can be about an animal that left: an exit still has to be notified.
 const ALLOWED_AFTER_EXIT = new Set(['core.note', 'core.identification', 'core.reminder_done']);
 
+/** Kinds of subject the core keeps. Others (a stock item) are a module's, kept in its records. */
+const CORE_KINDS = new Set(['animal', 'group', 'party']);
+
 /** Bookkeeping shared by every event: timelines, unknown subjects, events after an exit. */
 export function trackSubjects(state: ProjectionState, event: FarmEvent): void {
   for (const ref of event.subjects) {
     const s = state.subjects.get(ref.id);
     if (!s) {
-      if (!CREATES_SUBJECTS.has(event.type)) state.issues.push({ event_id: event.id, code: 'unknown_subject', subject_id: ref.id });
+      if (CORE_KINDS.has(ref.kind) && !CREATES_SUBJECTS.has(event.type)) state.issues.push({ event_id: event.id, code: 'unknown_subject', subject_id: ref.id });
       continue;
     }
     const comesBack = event.type === 'core.movement' && event.payload['direction'] === 'in' && s.kind === 'animal' && s.status === 'exited';

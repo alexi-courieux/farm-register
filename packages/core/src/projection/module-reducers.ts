@@ -17,6 +17,16 @@ function recordIds(p: DeclarativeProjection, event: FarmEvent): { id: string; su
   if (key === 'subject') {
     return event.subjects.filter((s) => !p.record.subjectKind || s.kind === p.record.subjectKind).map((s) => ({ id: s.id, subject: s.id }));
   }
+  if ('paths' in key) {
+    // The first value names the subject and must be there; a later one missing is null (an item's stock without a lot number).
+    const values = key.paths.map((path) => {
+      const v = getPath(event, path);
+      return typeof v === 'string' && v !== '' ? v : null;
+    });
+    if (typeof values[0] !== 'string') return [];
+    // JSON keeps the parts apart whatever they contain (a lot number with a slash).
+    return [{ id: JSON.stringify(values), subject: values[0] as string }];
+  }
   const value = getPath(event, key.path);
   return typeof value === 'string' ? [{ id: value, subject: value }] : [];
 }
@@ -38,7 +48,8 @@ function applyOp(data: Record<string, unknown>, op: ProjectionOp, event: FarmEve
     case 'sum':
     case 'min':
     case 'max': {
-      const v = resolve(op.value, event);
+      const raw = resolve(op.value, event);
+      const v = op.op === 'sum' && typeof raw === 'number' ? raw * (op.factor ?? 1) : raw;
       if (typeof v !== 'number' || Number.isNaN(v)) return;
       const current = data[op.field];
       if (typeof current !== 'number') data[op.field] = v;

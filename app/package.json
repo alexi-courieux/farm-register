@@ -34,6 +34,7 @@
     "@farm-register/module-dairy": "workspace:^",
     "@farm-register/module-fr": "workspace:^",
     "@farm-register/module-goat": "workspace:^",
+    "@farm-register/module-stock": "workspace:^",
     "@farm-register/module-sdk": "workspace:^",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",

@@ -22,6 +22,7 @@
     "@farm-register/module-dairy": "workspace:^",
     "@farm-register/module-fr": "workspace:^",
     "@farm-register/module-goat": "workspace:^",
+    "@farm-register/module-stock": "workspace:^",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

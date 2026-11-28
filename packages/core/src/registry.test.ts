@@ -21,6 +21,17 @@ function problems(manifests: ModuleManifest[]): readonly string[] {
   return [];
 }
 
+/** A module whose event is about a 'pen', declaring the given kinds. */
+const kinds = (subjectKinds: { kind: string; name: string }[] | undefined) =>
+  defineModule({
+    id: 'shed',
+    version: '1.0.0',
+    apiVersion: MODULE_API_VERSION,
+    name: 'n',
+    ...(subjectKinds ? { subjectKinds } : {}),
+    events: { 'shed.cleaned': { schemaVersion: 1, scope: 'register.write', subjects: { kinds: { pen: { min: 1 } } }, schema: { type: 'object' } } },
+  });
+
 describe('module registry', () => {
   it('loads the built-in modules', () => {
     const registry = createRegistry(BUILT_IN);
@@ -128,5 +139,11 @@ describe('a toy module, loaded only from its manifest', () => {
     const state = project(log, registry);
     expect(state.records.get(`toy/grooming/${A}`)?.data).toEqual({ minutes: 15, last: '2025-01-03T08:00:00Z' });
     expect(state.records.get(`toy/heaviest/${A}`)?.data).toEqual({ kg: 52 });
+  });
+
+  it('accepts subjects of a kind a module declares, and refuses one nobody declares', () => {
+    expect(() => createRegistry([kinds([{ kind: 'pen', name: 'subject.pen' }])])).not.toThrow();
+    expect(() => createRegistry([kinds(undefined)])).toThrow(/subject kind pen/);
+    expect(() => createRegistry([kinds([{ kind: 'animal', name: 'x' }])])).toThrow(/core kind/);
   });
 });

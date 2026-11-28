@@ -7,13 +7,14 @@
     "movement.write": "Movements in and out, and exits other than sales (death, slaughter...).",
     "sales.write": "Sales.",
     "production.write": "Production records (dairy and other production modules).",
+    "stock.write": "Stock of consumables: products received, used, counted and discarded (stock modules).",
     "exports.run": "Print and export the register.",
     "members.manage": "Invite members, change roles, revoke access.",
     "farm.settings": "Farm settings, enabled modules and plugins."
   },
   "roles": {
-    "owner": ["register.read", "register.write", "health.write", "movement.write", "sales.write", "production.write", "exports.run", "members.manage", "farm.settings"],
-    "employee": ["register.read", "register.write", "health.write", "movement.write", "production.write", "exports.run"],
+    "owner": ["register.read", "register.write", "health.write", "movement.write", "sales.write", "production.write", "stock.write", "exports.run", "members.manage", "farm.settings"],
+    "employee": ["register.read", "register.write", "health.write", "movement.write", "production.write", "stock.write", "exports.run"],
     "vet": ["register.read", "health.write"],
     "viewer": ["register.read", "exports.run"]
   },
@@ -45,7 +46,8 @@
         { "field": "scope", "in": ["health.write"], "scope": "health.write" },
         { "field": "scope", "in": ["movement.write"], "scope": "movement.write" },
         { "field": "scope", "in": ["sales.write"], "scope": "sales.write" },
-        { "field": "scope", "in": ["production.write"], "scope": "production.write" }
+        { "field": "scope", "in": ["production.write"], "scope": "production.write" },
+        { "field": "scope", "in": ["stock.write"], "scope": "stock.write" }
       ]
     },
     "core.correction": { "scope": "$target" },

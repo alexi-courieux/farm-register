@@ -163,6 +163,9 @@ export function createRegistry(manifests: readonly ModuleManifest[], options: Re
   const exports: (ExportDefinition & { moduleId: string })[] = [];
 
   for (const m of modules) {
+    for (const k of m.subjectKinds ?? []) {
+      if (['animal', 'group', 'party'].includes(k.kind) || !ID.test(k.kind)) problems.push(`${m.id}: subject kind ${k.kind} is invalid or a core kind`);
+    }
     for (const [scope, label] of Object.entries(m.scopes ?? {})) {
       if (!scope.startsWith(`${m.id}.`)) problems.push(`${m.id}: scope ${scope} must start with "${m.id}."`);
       else scopes[scope] = label;
@@ -183,6 +186,11 @@ export function createRegistry(manifests: readonly ModuleManifest[], options: Re
       }
       if (!Number.isInteger(def.schemaVersion) || def.schemaVersion < 1) {
         problems.push(`${m.id}: event type ${type} needs a schemaVersion >= 1`);
+      }
+      // Subjects of core kinds, or of a kind this module or a dependency declares (a stock item).
+      const kinds = new Set(['animal', 'group', 'party', ...[...visible].flatMap((ns) => (byId.get(ns)?.subjectKinds ?? []).map((k) => k.kind))]);
+      for (const kind of Object.keys(def.subjects.kinds)) {
+        if (!kinds.has(kind)) problems.push(`${m.id}: event type ${type} uses subject kind ${kind}, which no module it can see declares`);
       }
       eventTypes.set(type, { type, moduleId: m.id, schemaVersion: def.schemaVersion, schema: def.schema, subjects: def.subjects, scope });
     }
