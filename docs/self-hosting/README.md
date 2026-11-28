@@ -34,6 +34,7 @@ All settings are environment variables (in `deploy/.env` with Compose).
 | `FARM_SMTP_URL` | | `smtp://user:password@host:587` (STARTTLS, required unless the mail server is on the same machine) or `smtps://...:465`. Without it, nobody can sign in. |
 | `FARM_MAIL_FROM` | | Sender address, required with `FARM_SMTP_URL`. |
 | `FARM_DEV_MAIL_LOG` | `false` | Print emails to the log instead of sending them. Development only; overrides `FARM_SMTP_URL`. |
+| `FARM_DEV_SMTP_NO_TLS` | `false` | Let `smtp://` send without encryption to a mail server on another machine (a mail catcher such as Mailpit in another container). Development only: it lets sign-in codes cross the network in clear. |
 | `FARM_TRUST_PROXY` | `false` | Take the client address from `X-Forwarded-For` (behind a reverse proxy). |
 | `FARM_MAX_ATTACHMENT_MB` | `20` | Largest photo or PDF one upload may be. |
 | `FARM_REMOVED_FARM_DAYS` | `30` | Days a farm removed by its owner is kept for support before it is erased ([removed farms](../operations/removed-farms.md)). `0` erases at once. |

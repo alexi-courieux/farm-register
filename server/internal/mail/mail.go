@@ -47,6 +47,9 @@ type SMTP struct {
 	URL *url.URL
 	// From is the sender, "Name <address>" or a bare address.
 	From *netmail.Address
+	// AllowPlain sends without STARTTLS to a server that doesn't offer it, on any host
+	// (FARM_DEV_SMTP_NO_TLS: a mail catcher in another container). Development only.
+	AllowPlain bool
 }
 
 func NewSMTP(rawURL, from string) (*SMTP, error) {
@@ -97,7 +100,7 @@ func (s *SMTP) Send(ctx context.Context, m Message) error {
 			if err := c.StartTLS(&tls.Config{ServerName: host}); err != nil {
 				return step("STARTTLS", err)
 			}
-		} else if !isLocal(host) {
+		} else if !isLocal(host) && !s.AllowPlain {
 			return errors.New("the SMTP server doesn't offer STARTTLS; use smtps:// or a server that does")
 		}
 	}

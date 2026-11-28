@@ -80,9 +80,15 @@ func run(log *slog.Logger, args []string) error {
 		}
 		mailer = mail.Log{Logger: log}
 	case cfg.SMTPURL != "":
-		if mailer, err = mail.NewSMTP(cfg.SMTPURL, cfg.MailFrom); err != nil {
+		s, err := mail.NewSMTP(cfg.SMTPURL, cfg.MailFrom)
+		if err != nil {
 			return err
 		}
+		if cfg.DevSMTPNoTLS {
+			log.Warn("FARM_DEV_SMTP_NO_TLS is on: emails, sign-in codes included, may cross the network unencrypted")
+			s.AllowPlain = true
+		}
+		mailer = s
 	default:
 		log.Warn("no FARM_SMTP_URL: this server can't send sign-in codes")
 	}

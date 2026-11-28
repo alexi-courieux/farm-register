@@ -36,6 +36,9 @@ type Config struct {
 	// DevMailLog prints emails, sign-in codes included, to the log instead of sending them
 	// (FARM_DEV_MAIL_LOG=true), even if SMTPURL is set. For development only.
 	DevMailLog bool
+	// DevSMTPNoTLS lets smtp:// send without STARTTLS to any host, not only this machine
+	// (FARM_DEV_SMTP_NO_TLS=true): for a mail catcher in another container. Development only.
+	DevSMTPNoTLS bool
 	// TrustProxy takes the client address from X-Forwarded-For, behind a reverse proxy (FARM_TRUST_PROXY=true).
 	TrustProxy bool
 	// RemovedFarmDays is how long a farm its owner removed is kept for support before it is
@@ -84,6 +87,9 @@ func FromEnv() (Config, error) {
 	}
 	c.RemovedFarmDays = days
 	if c.DevMailLog, err = boolEnv("FARM_DEV_MAIL_LOG"); err != nil {
+		problems = append(problems, err.Error())
+	}
+	if c.DevSMTPNoTLS, err = boolEnv("FARM_DEV_SMTP_NO_TLS"); err != nil {
 		problems = append(problems, err.Error())
 	}
 	if c.TrustProxy, err = boolEnv("FARM_TRUST_PROXY"); err != nil {
