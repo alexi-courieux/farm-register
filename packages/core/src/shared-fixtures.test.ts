@@ -42,7 +42,7 @@ describe('shared validation cases', () => {
   const data = validationCases as unknown as {
     base: FarmEvent;
     log: FarmEvent[];
-    cases: { name: string; event: Record<string, unknown>; expect: { ok: boolean; codes: string[] } }[];
+    cases: { name: string; event: Record<string, unknown>; expect: { ok: boolean; codes: string[]; paths?: string[] } }[];
   };
   const validator = createValidator(registry);
   const byId = new Map(data.log.map((e) => [e.id, e]));
@@ -50,6 +50,7 @@ describe('shared validation cases', () => {
   it.each(data.cases)('$name', (c) => {
     const result = validator.validate({ ...data.base, ...c.event }, { getEvent: (id) => byId.get(id) });
     const codes = [...new Set(result.errors.map((e) => e.code))].toSorted();
-    expect({ ok: result.ok, codes }).toEqual(c.expect);
+    const paths = result.errors.map((e) => e.path ?? '').toSorted();
+    expect({ ok: result.ok, codes, ...(c.expect.paths ? { paths } : {}) }).toEqual(c.expect);
   });
 });

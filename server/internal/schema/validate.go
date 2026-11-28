@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
+	"github.com/santhosh-tekuri/jsonschema/v6/kind"
 	"golang.org/x/text/language"
 	"golang.org/x/text/message"
 )
@@ -141,6 +142,13 @@ func schemaIssues(err error, prefix, code string) []Issue {
 		ptr := prefix
 		if len(leaf.InstanceLocation) > 0 {
 			ptr += "/" + strings.Join(leaf.InstanceLocation, "/")
+		}
+		// A missing property is reported on its parent object: point at each property, as the app does.
+		if req, ok := leaf.ErrorKind.(*kind.Required); ok {
+			for _, name := range req.Missing {
+				out = append(out, Issue{Code: code, Message: fmt.Sprintf("%s/%s is required", ptr, name), Path: ptr + "/" + name})
+			}
+			continue
 		}
 		out = append(out, Issue{Code: code, Message: fmt.Sprintf("%s %s", orSlash(ptr), leaf.ErrorKind.LocalizedString(englishPrinter)), Path: ptr})
 	}

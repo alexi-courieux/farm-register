@@ -27,6 +27,7 @@ func TestSharedValidationCases(t *testing.T) {
 			Expect struct {
 				OK    bool     `json:"ok"`
 				Codes []string `json:"codes"`
+				Paths []string `json:"paths"`
 			} `json:"expect"`
 		} `json:"cases"`
 	}
@@ -69,6 +70,16 @@ func TestSharedValidationCases(t *testing.T) {
 			sort.Strings(codes)
 			if (len(issues) == 0) != c.Expect.OK || !reflect.DeepEqual(codes, c.Expect.Codes) {
 				t.Errorf("got codes %v, want %v; issues: %+v", codes, c.Expect.Codes, issues)
+			}
+			if c.Expect.Paths != nil {
+				paths := []string{}
+				for _, i := range issues {
+					paths = append(paths, i.Path)
+				}
+				sort.Strings(paths)
+				if !reflect.DeepEqual(paths, c.Expect.Paths) {
+					t.Errorf("got paths %v, want %v", paths, c.Expect.Paths)
+				}
 			}
 		})
 	}

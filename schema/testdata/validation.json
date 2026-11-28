@@ -1,5 +1,5 @@
 {
-  "$comment": "Validation cases shared by packages/core (Vitest, with the built-in modules) and server/internal/schema (Go). Each case's event is `base` with its top-level fields replaced. expect.codes: the sorted, unique error codes. Only rules both sides apply belong here (ADR 0009); module rules such as species, identifier formats and field requirements are app-only for now.",
+  "$comment": "Validation cases shared by packages/core (Vitest, with the built-in modules) and server/internal/schema (Go). Each case's event is `base` with its top-level fields replaced. expect.codes: the sorted, unique error codes. expect.paths (optional): the sorted error paths, so a form can highlight the field (a missing property points at the property, not its parent). Only rules both sides apply belong here (ADR 0009); module rules such as species, identifier formats and field requirements are app-only for now.",
   "base": {
     "id": "00000000-0000-7000-8000-000000000100",
     "farm_id": "0190f000-0000-7000-8000-00000000f000",
@@ -54,6 +54,11 @@
     { "name": "a newer schema version", "event": { "schema_version": 2 }, "expect": { "ok": false, "codes": ["newer_schema_version"] } },
     { "name": "a payload of the wrong type", "event": { "payload": { "weight_kg": "fifty" } }, "expect": { "ok": false, "codes": ["invalid_payload"] } },
     { "name": "a payload field the schema doesn't have", "event": { "payload": { "weight_kg": 50, "colour": "brown" } }, "expect": { "ok": false, "codes": ["invalid_payload"] } },
+    {
+      "name": "missing fields, also inside a list row",
+      "event": { "type": "core.prescription", "payload": { "prescriber_name": "Dr Vet", "items": [{ "dose": 2 }] } },
+      "expect": { "ok": false, "codes": ["invalid_payload"], "paths": ["/payload/issued_on", "/payload/items/0/product_name"] }
+    },
     { "name": "no subject", "event": { "subjects": [] }, "expect": { "ok": false, "codes": ["too_few_subjects"] } },
     { "name": "a subject kind the event doesn't accept", "event": { "subjects": [{ "kind": "lot", "id": "00000000-0000-7000-8000-000000000001" }] }, "expect": { "ok": false, "codes": ["subject_kind_not_allowed", "too_few_subjects"] } },
     {
