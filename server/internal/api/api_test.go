@@ -59,12 +59,57 @@ func TestSignInWithEmailCode(t *testing.T) {
 		t.Errorf("the right code after 5 wrong ones should fail: %d", res.status)
 	}
 
+	// Signing out a lost phone from another device: the phone is told, so it deletes its farms.
+	laptop := h.signIn("owner@example.org", "laptop-1", nil)
+	devices := laptop.do("GET", "/v1/me/devices", nil)
+	var list []map[string]any
+	if err := json.Unmarshal(devices.body, &list); err != nil || devices.status != 200 {
+		t.Fatalf("devices: %d %s", devices.status, devices.body)
+	}
+	var phoneID string
+	for _, d := range list {
+		if d["client_device_id"] == "phone-1" {
+			phoneID, _ = d["id"].(string)
+		}
+	}
+	if phoneID == "" {
+		t.Fatalf("phone-1 not listed: %s", devices.body)
+	}
+	// Without a fresh code (a stolen laptop), it is refused.
+	if res := laptop.do("DELETE", "/v1/me/devices/"+phoneID, nil); res.status != 403 || res.errorCode() != "code_required" {
+		t.Fatalf("sign out without a code: %d %s", res.status, res.body)
+	}
+	before = h.mail.Count("owner@example.org")
+	start := h.request("POST", "/v1/auth/email/start", "", map[string]any{"email": "owner@example.org"}, "")
+	msg, _ = h.waitMail("owner@example.org", before)
+	body := map[string]any{"login_id": start.json(t)["login_id"], "code": codePattern.FindString(msg.Body)}
+	if res := laptop.do("DELETE", "/v1/me/devices/"+phoneID, map[string]any{"login_id": body["login_id"], "code": "00000000"}); res.status != 400 || res.errorCode() != "invalid_code" {
+		t.Fatalf("sign out with a wrong code: %d %s", res.status, res.body)
+	}
+	before = h.mail.Count("owner@example.org")
+	if res := laptop.do("DELETE", "/v1/me/devices/"+phoneID, body); res.status != 204 {
+		t.Fatalf("sign out phone: %d %s", res.status, res.body)
+	}
+	if notice, sent := h.waitMail("owner@example.org", before); !sent || !strings.Contains(notice.Subject, "signed out") {
+		t.Errorf("no sign-out notice: %+v", notice)
+	}
+	if res := owner.do("GET", "/v1/me", nil); res.status != 401 || res.errorCode() != "device_signed_out" {
+		t.Errorf("signed-out phone: %d %s", res.status, res.body)
+	}
+
+	// An unknown token is only "sign in again".
+	stranger := &client{h: laptop.h, token: "not-a-token"}
+	if res := stranger.do("GET", "/v1/me", nil); res.status != 401 || res.errorCode() != "unauthenticated" {
+		t.Errorf("unknown token: %d %s", res.status, res.body)
+	}
+
 	// Logging out kills the token.
-	if res := owner.do("POST", "/v1/auth/logout", nil); res.status != 204 {
+	if res := laptop.do("POST", "/v1/auth/logout", nil); res.status != 204 {
 		t.Fatalf("logout: %d", res.status)
 	}
-	if res := owner.do("GET", "/v1/me", nil); res.status != 401 {
-		t.Errorf("after logout: %d", res.status)
+	// A device's own logout keeps its data: "sign in again", not "delete".
+	if res := laptop.do("GET", "/v1/me", nil); res.status != 401 || res.errorCode() != "unauthenticated" {
+		t.Errorf("after logout: %d %s", res.status, res.body)
 	}
 }
 

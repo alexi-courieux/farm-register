@@ -52,6 +52,16 @@ func SignInCode(to, language, code string) Message {
 		"Hello,\n\nYour code to sign in to Farm Register: %s\n\nIt is valid for 15 minutes. If you didn't ask for it, ignore this email.\n", code)}
 }
 
+// DeviceSignedOut tells a person that one of their devices was signed out from another one.
+func DeviceSignedOut(to, language, device, from string) Message {
+	if lang(language) == "fr" {
+		return Message{To: to, Subject: "Un appareil a été déconnecté de votre compte", Body: fmt.Sprintf(
+			"Bonjour,\n\nL'appareil « %s » a été déconnecté de votre compte Farm Register depuis « %s ». À sa prochaine connexion, il supprimera les élevages qu'il avait par ce compte.\n\nSi ce n'est pas vous, connectez-vous sur un autre appareil, déconnectez les appareils que vous ne reconnaissez pas, et prévenez l'exploitant de vos élevages.\n", device, from)}
+	}
+	return Message{To: to, Subject: "A device was signed out of your account", Body: fmt.Sprintf(
+		"Hello,\n\nThe device %q was signed out of your Farm Register account from %q. When it next connects, it will delete the farms it held through this account.\n\nIf this wasn't you, sign in on another device, sign out the devices you don't recognise, and tell the owners of your farms.\n", device, from)}
+}
+
 // Invitation is the email inviting someone to a farm.
 func Invitation(to, language, farmName, inviter, token, publicURL string) Message {
 	link := ""

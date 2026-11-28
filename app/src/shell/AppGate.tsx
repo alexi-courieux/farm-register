@@ -19,6 +19,13 @@ import { SetupPage } from '@/features/setup/SetupPage';
 import { AppLayout } from './AppLayout';
 import { WhoIsRecording } from './WhoIsRecording';
 
+const NOTICE_TEXT = {
+  farm_removed: 'farms.removed',
+  farm_deleted_online: 'farms.deletedOnline',
+  farm_offline: 'farms.offline',
+  device_signed_out: 'farms.signedOut',
+} as const;
+
 /** "Your access to X was removed": its data was deleted from this device (ADR 0010). */
 function FarmRemovedNotice() {
   const { t } = useTranslation();
@@ -28,7 +35,7 @@ function FarmRemovedNotice() {
   return (
     <div className="mx-auto max-w-5xl px-4 pt-4">
       <Notice tone="warning">
-        {t(notice.kind === 'farm_offline' ? 'farms.offline' : notice.kind === 'farm_deleted_online' ? 'farms.deletedOnline' : 'farms.removed', { name: notice.name })}{' '}
+        {t(NOTICE_TEXT[notice.kind], { name: notice.name })}{' '}
         <Button variant="link" className="h-auto p-0" onClick={() => farms.dismissNotice()}>
           {t('farms.understood')}
         </Button>

@@ -729,7 +729,8 @@
     "understood": "OK",
     "switchFrom": "{{name}}: farms on this device",
     "offline": "{{name}} was removed from the server by its owner. It stays on this device, on this device only.",
-    "deletedOnline": "{{name}} was removed from the server by its owner. Its data was deleted from this device."
+    "deletedOnline": "{{name}} was removed from the server by its owner. Its data was deleted from this device.",
+    "signedOut": "This device was signed out of your account from another device. The data of {{name}} was deleted from it."
   },
   "removeFarm": {
     "title": "Remove from this device",
@@ -820,6 +821,7 @@
       "invalid_server": "This isn't a server address (it starts with https://).",
       "other": "The server refused: {{message}}",
       "unauthenticated": "You were signed out. Sign in again.",
+      "device_signed_out": "This device was signed out of your account. Sign in again.",
       "farm_access_revoked": "Your access to this farm was removed.",
       "farm_access_expired": "Your access to this farm has ended.",
       "forbidden": "You aren't allowed to do this on this farm.",
@@ -839,7 +841,8 @@
       "no_account": "Nobody on this device is signed in to this farm.",
       "sync_failed": "Something went wrong while syncing.",
       "already_linked": "This person already has an account.",
-      "confirm_name_mismatch": "The name doesn't match the farm's name."
+      "confirm_name_mismatch": "The name doesn't match the farm's name.",
+      "code_required": "A code sent to your email is needed to sign out another device."
     },
     "localNothingSent": "Nothing is sent until you choose to.",
     "localAllSent": "Everything you already recorded will be sent.",
@@ -879,7 +882,19 @@
     "removeOnlineWhat_other": "Nobody can open it online any more. The server keeps it {{count}} days only, for support if this was a mistake, then erases the register, photos and documents, people and invitations.",
     "removeOnlineWhatNow": "The server erases everything it holds for this farm: the register, photos and documents, people and invitations.",
     "background": "Sync in the background",
-    "backgroundHelp": "When the app is closed, this phone sends what was recorded and fetches what others recorded, about every 30 minutes when it has a connection. For all farms on this phone."
+    "backgroundHelp": "When the app is closed, this phone sends what was recorded and fetches what others recorded, about every 30 minutes when it has a connection. For all farms on this phone.",
+    "devices": {
+      "show": "Devices signed in to this account",
+      "title": "Devices signed in to this account",
+      "loading": "Loading…",
+      "lastSeen": "last used {{date}}",
+      "signOut": "Sign out",
+      "signOutConfirm": "Sign out {{device}}? At its next connection it deletes the farms it holds through this account, including entries it hasn’t sent yet. A phone that stays offline keeps what it has. A code will be emailed to you to confirm.",
+      "signedOut": "{{device}} is signed out.",
+      "help": "A lost or sold phone: sign it out here. Its copy of the farm is deleted when it next connects.",
+      "sendCode": "Email me a code",
+      "signOutNamed": "Sign out {{device}}"
+    }
   },
   "members": {
     "title": "People and access",

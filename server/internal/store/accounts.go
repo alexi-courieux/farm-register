@@ -122,6 +122,14 @@ func (q Q) DeviceByToken(ctx context.Context, tokenHash []byte) (Device, error) 
 		"UPDATE devices SET last_seen_at = now() WHERE token_hash = $1 AND revoked_at IS NULL RETURNING "+deviceColumns, tokenHash))
 }
 
+// DeviceWipeRequested reports whether a token belonged to a device its owner signed out from
+// another device. That device then deletes the farms it held through it (a lost phone, ADR 0010).
+func (q Q) DeviceWipeRequested(ctx context.Context, tokenHash []byte) (bool, error) {
+	var out bool
+	err := q.tx.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM devices WHERE token_hash = $1 AND revoked_at IS NOT NULL AND wipe_requested_at IS NOT NULL)", tokenHash).Scan(&out)
+	return out, err
+}
+
 func (q Q) DevicesOf(ctx context.Context, userID uuid.UUID) ([]Device, error) {
 	rows, err := q.tx.Query(ctx, "SELECT "+deviceColumns+" FROM devices WHERE user_id = $1 ORDER BY created_at", userID)
 	if err != nil {
@@ -132,7 +140,19 @@ func (q Q) DevicesOf(ctx context.Context, userID uuid.UUID) ([]Device, error) {
 
 // RevokeDevice signs a device out for good. Only its own user may do it (a lost phone).
 func (q Q) RevokeDevice(ctx context.Context, userID, deviceID uuid.UUID) error {
-	tag, err := q.tx.Exec(ctx, "UPDATE devices SET revoked_at = coalesce(revoked_at, now()) WHERE id = $1 AND user_id = $2", deviceID, userID)
+	return q.revokeDevice(ctx, userID, deviceID, false)
+}
+
+// SignOutDeviceRemotely signs another of this person's devices out for good and asks it to
+// delete the farms it held through this account when it next connects (a lost or sold phone).
+func (q Q) SignOutDeviceRemotely(ctx context.Context, userID, deviceID uuid.UUID) error {
+	return q.revokeDevice(ctx, userID, deviceID, true)
+}
+
+func (q Q) revokeDevice(ctx context.Context, userID, deviceID uuid.UUID, wipe bool) error {
+	tag, err := q.tx.Exec(ctx, "UPDATE devices SET revoked_at = coalesce(revoked_at, now()),"+
+		" wipe_requested_at = CASE WHEN $3 THEN coalesce(wipe_requested_at, now()) ELSE wipe_requested_at END"+
+		" WHERE id = $1 AND user_id = $2", deviceID, userID, wipe)
 	if err == nil && tag.RowsAffected() == 0 {
 		return ErrNotFound
 	}

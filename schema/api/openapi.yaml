@@ -12,7 +12,9 @@ info:
     the app (schema/events/), and permissions follow ADR 0005.
 
     Errors have the body `{"error": {"code", "message"}}`. Codes a client acts on:
-    `unauthenticated` (401: sign in again), `farm_access_revoked` (403: wipe this farm's
+    `unauthenticated` (401: sign in again), `device_signed_out` (401: this device was signed
+    out from another of its owner's devices: wipe the farms on this server that no other
+    account on the device reaches; local-only farms stay), `farm_access_revoked` (403: wipe this farm's
     local data), `farm_access_expired` (403: read access ended; events dated inside the
     membership period can still be pushed for 30 days after it ended), `forbidden`, `not_found`, `conflict`,
     `invalid_request`, `rate_limited`.
@@ -122,8 +124,19 @@ paths:
     delete:
       tags: [auth]
       summary: Sign a device out for good (a lost phone)
+      description: |
+        Signing out this very device needs nothing more (the same as a logout). Signing out
+        another device needs a fresh sign-in code sent to this person's email
+        (/v1/auth/email/start), so a stolen phone can't sign out its owner's other devices; that
+        device is then answered `device_signed_out` and deletes the farms it held through this
+        account (ADR 0010). The person is emailed that it happened.
+      requestBody:
+        required: false
+        content: { application/json: { schema: { $ref: '#/components/schemas/SignOutDeviceRequest' } } }
       responses:
         '204': { description: Signed out }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
 
   /v1/farms:
@@ -600,6 +613,14 @@ components:
       required: [login_id]
       properties:
         login_id: { type: string, format: uuid }
+
+    SignOutDeviceRequest:
+      type: object
+      required: [login_id, code]
+      properties:
+        login_id: { type: string, format: uuid }
+        code: { type: string, description: The code emailed for login_id; it must have been sent to this person's own address. }
+        language: { type: string, enum: [en, fr], description: Language of the notice email. }
 
     EmailVerifyRequest:
       type: object

@@ -293,14 +293,28 @@ func (s *Server) authed(h authedHandler) http.Handler {
 		}
 		hash := sha256.Sum256([]byte(token))
 		var sess session
+		var wipe bool
 		err := s.store.Tx(r.Context(), func(q store.Q) error {
 			var err error
 			if sess.device, err = q.DeviceByToken(r.Context(), hash[:]); err != nil {
+				if errors.Is(err, store.ErrNotFound) {
+					if wipe, err = q.DeviceWipeRequested(r.Context(), hash[:]); err != nil {
+						return err
+					}
+					return store.ErrNotFound
+				}
 				return err
 			}
 			sess.user, err = q.UserByID(r.Context(), sess.device.UserID)
 			return err
 		})
+		if errors.Is(err, store.ErrNotFound) && wipe {
+			// Signed out from another of its owner's devices: it deletes the farms it held through
+			// this account. Only the token's holder learns this. A logout or an administrator's
+			// revocation leaves wipe_requested_at empty: "sign in again", data kept.
+			writeError(w, http.StatusUnauthorized, "device_signed_out", "This device was signed out; its farm data is deleted")
+			return
+		}
 		if errors.Is(err, store.ErrNotFound) {
 			writeError(w, http.StatusUnauthorized, "unauthenticated", "This device is signed out; sign in again")
 			return

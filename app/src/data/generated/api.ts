@@ -23,6 +23,7 @@ export interface ApiSchemas {
   FarmDevice?: FarmDevice;
   EmailStartRequest?: EmailStartRequest;
   EmailStartResponse?: EmailStartResponse;
+  SignOutDeviceRequest?: SignOutDeviceRequest;
   EmailVerifyRequest?: EmailVerifyRequest;
   Session?: Session;
   Farm?: Farm;
@@ -138,6 +139,21 @@ export interface EmailStartRequest {
  */
 export interface EmailStartResponse {
   login_id: string;
+}
+/**
+ * This interface was referenced by `ApiSchemas`'s JSON-Schema
+ * via the `definition` "SignOutDeviceRequest".
+ */
+export interface SignOutDeviceRequest {
+  login_id: string;
+  /**
+   * The code emailed for login_id; it must have been sent to this person's own address.
+   */
+  code: string;
+  /**
+   * Language of the notice email.
+   */
+  language?: 'en' | 'fr';
 }
 /**
  * This interface was referenced by `ApiSchemas`'s JSON-Schema

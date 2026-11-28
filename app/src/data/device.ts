@@ -48,6 +48,12 @@ export interface DeviceRecord {
   accounts: Account[];
   farms: FarmEntry[];
   current_farm?: string;
+  /**
+   * Accounts signed out from another device (`device_signed_out`) whose farms on this device are
+   * still to be deleted. Kept until every farm was decided, so a crash or a farm that couldn't be
+   * opened doesn't leave a copy behind (ADR 0010).
+   */
+  signed_out?: { server: string; user_id: string }[];
 }
 
 const KEY = 'device';
@@ -56,7 +62,7 @@ export async function loadDevice(files: FileStore, makeId: () => string = () => 
   const saved = await files.get(KEY);
   if (saved && typeof saved === 'object' && typeof (saved as DeviceRecord).device_id === 'string') {
     const d = saved as DeviceRecord;
-    return { device_id: d.device_id, accounts: d.accounts ?? [], farms: d.farms ?? [], ...(d.current_farm ? { current_farm: d.current_farm } : {}) };
+    return { device_id: d.device_id, accounts: d.accounts ?? [], farms: d.farms ?? [], ...(d.current_farm ? { current_farm: d.current_farm } : {}), ...(d.signed_out?.length ? { signed_out: d.signed_out } : {}) };
   }
   return { device_id: makeId(), accounts: [], farms: [] };
 }

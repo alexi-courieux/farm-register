@@ -5,7 +5,7 @@
  * Settings: the farm's connection to a server (ADR 0010). A farm stays on this device until its
  * owner puts it on a server; then it syncs on its own, and the people on this device sign in.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useConfirm } from '@/components/ConfirmDialog';
@@ -13,6 +13,7 @@ import { CheckboxRow, Field, Notice, PageHeader } from '@/components/form';
 import { BackgroundSync, backgroundSyncAvailable } from '@/data/background-sync';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import type { Device } from '@/data/api';
 import { accountsOn, type Account } from '@/data/device';
 import { useCan, useFarm, useFarmStore } from '@/data/farm-context';
 import type { LocalUser } from '@/data/farm-store';
@@ -119,7 +120,7 @@ export function SyncSection() {
 
   const accounts = accountsOn(device, syncServer);
   const waitingNames = status.waiting.map((id) => authorNames[id] ?? t('common.unknownUser'));
-  const needsSignIn = status.state === 'error' && (status.error === 'unauthenticated' || status.error === 'no_account');
+  const needsSignIn = status.state === 'error' && (status.error === 'unauthenticated' || status.error === 'device_signed_out' || status.error === 'no_account');
   const stateText =
     status.state === 'syncing'
       ? t('sync.state.syncing')
@@ -186,6 +187,7 @@ export function SyncSection() {
             <Button variant="destructive-outline" onClick={() => void removeAccount(a)}>
               {t('sync.removeAccount')}
             </Button>
+            <MyDevices account={a} />
           </li>
         ))}
       </ul>
@@ -403,6 +405,127 @@ export function FarmsPage() {
     <div className="max-w-2xl">
       <PageHeader title={t('farms.title')} />
       <FarmsSection />
+    </div>
+  );
+}
+
+/**
+ * The devices an account is signed in on, to sign out a lost or sold phone from here. A code
+ * emailed to the account confirms it (a stolen phone can't sign out its owner's other devices);
+ * at its next connection that phone deletes the farms it held through this account (ADR 0010).
+ */
+function MyDevices({ account }: { account: Account }) {
+  const { t, i18n } = useTranslation();
+  const sync = useSyncEngine();
+  const { device } = useFarms();
+  const errorText = useApiErrorText();
+  const [confirm, confirmDialog] = useConfirm();
+  const [open, setOpen] = useState(false);
+  const [devices, setDevices] = useState<Device[]>();
+  const [error, setError] = useState('');
+  const [done, setDone] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [target, setTarget] = useState<{ device: Device; login_id: string }>();
+  const [code, setCode] = useState('');
+  const showDate = (iso?: string) => (iso ? new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: 'medium' }).format(new Date(iso)) : '');
+  const label = (d: Device) => d.name || d.platform || t('members.aDevice');
+  const language = i18n.resolvedLanguage === 'fr' ? 'fr' : 'en';
+
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    sync
+      .api(account.server, account.token)
+      .myDevices()
+      .then((d) => live && setDevices(d.filter((x) => !x.revoked_at)))
+      .catch((e: unknown) => live && setError(errorText(e)));
+    return () => {
+      live = false;
+    };
+  }, [open, account.server, account.token, sync, errorText]);
+
+  if (!open) {
+    return (
+      <div className="basis-full">
+        <Button variant="link" className="h-auto p-0" onClick={() => setOpen(true)}>
+          {t('sync.devices.show')}
+        </Button>
+      </div>
+    );
+  }
+
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setError('');
+    try {
+      await fn();
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const start = (d: Device) =>
+    run(async () => {
+      if (!(await confirm({ title: t('sync.devices.signOut'), text: t('sync.devices.signOutConfirm', { device: label(d) }), action: t('sync.devices.sendCode'), destructive: true }))) return;
+      setDone('');
+      const res = await sync.api(account.server).emailStart({ email: account.email, language });
+      setCode('');
+      setTarget({ device: d, login_id: res.login_id });
+    });
+  const finish = (e: FormEvent) => {
+    e.preventDefault();
+    if (!target) return;
+    void run(async () => {
+      await sync.api(account.server, account.token).signOutDevice(target.device.id, { login_id: target.login_id, code: code.replace(/s+/g, ''), language });
+      setDevices((list) => list?.filter((x) => x.id !== target.device.id));
+      setDone(t('sync.devices.signedOut', { device: label(target.device) }));
+      setTarget(undefined);
+    });
+  };
+
+  return (
+    <div className="basis-full space-y-2">
+      <h4 className="text-sm font-medium">{t('sync.devices.title')}</h4>
+      {error ? <Notice tone="error">{error}</Notice> : null}
+      {done ? <Notice tone="success">{done}</Notice> : null}
+      {target ? (
+        <form onSubmit={finish} className="space-y-3">
+          <Notice>{t('sync.codeSent', { email: account.email })}</Notice>
+          <Field label={t('sync.code')} htmlFor={`device-code-${account.user_id}`} help={t('sync.codeHelp')}>
+            <Input id={`device-code-${account.user_id}`} inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} className="text-lg tracking-widest" />
+          </Field>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" variant="destructive" disabled={busy || code.replace(/D/g, '').length < 8}>
+              {t('sync.devices.signOutNamed', { device: label(target.device) })}
+            </Button>
+            <Button type="button" variant="outline" onClick={() => setTarget(undefined)}>
+              {t('common.cancel')}
+            </Button>
+          </div>
+        </form>
+      ) : null}
+      {!devices && !error ? <p className="text-sm text-muted-foreground">{t('sync.devices.loading')}</p> : null}
+      <ul className="divide-y">
+        {devices?.map((d) => {
+          const here = d.client_device_id === device.device_id;
+          return (
+            <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+              <span>
+                <span className="block">{here ? t('members.thisDevice') : label(d)}</span>
+                <span className="block text-sm text-muted-foreground">{t('sync.devices.lastSeen', { date: showDate(d.last_seen_at ?? d.created_at) })}</span>
+              </span>
+              {here || target ? null : (
+                <Button variant="destructive-outline" disabled={busy} onClick={() => void start(d)}>
+                  {t('sync.devices.signOut')}
+                </Button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="text-sm text-muted-foreground">{t('sync.devices.help')}</p>
+      {confirmDialog}
     </div>
   );
 }

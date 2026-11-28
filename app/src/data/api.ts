@@ -11,6 +11,7 @@ import type {
   Author,
   CreatedInvitation,
   CreateInvitationRequest,
+  Device,
   EmailStartResponse,
   FarmAccess,
   FarmDevice,
@@ -23,6 +24,7 @@ import type {
   ServerInfo,
   Session,
   SetMemberRequest,
+  SignOutDeviceRequest,
 } from './generated/api.ts';
 
 export type * from './generated/api.ts';
@@ -133,6 +135,12 @@ export class ApiClient {
   emailVerify = (body: { login_id: string; code: string; device: { id: string; name?: string; platform?: string }; display_name?: string; invitation?: string }) => this.json<Session>('POST', '/v1/auth/email/verify', body);
   logout = () => this.json<void>('POST', '/v1/auth/logout');
   me = () => this.json<Me>('GET', '/v1/me');
+  myDevices = () => this.json<Device[]>('GET', '/v1/me/devices');
+  /**
+   * Signs another of this person's devices out for good, with a code just emailed to them
+   * (emailStart): it deletes the farms it held through this account (ADR 0010).
+   */
+  signOutDevice = (deviceId: string, body?: SignOutDeviceRequest) => this.json<void>('DELETE', `/v1/me/devices/${encodeURIComponent(deviceId)}`, body);
 
   createFarm = (body: { id: string; name: string; settings?: Record<string, unknown> }) => this.json<FarmAccess>('POST', '/v1/farms', body);
   getFarm = (farmId: string) => this.json<FarmAccess>('GET', this.farm(farmId));

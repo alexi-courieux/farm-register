@@ -729,7 +729,8 @@
     "understood": "J'ai compris",
     "switchFrom": "{{name}} : élevages sur cet appareil",
     "offline": "{{name}} a été retiré du serveur par son exploitant. Il reste sur cet appareil, uniquement ici.",
-    "deletedOnline": "{{name}} a été retiré du serveur par son exploitant. Ses données ont été supprimées de cet appareil."
+    "deletedOnline": "{{name}} a été retiré du serveur par son exploitant. Ses données ont été supprimées de cet appareil.",
+    "signedOut": "Cet appareil a été déconnecté de votre compte depuis un autre appareil. Les données de {{name}} y ont été supprimées."
   },
   "removeFarm": {
     "title": "Retirer de cet appareil",
@@ -820,6 +821,7 @@
       "invalid_server": "Ce n'est pas une adresse de serveur (elle commence par https://).",
       "other": "Le serveur a refusé : {{message}}",
       "unauthenticated": "Vous avez été déconnecté. Reconnectez-vous.",
+      "device_signed_out": "Cet appareil a été déconnecté de votre compte. Reconnectez-vous.",
       "farm_access_revoked": "Votre accès à cet élevage a été retiré.",
       "farm_access_expired": "Votre accès à cet élevage est terminé.",
       "forbidden": "Vous n'avez pas le droit de faire cela dans cet élevage.",
@@ -839,7 +841,8 @@
       "no_account": "Personne n'est connecté à cet élevage sur cet appareil.",
       "sync_failed": "Un problème est survenu pendant la synchronisation.",
       "already_linked": "Cette personne a déjà un compte.",
-      "confirm_name_mismatch": "Le nom ne correspond pas à celui de l'élevage."
+      "confirm_name_mismatch": "Le nom ne correspond pas à celui de l'élevage.",
+      "code_required": "Un code envoyé à votre e-mail est nécessaire pour déconnecter un autre appareil."
     },
     "localNothingSent": "Rien n'est envoyé tant que vous ne l'avez pas choisi.",
     "localAllSent": "Tout ce que vous avez déjà saisi sera envoyé.",
@@ -879,7 +882,19 @@
     "removeOnlineWhat_other": "Plus personne ne peut l'ouvrir en ligne. Le serveur le garde encore {{count}} jours, seulement pour l'assistance en cas d'erreur, puis efface le registre, les photos et documents, les personnes et les invitations.",
     "removeOnlineWhatNow": "Le serveur efface tout ce qu'il garde de cet élevage : le registre, les photos et documents, les personnes et les invitations.",
     "background": "Synchroniser en arrière-plan",
-    "backgroundHelp": "Quand l'application est fermée, ce téléphone envoie ce qui a été noté et récupère ce que les autres ont noté, environ toutes les 30 minutes quand il a une connexion. Pour tous les élevages de ce téléphone."
+    "backgroundHelp": "Quand l'application est fermée, ce téléphone envoie ce qui a été noté et récupère ce que les autres ont noté, environ toutes les 30 minutes quand il a une connexion. Pour tous les élevages de ce téléphone.",
+    "devices": {
+      "show": "Appareils connectés à ce compte",
+      "title": "Appareils connectés à ce compte",
+      "loading": "Chargement…",
+      "lastSeen": "dernière utilisation le {{date}}",
+      "signOut": "Déconnecter",
+      "signOutConfirm": "Déconnecter {{device}} ? À sa prochaine connexion, il supprime les élevages qu’il a par ce compte, y compris les saisies pas encore envoyées. Un téléphone qui reste hors connexion garde ce qu’il a. Un code vous sera envoyé par e-mail pour confirmer.",
+      "signedOut": "{{device}} est déconnecté.",
+      "help": "Un téléphone perdu ou vendu : déconnectez-le ici. Sa copie de l’élevage est supprimée à sa prochaine connexion.",
+      "sendCode": "M’envoyer un code",
+      "signOutNamed": "Déconnecter {{device}}"
+    }
   },
   "members": {
     "title": "Personnes et accès",

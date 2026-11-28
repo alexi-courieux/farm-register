@@ -211,6 +211,53 @@ describe.skipIf(!SERVER)('sync with the server', () => {
     expect(owner.farms.device.farms).toHaveLength(1);
   });
 
+  it('deletes the farms of a phone signed out from another device, and keeps its local-only farm', async () => {
+    const phone = await ownerWithFarm();
+    const account = await signIn(phone, uniqueEmail('alex'), 'Alex');
+    await phone.sync.connectFarm(phone.store, account, phone.store.getSnapshot().currentUser!.id);
+    const farmId = phone.store.getSnapshot().farm!.id;
+    // A second farm on the server through the same account, and one only on this phone.
+    const second = await phone.farms.startNew();
+    await second.setupFarm({ name: 'Le Pré', country: 'fr', species: ['goat'], owner: { name: 'Alex' } });
+    await phone.sync.connectFarm(second, account, second.getSnapshot().currentUser!.id);
+    const local = await phone.farms.startNew();
+    await local.setupFarm({ name: 'Mes poules', country: 'fr', species: ['goat'], owner: { name: 'Alex' } });
+    const localId = local.getSnapshot().farm!.id;
+    await phone.farms.switchTo(farmId);
+    await phone.farms.current!.appendEvents([registeredNow()]);
+
+    // The phone is lost: Alex signs it out from the laptop, with a code sent to their email.
+    const laptop = await device();
+    const again = await signIn(laptop, account.email);
+    const api = laptop.sync.api(SERVER as string, again.token);
+    const lost = (await api.myDevices()).find((d) => d.client_device_id === phone.farms.device.device_id)!;
+    await expect(api.signOutDevice(lost.id)).rejects.toMatchObject({ code: 'code_required' });
+    const start = await api.emailStart({ email: account.email });
+    const { code } = await codeFor(account.email);
+    await api.signOutDevice(lost.id, { login_id: start.login_id, code: code as string });
+
+    // The open farm's sync and the check of the others run at once: no deadlock, both go.
+    (phone.sync as unknown as { lastOthersCheck: number }).lastOthersCheck = 0;
+    await phone.sync.sync();
+    expect(phone.farms.device.farms.map((f) => f.id)).toEqual([localId]);
+    expect(phone.farms.device.accounts).toEqual([]);
+    expect(phone.farms.device.signed_out).toBeUndefined();
+    expect(phone.farms.getSnapshot().notice?.kind).toBe('device_signed_out');
+    expect(phone.farms.getSnapshot().notice?.name.split(', ').toSorted()).toEqual(['La Chèvrerie', 'Le Pré']);
+    expect(phone.farms.current?.getSnapshot().farm?.id).toBe(localId);
+  });
+
+  it("keeps a phone's data when it signs itself out", async () => {
+    const phone = await ownerWithFarm();
+    const account = await signIn(phone, uniqueEmail('alex'), 'Alex');
+    await phone.sync.connectFarm(phone.store, account, phone.store.getSnapshot().currentUser!.id);
+    // The logout reached the server, but the app stopped before forgetting the account.
+    await phone.sync.api(SERVER as string, account.token).logout();
+    await phone.sync.sync();
+    expect(phone.farms.device.farms).toHaveLength(1);
+    expect(phone.farms.device.accounts).toEqual([]);
+  });
+
   it("keeps each farm's files apart on a device with several farms", async () => {
     const d = await ownerWithFarm();
     const a = d.store;

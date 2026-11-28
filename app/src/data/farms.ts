@@ -25,7 +25,7 @@ export interface FarmsSnapshot {
    * Why a farm changed on this device: access removed on the server, or the farm removed from
    * the server by its owner (deleted here for a member, kept on this device only for an owner).
    */
-  notice?: { kind: 'farm_removed' | 'farm_deleted_online' | 'farm_offline'; name: string };
+  notice?: { kind: 'farm_removed' | 'farm_deleted_online' | 'farm_offline' | 'device_signed_out'; name: string };
   /** An invitation link the app was opened with: the join screen uses it. */
   invitation?: string;
 }
@@ -168,7 +168,7 @@ export class FarmsManager {
   }
 
   /** Deletes a farm from this device (its access was removed on the server). */
-  async removeFarm(farmId: string, reason?: 'farm_removed' | 'farm_deleted_online'): Promise<void> {
+  async removeFarm(farmId: string, reason?: 'farm_removed' | 'farm_deleted_online' | 'device_signed_out'): Promise<void> {
     const entry = this.device.farms.find((f) => f.id === farmId);
     if (!entry) return;
     const store = await this.openStore(entry.db_key, this.device.device_id);
@@ -177,7 +177,7 @@ export class FarmsManager {
     const farms = this.device.farms.filter((f) => f.id !== farmId);
     const { current_farm: _current, ...rest } = this.device;
     await this.saveDevice({ ...rest, farms, ...(farms[0] ? { current_farm: farms[0].id } : {}) });
-    if (reason) this.set({ notice: { kind: reason, name: entry.name } });
+    if (reason) this.notify(reason, entry.name);
     if (this.snapshot.store === store) {
       if (farms[0]) await this.show(farms[0]);
       else await this.startNew();
@@ -186,7 +186,10 @@ export class FarmsManager {
 
   /** Shows a notice about a farm (see FarmsSnapshot.notice). */
   notify(kind: NonNullable<FarmsSnapshot['notice']>['kind'], name: string): void {
-    this.set({ notice: { kind, name } });
+    // Several farms deleted for the same reason (a phone signed out): name them all.
+    const shown = this.snapshot.notice;
+    const names = shown?.kind === kind && !shown.name.split(', ').includes(name) ? `${shown.name}, ${name}` : name;
+    this.set({ notice: { kind, name: names } });
   }
 
   dismissNotice(): void {
@@ -202,6 +205,19 @@ export class FarmsManager {
   async addAccount(account: Account): Promise<void> {
     const accounts = [...this.device.accounts.filter((a) => !(a.server === account.server && a.user_id === account.user_id)), account];
     await this.saveDevice({ ...this.device, accounts });
+  }
+
+  /** Notes that an account was signed out from another device: its farms are to be deleted. */
+  async markSignedOut(server: string, userId: string): Promise<void> {
+    const marks = (this.device.signed_out ?? []).filter((m) => !(m.server === server && m.user_id === userId));
+    const accounts = this.device.accounts.filter((a) => !(a.server === server && a.user_id === userId));
+    await this.saveDevice({ ...this.device, accounts, signed_out: [...marks, { server, user_id: userId }] });
+  }
+
+  async clearSignedOut(server: string, userId: string): Promise<void> {
+    const marks = (this.device.signed_out ?? []).filter((m) => !(m.server === server && m.user_id === userId));
+    const { signed_out: _marks, ...rest } = this.device;
+    await this.saveDevice({ ...rest, ...(marks.length ? { signed_out: marks } : {}) });
   }
 
   async removeAccount(server: string, userId: string): Promise<void> {

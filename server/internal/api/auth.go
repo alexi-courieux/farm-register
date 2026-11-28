@@ -14,6 +14,7 @@ import (
 	"math/big"
 	"net/http"
 	netmail "net/mail"
+	"slices"
 	"strings"
 	"time"
 
@@ -189,23 +190,9 @@ func (s *Server) emailVerify(w http.ResponseWriter, r *http.Request) {
 	var wrongCode bool
 	var sess apitypes.Session
 	err := s.store.Tx(r.Context(), func(q store.Q) error {
-		c, err := q.LoginCodeForUpdate(r.Context(), req.LoginId)
-		if errors.Is(err, store.ErrNotFound) {
-			return errorf(http.StatusBadRequest, "invalid_code", "This code is wrong or has expired; ask for a new one")
-		}
-		if err != nil {
-			return err
-		}
-		if c.UsedAt != nil || now.After(c.ExpiresAt) || c.Attempts >= codeMaxAttempts {
-			return errorf(http.StatusBadRequest, "invalid_code", "This code is wrong or has expired; ask for a new one")
-		}
-		code := strings.ReplaceAll(strings.TrimSpace(req.Code), " ", "")
-		if subtle.ConstantTimeCompare(codeHash(c.ID, code), c.CodeHash) != 1 {
-			wrongCode = true
-			// Committed (the handler returns nil), so wrong tries count.
-			return q.CountLoginAttempt(r.Context(), c.ID)
-		}
-		if err := q.UseLoginCode(r.Context(), c.ID); err != nil {
+		c, wrong, err := useLoginCode(r.Context(), q, req.LoginId, req.Code, now)
+		if err != nil || wrong {
+			wrongCode = wrong
 			return err
 		}
 		user, err := q.UserByEmail(r.Context(), c.Email)
@@ -241,6 +228,28 @@ func (s *Server) emailVerify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, sess)
+}
+
+// useLoginCode checks an emailed code and uses it up. wrong: the code doesn't match, and the
+// try was counted (the caller must commit, so return nil). An unknown, used or expired code is
+// an invalid_code error.
+func useLoginCode(ctx context.Context, q store.Q, loginID uuid.UUID, input string, now time.Time) (store.LoginCode, bool, error) {
+	invalid := errorf(http.StatusBadRequest, "invalid_code", "This code is wrong or has expired; ask for a new one")
+	c, err := q.LoginCodeForUpdate(ctx, loginID)
+	if errors.Is(err, store.ErrNotFound) {
+		return c, false, invalid
+	}
+	if err != nil {
+		return c, false, err
+	}
+	if c.UsedAt != nil || now.After(c.ExpiresAt) || c.Attempts >= codeMaxAttempts {
+		return c, false, invalid
+	}
+	code := strings.ReplaceAll(strings.TrimSpace(input), " ", "")
+	if subtle.ConstantTimeCompare(codeHash(c.ID, code), c.CodeHash) != 1 {
+		return c, true, q.CountLoginAttempt(ctx, c.ID)
+	}
+	return c, false, q.UseLoginCode(ctx, c.ID)
 }
 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request, sess session) {
@@ -308,16 +317,86 @@ func (s *Server) myDevices(w http.ResponseWriter, r *http.Request, sess session)
 	writeJSON(w, http.StatusOK, out)
 }
 
+// revokeMyDevice signs one of this person's devices out for good. This very device: the same as
+// a logout. Another device (a lost phone): only with a fresh code emailed to this person, so a
+// stolen phone can't shut its owner out of their other devices; that device then deletes the
+// farms it held through this account (ADR 0010), and the person is emailed about it.
 func (s *Server) revokeMyDevice(w http.ResponseWriter, r *http.Request, sess session) {
 	id, err := pathUUID(r, "deviceId")
-	if err == nil {
-		err = s.store.Tx(r.Context(), func(q store.Q) error { return q.RevokeDevice(r.Context(), sess.user.ID, id) })
-	}
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
+	if id == sess.device.ID {
+		s.logout(w, r, sess)
+		return
+	}
+	if !s.limiter.allow("verify:"+s.clientIP(r), s.now()) {
+		writeError(w, http.StatusTooManyRequests, "rate_limited", "Too many requests; try again later")
+		return
+	}
+	var req apitypes.SignOutDeviceRequest
+	if r.ContentLength == 0 {
+		writeError(w, http.StatusForbidden, "code_required", "Signing out another device needs a code sent to your email")
+		return
+	}
+	if err := decodeJSON(w, r, &req); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	var wrongCode bool
+	var target store.Device
+	err = s.store.Tx(r.Context(), func(q store.Q) error {
+		c, wrong, err := useLoginCode(r.Context(), q, req.LoginId, req.Code, s.now())
+		if err != nil || wrong {
+			wrongCode = wrong
+			return err
+		}
+		if !strings.EqualFold(c.Email, sess.user.Email) {
+			return errorf(http.StatusBadRequest, "invalid_code", "This code is wrong or has expired; ask for a new one")
+		}
+		devices, err := q.DevicesOf(r.Context(), sess.user.ID)
+		if err != nil {
+			return err
+		}
+		i := slices.IndexFunc(devices, func(d store.Device) bool { return d.ID == id })
+		if i < 0 {
+			return store.ErrNotFound
+		}
+		target = devices[i]
+		return q.SignOutDeviceRemotely(r.Context(), sess.user.ID, id)
+	})
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if wrongCode {
+		writeError(w, http.StatusBadRequest, "invalid_code", "This code is wrong or has expired; ask for a new one")
+		return
+	}
+	language := ""
+	if req.Language != nil {
+		language = string(*req.Language)
+	}
+	msg := mail.DeviceSignedOut(sess.user.Email, language, deviceLabel(target), deviceLabel(sess.device))
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		if err := s.mailer.Send(ctx, msg); err != nil {
+			s.log.Error("sending a device sign-out notice failed", "device", target.ID, "err", err)
+		}
+	}()
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func deviceLabel(d store.Device) string {
+	switch {
+	case d.Name != "":
+		return d.Name
+	case d.Platform != "":
+		return d.Platform
+	}
+	return "?"
 }
 
 func str(p *string) string {

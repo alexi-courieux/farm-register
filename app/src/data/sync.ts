@@ -205,6 +205,7 @@ export class SyncEngine {
         else result.failed++;
       }
     }
+    if (this.farms.device.signed_out?.length) await this.applySignOuts().catch(() => undefined);
     return result;
   }
 
@@ -244,6 +245,62 @@ export class SyncEngine {
     }
   }
 
+  /**
+   * An account's token answered `device_signed_out` during the run of `holding` (whose lock the
+   * caller holds): its owner signed this device out for good (a lost phone). The account is
+   * forgotten and marked; `holding` is decided now, the other farms by `applySignOuts` once no
+   * farm's lock is held (taking another farm's lock here could deadlock). True when `holding` was
+   * deleted.
+   */
+  private async deviceSignedOut(server: string, userId: string, holding: FarmStore): Promise<boolean> {
+    await this.farms.markSignedOut(server, userId);
+    const id = holding.getSnapshot().farm?.id;
+    const removed = id ? (await this.decideSignedOut(id, holding, server, userId)) === 'removed' : false;
+    queueMicrotask(() => void this.applySignOuts().catch(() => undefined));
+    return removed;
+  }
+
+  /**
+   * One farm, for an account signed out from another device: deleted when that account linked it
+   * and no other account on this device reaches it. Run under the farm's lock.
+   */
+  private async decideSignedOut(farmId: string, store: FarmStore, server: string, userId: string): Promise<'removed' | 'kept' | 'not_ready'> {
+    const snap = store.getSnapshot();
+    if (snap.status === 'loading' || snap.status === 'error') return 'not_ready';
+    if (snap.status !== 'ready' || snap.syncServer !== server || !snap.users.some((u) => u.account_id === userId)) return 'kept';
+    const others = accountsOn(this.farms.device, server).filter((a) => a.user_id !== userId);
+    if (others.some((a) => snap.users.some((u) => u.account_id === a.user_id))) return 'kept';
+    await this.farms.removeFarm(farmId, 'device_signed_out');
+    return 'removed';
+  }
+
+  private signOutRun: Promise<void> | undefined;
+
+  /**
+   * Deletes the farms of accounts marked signed out (see `deviceSignedOut`), one farm's lock at a
+   * time and never inside another. A mark stays until every farm was decided, so a farm that
+   * couldn't be opened is tried again at the next sync, after a restart too.
+   */
+  private applySignOuts(): Promise<void> {
+    this.signOutRun ??= (async () => {
+      for (const mark of this.farms.device.signed_out ?? []) {
+        let done = true;
+        for (const entry of this.farms.device.farms) {
+          const store = await this.farms.storeFor(entry.id);
+          if (!store) continue;
+          const outcome = await this.exclusive(store, () =>
+            this.farms.device.farms.some((f) => f.id === entry.id) ? this.decideSignedOut(entry.id, store, mark.server, mark.user_id) : Promise.resolve('kept' as const),
+          );
+          if (outcome === 'not_ready') done = false;
+        }
+        if (done) await this.farms.clearSignedOut(mark.server, mark.user_id);
+      }
+    })().finally(() => {
+      this.signOutRun = undefined;
+    });
+    return this.signOutRun;
+  }
+
   /** One farm that isn't open: removed from it, or the farm removed from the server? False when offline. */
   private async checkFarm(entry: { id: string; name: string }, store: FarmStore): Promise<boolean> {
     const snap = store.getSnapshot();
@@ -256,7 +313,9 @@ export class SyncEngine {
       try {
         await this.api(snap.syncServer, a.token).getFarm(entry.id);
       } catch (e) {
-        if (e instanceof ApiError && e.code === 'farm_access_revoked') revoked++;
+        if (e instanceof ApiError && e.code === 'device_signed_out') {
+          if (await this.deviceSignedOut(snap.syncServer, a.user_id, store)) return true;
+        } else if (e instanceof ApiError && e.code === 'farm_access_revoked') revoked++;
         else if (e instanceof ApiError && e.code === 'not_found') gone++;
         else if (!(e instanceof ApiError)) return false;
       }
@@ -273,6 +332,7 @@ export class SyncEngine {
   }
 
   private async syncOnce(): Promise<void> {
+    if (this.farms.device.signed_out?.length) await this.applySignOuts().catch(() => undefined);
     void this.checkOtherFarms().catch(() => undefined);
     const store = this.farms.current;
     const snap = store?.getSnapshot();
@@ -288,6 +348,8 @@ export class SyncEngine {
       if (e instanceof NetworkError) this.setStatus({ state: 'offline', error: undefined });
       else this.setStatus({ state: 'error', error: e instanceof ApiError ? e.code : 'sync_failed' });
     }
+    // Started inside the farm's run if its account was signed out: finished here, lock released.
+    if (this.farms.device.signed_out?.length) await this.applySignOuts().catch(() => undefined);
   }
 
   // --- One sync of one farm ------------------------------------------------------------------
@@ -314,7 +376,9 @@ export class SyncEngine {
         reachable.push({ account, access, user });
       } catch (e) {
         if (!(e instanceof ApiError)) throw e;
-        if (e.code === 'unauthenticated') await this.farms.removeAccount(server, account.user_id);
+        if (e.code === 'device_signed_out') {
+          if (await this.deviceSignedOut(server, account.user_id, store)) return [];
+        } else if (e.code === 'unauthenticated') await this.farms.removeAccount(server, account.user_id);
         else if (e.code === 'not_found') gone++;
         else if (e.code === 'farm_access_revoked') {
           revoked++;

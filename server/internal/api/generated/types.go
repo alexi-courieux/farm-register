@@ -103,6 +103,24 @@ func (e ServerInfoSignup) Valid() bool {
 	}
 }
 
+// Defines values for SignOutDeviceRequestLanguage.
+const (
+	SignOutDeviceRequestLanguageEn SignOutDeviceRequestLanguage = "en"
+	SignOutDeviceRequestLanguageFr SignOutDeviceRequestLanguage = "fr"
+)
+
+// Valid indicates whether the value is a known member of the SignOutDeviceRequestLanguage enum.
+func (e SignOutDeviceRequestLanguage) Valid() bool {
+	switch e {
+	case SignOutDeviceRequestLanguageEn:
+		return true
+	case SignOutDeviceRequestLanguageFr:
+		return true
+	default:
+		return false
+	}
+}
+
 // AcceptInvitationRequest defines model for AcceptInvitationRequest.
 type AcceptInvitationRequest struct {
 	Token string `json:"token"`
@@ -440,6 +458,19 @@ type SetMemberRequest struct {
 	ValidUntil *time.Time `json:"valid_until,omitempty"`
 }
 
+// SignOutDeviceRequest defines model for SignOutDeviceRequest.
+type SignOutDeviceRequest struct {
+	// Code The code emailed for login_id; it must have been sent to this person's own address.
+	Code string `json:"code"`
+
+	// Language Language of the notice email.
+	Language *SignOutDeviceRequestLanguage `json:"language,omitempty"`
+	LoginId  openapi_types.UUID            `json:"login_id"`
+}
+
+// SignOutDeviceRequestLanguage Language of the notice email.
+type SignOutDeviceRequestLanguage string
+
 // UpdateFarmRequest Give the name, the settings or both. Settings replace the previous ones.
 type UpdateFarmRequest struct {
 	Name *string `json:"name,omitempty"`
@@ -526,3 +557,6 @@ type PostV1InvitationsAcceptJSONRequestBody = AcceptInvitationRequest
 
 // PatchV1MeJSONRequestBody defines body for PatchV1Me for application/json ContentType.
 type PatchV1MeJSONRequestBody = UpdateMeRequest
+
+// DeleteV1MeDevicesDeviceIdJSONRequestBody defines body for DeleteV1MeDevicesDeviceId for application/json ContentType.
+type DeleteV1MeDevicesDeviceIdJSONRequestBody = SignOutDeviceRequest
