@@ -1,0 +1,93 @@
+# Running the project locally
+
+Two ways to run Farm Register on your own computer:
+
+- **The web app on its own** (`pnpm dev`): no server is needed. Farms live in the browser, as they do on a phone that never connects.
+- **The full stack in Docker**: PostgreSQL and the Go server, which also serves the web app. Use it to try sign-in, putting a farm on a server, invitations and sync.
+
+You can run both together: the Docker stack provides the server, and `pnpm dev` gives you the app with hot reload.
+
+Setup (Node, pnpm, tests) is covered in [CONTRIBUTING.md](../CONTRIBUTING.md#development-setup). Installing on a real server is covered in [docs/self-hosting](self-hosting/README.md).
+
+## The full stack in Docker
+
+You need Docker with Compose. Go is not needed: the image builds the server and the web app itself.
+
+### 1. Settings (first time only)
+
+```sh
+cp deploy/.env.example deploy/.env
+```
+
+Edit `deploy/.env`:
+
+- `POSTGRES_PASSWORD`: any value will do locally.
+- `FARM_DEV_MAIL_LOG=true`: uncomment it so you don't need a mail server. Sign-in codes are then printed to the server log instead of being emailed. Never turn it on for a real server.
+- `FARM_ADMIN_EMAIL`: set it to the address you will sign in with, or leave it empty. Only this address can create the first account.
+
+`deploy/.env` is git-ignored. Never commit it.
+
+### 2. Build and start
+
+```sh
+docker compose -f deploy/docker-compose.yml up -d --build
+```
+
+The server migrates the database when it starts.
+
+### 3. Open it
+
+- Web app: <http://localhost:8080>
+- Health check: `curl http://localhost:8080/healthz`
+- Server log, which includes sign-in codes when `FARM_DEV_MAIL_LOG=true`:
+
+  ```sh
+  docker compose -f deploy/docker-compose.yml logs -f server
+  ```
+
+To sign in, create a farm in the app, then open **Settings → Server and sharing → Put this farm on a server**. Enter your email, and copy the code from the server log.
+
+### Day-to-day commands
+
+```sh
+docker compose -f deploy/docker-compose.yml ps              # what is running
+docker compose -f deploy/docker-compose.yml up -d --build   # rebuild after changing the code
+docker compose -f deploy/docker-compose.yml down            # stop (data is kept)
+docker compose -f deploy/docker-compose.yml down -v         # stop and ERASE the database and attachments
+```
+
+The image includes the server and the web app, so after you change either one, run `up -d --build` again.
+
+### Ports
+
+| What | Address | Setting in `deploy/.env` |
+|---|---|---|
+| Server and web app | `http://localhost:8080` | `FARM_PORT` |
+| PostgreSQL | `127.0.0.1:5433` (this computer only) | `FARM_DB_PORT` |
+
+To connect a database client, use user and database `farm_register`, with the password from `POSTGRES_PASSWORD`. The default port is 5433 rather than 5432, because a local PostgreSQL often holds 5432.
+
+### Troubleshooting
+
+- **`failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine`** (Windows): Docker Desktop isn't running. Start it and wait until `docker info` answers, then run the command again.
+- **The server still runs the old code after `up -d --build`**: `docker compose -f deploy/docker-compose.yml ps` shows a `sha256:...` image instead of `farm-register:local`. Restart the server container on the new image with `docker compose -f deploy/docker-compose.yml up -d --force-recreate server`.
+
+## The app with hot reload against the Docker server
+
+Start the Docker stack as above, then:
+
+```sh
+pnpm dev    # http://localhost:5173
+```
+
+In the app, go to **Settings → Server and sharing** and use `http://localhost:8080` as the server address. Under "Advanced", the app suggests `VITE_SERVER_URL`. To have it suggest your local server, put `VITE_SERVER_URL=http://localhost:8080` in `app/.env.local`, which is git-ignored. Don't change `app/.env`.
+
+The server answers `/v1/` requests from any origin, so no proxy is needed.
+
+## Automated tests against the real server
+
+```sh
+pnpm test:sync
+```
+
+This runs the app's sync engine against a real server and PostgreSQL. It needs Go and Docker. `pnpm server:check` runs the server's own tests; its database tests also need Docker.

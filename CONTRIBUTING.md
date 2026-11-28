@@ -24,7 +24,7 @@ Requirements:
 - **Node.js 24** (the version in `.node-version`; 22.13+ also works) and **pnpm 10** (`corepack enable` sets up the version pinned in `package.json`).
 - Git.
 - Optional: [Task](https://taskfile.dev). Every `task <x>` command is also available as `pnpm <x>`.
-- Later: Go, once the server exists (Phase 5).
+- For the server: Go (`pnpm server:check`, `pnpm codegen`) and Docker (the full stack, database tests, `pnpm test:sync`). See [docs/development.md](docs/development.md) to run the server and app locally with Docker.
 
 ```sh
 git clone <repo-url>
