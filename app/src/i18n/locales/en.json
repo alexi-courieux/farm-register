@@ -265,7 +265,14 @@
     "change": "Change",
     "changeNamed": "Change {{type}} of {{date}}",
     "changeTitle": "Change this entry",
-    "voidHelp": "Struck out entries stay in the register, with the reason."
+    "voidHelp": "Struck out entries stay in the register, with the reason.",
+    "fromStockHelp": "Pick it to take it out of stock.",
+    "notFromStock": "Not from stock",
+    "lot": "Lot",
+    "noLot": "No lot number",
+    "useBy": "use by {{date}}",
+    "quantityUsed": "Quantity used",
+    "stockProduct": "Product in stock"
   },
   "settings": {
     "appearance": "Appearance",
@@ -366,6 +373,7 @@
     "result": "Result",
     "foetus_count": "Number of foetuses",
     "product_name": "Product",
+    "product_ref": "From stock",
     "dose": "Dose",
     "dose_unit": "Unit",
     "route": "Route",
@@ -1022,5 +1030,12 @@
     "handedOverTitle": "Farm Register is now open in another tab",
     "handedOverText": "This tab stopped so the other one can record safely. Everything recorded here is saved.",
     "useHere": "Use it here"
+  },
+  "subjects": {
+    "archived": "No longer used: left out of the lists.",
+    "history": "History",
+    "noHistory": "Nothing recorded yet.",
+    "lot": "lot {{lot}}",
+    "seeAnimal": "see the animal"
   }
 }

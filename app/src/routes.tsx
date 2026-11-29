@@ -19,6 +19,7 @@ import { FarmsPage } from '@/features/sync/SyncSection';
 import { AppGate } from '@/shell/AppGate';
 import { MorePage } from '@/shell/AppLayout';
 import { ModuleTabPage } from '@/shell/ModuleTabPage';
+import { SubjectPage } from './shell/SubjectPage';
 import { NotFoundPage } from '@/shell/NotFoundPage';
 
 export const routes: RouteObject[] = [
@@ -41,6 +42,7 @@ export const routes: RouteObject[] = [
       { path: 'farms', element: <FarmsPage /> },
       { path: 'more', element: <MorePage /> },
       { path: 'm/:moduleId/:tabId', element: <ModuleTabPage /> },
+      { path: 's/:kind/:id', element: <SubjectPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

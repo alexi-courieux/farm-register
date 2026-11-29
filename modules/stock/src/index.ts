@@ -46,7 +46,14 @@ export const stockModule = defineModule({
   name: 'module.name',
   // Treatments and vaccinations that name a product (product_ref) take it out of stock.
   reads: ['core.treatment', 'core.vaccination'],
-  subjectKinds: [{ kind: 'item', name: 'subject.item' }],
+  subjectKinds: [
+    {
+      kind: 'item',
+      name: 'subject.item',
+      label: { record: 'item', field: 'name', archived: 'archived', unit: 'unit' },
+      lots: { record: 'stock', number: 'lot_number', quantity: 'on_hand', expires: 'expires_on' },
+    },
+  ],
   events: {
     'stock.item_added': {
       schemaVersion: 1,
@@ -125,18 +132,18 @@ export const stockModule = defineModule({
     },
   },
   uiSchemas: {
-    'stock.item_added': { order: ['name', 'category', 'unit', 'low_stock_at', 'note'], fields: { category: { widget: 'select' }, unit: { widget: 'toggle' }, note: { widget: 'textarea' } }, icon: 'list' },
-    'stock.item_updated': { order: ['name', 'category', 'low_stock_at', 'archived', 'note'], fields: { category: { widget: 'select' }, archived: { widget: 'checkbox' }, note: { widget: 'textarea' } }, icon: 'list' },
+    'stock.item_added': { order: ['name', 'category', 'unit', 'low_stock_at', 'note'], fields: { category: { widget: 'select' }, unit: { widget: 'toggle' }, note: { widget: 'textarea' } }, newSubject: 'item', icon: 'list' },
+    'stock.item_updated': { order: ['name', 'category', 'low_stock_at', 'archived', 'note'], fields: { category: { widget: 'select' }, archived: { widget: 'checkbox' }, note: { widget: 'textarea' } }, prefillFromRecord: 'item', icon: 'list' },
     'stock.received': {
       order: ['quantity', 'lot_number', 'expires_on', 'supplier_id', 'price_eur', 'invoice_number', 'note'],
-      fields: { supplier_id: { widget: 'party', partyRoles: ['supplier', 'vet', 'other'] }, expires_on: { widget: 'date' }, note: { widget: 'textarea' } },
+      fields: { lot_number: { suggestFrom: { record: 'stock', field: 'lot_number' } }, supplier_id: { widget: 'party', partyRoles: ['supplier', 'vet', 'other'] }, expires_on: { widget: 'date' }, note: { widget: 'textarea' } },
       prefillFromLast: ['supplier_id'],
       clearOnNext: ['quantity', 'lot_number', 'expires_on', 'price_eur', 'note'],
       icon: 'truck',
     },
-    'stock.consumed': { order: ['quantity', 'lot_number', 'note'], fields: { note: { widget: 'textarea' } }, clearOnNext: ['quantity', 'note'], icon: 'wheat' },
-    'stock.adjusted': { order: ['counted_quantity', 'lot_number', 'note'], fields: { note: { widget: 'textarea' } }, clearOnNext: ['counted_quantity', 'lot_number', 'note'], icon: 'clipboard' },
-    'stock.discarded': { order: ['quantity', 'lot_number', 'reason', 'note'], fields: { reason: { widget: 'toggle' }, note: { widget: 'textarea' } }, icon: 'file' },
+    'stock.consumed': { order: ['quantity', 'lot_number', 'note'], fields: { lot_number: { suggestFrom: { record: 'stock', field: 'lot_number' } }, note: { widget: 'textarea' } }, clearOnNext: ['quantity', 'note'], icon: 'wheat' },
+    'stock.adjusted': { order: ['counted_quantity', 'lot_number', 'note'], fields: { lot_number: { suggestFrom: { record: 'stock', field: 'lot_number' } }, note: { widget: 'textarea' } }, clearOnNext: ['counted_quantity', 'lot_number', 'note'], icon: 'clipboard' },
+    'stock.discarded': { order: ['quantity', 'lot_number', 'reason', 'note'], fields: { lot_number: { suggestFrom: { record: 'stock', field: 'lot_number' } }, reason: { widget: 'toggle' }, note: { widget: 'textarea' } }, icon: 'file' },
   },
   projections: [
     {

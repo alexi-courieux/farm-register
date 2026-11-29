@@ -33,6 +33,8 @@ export interface Reminder {
   event_id?: string;
   /** A module record it is about, when not an animal (a lot of a stock item). */
   record_id?: string;
+  /** That record's subject (the stock item), to link to its page. */
+  subject_id?: string;
   scope: string;
   source?: string;
   /** Can show with the same reminder for other animals as one row (`groupReminders`). */
@@ -152,7 +154,7 @@ function moduleReminders(rule: ReminderRule & { moduleId: string }, state: Proje
       if (sum > limit) continue;
       const what = labelOf(state, rule.moduleId, label, r.subject);
       // Due today, every day it stays low: done for today only.
-      out.push(make({ ...base, record_id: r.subject, params: { what, total: showNumber(sum) }, due: today }, today, rule.window));
+      out.push(make({ ...base, record_id: r.subject, subject_id: r.subject, params: { what, total: showNumber(sum) }, due: today }, today, rule.window));
     }
   } else {
     const { record: kind, field, label } = rule.from;
@@ -161,7 +163,7 @@ function moduleReminders(rule: ReminderRule & { moduleId: string }, state: Proje
       if (label) {
         if (!matchesWhere(rule, r.data)) continue;
         const due = dueFrom(r.data[field]);
-        if (due) out.push(make({ ...base, record_id: r.id, params: { what: labelOf(state, rule.moduleId, label, r.subject) }, due }, today, rule.window));
+        if (due) out.push(make({ ...base, record_id: r.id, subject_id: r.subject, params: { what: labelOf(state, rule.moduleId, label, r.subject) }, due }, today, rule.window));
         continue;
       }
       const a = state.subjects.get(r.subject);

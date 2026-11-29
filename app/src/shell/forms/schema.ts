@@ -25,11 +25,12 @@ export type SchemaNode = {
 /**
  * App-only widgets on top of the SDK ones:
  * - `toggle`: an enum as big buttons (sex, direction), easier with gloves than a list.
+ * - `productRef`: the product a treatment used, from stock (`product_ref`), when a module keeps products.
  * - `daysAfter`: a date entered as a number of days after the event date (withdrawal periods,
  *   which vets prescribe in days); the payload still stores the end date.
  */
 export type AppFieldUi = Omit<FieldUi, 'widget'> & {
-  widget?: FieldUi['widget'] | 'prescription' | 'species' | 'breed' | 'toggle' | 'daysAfter';
+  widget?: FieldUi['widget'] | 'prescription' | 'species' | 'breed' | 'toggle' | 'daysAfter' | 'productRef';
   /** For `party`: picking a contact writes its name in this text field (the prescribing vet's name). */
   nameTo?: string;
 };
@@ -44,6 +45,9 @@ export type AppUiSchema = {
   rememberLast?: readonly string[];
   /** Date fields that start at the form's date and follow it until changed (a prescription's issue date). */
   followDate?: readonly string[];
+  /** See the SDK's EventUiSchema (a module's new subject, details given again). */
+  newSubject?: string;
+  prefillFromRecord?: string;
 };
 
 export interface FormField {
@@ -75,7 +79,8 @@ export function formFields(info: EventTypeInfo, ui: AppUiSchema | EventUiSchema 
     .filter((f) => f.ui.widget !== 'hidden');
 }
 
-export type FormValue = string | boolean | string[] | FormValues[] | undefined;
+/** A text field, a checkbox, a list, a list of rows, or a nested object (a treatment's product). */
+export type FormValue = string | boolean | string[] | FormValues[] | FormValues | undefined;
 export interface FormValues {
   [key: string]: FormValue;
 }
@@ -107,6 +112,10 @@ function convert(raw: FormValue, node: SchemaNode): unknown {
     }
     return raw;
   }
+  if (node.type === 'object' && raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    const obj = toPayload(raw, node);
+    return Object.keys(obj).length ? obj : undefined;
+  }
   if (typeof raw === 'string') return raw.trim() === '' ? undefined : raw.trim();
   return raw;
 }
@@ -117,7 +126,7 @@ export function fromPayload(payload: Record<string, unknown>): FormValues {
   for (const [k, v] of Object.entries(payload)) {
     if (Array.isArray(v)) out[k] = v.every((x) => typeof x === 'string') ? (v as string[]) : (v as Record<string, unknown>[]).map(fromPayload);
     else if (typeof v === 'boolean') out[k] = v;
-    else if (v !== null && typeof v === 'object') continue;
+    else if (v !== null && typeof v === 'object') out[k] = fromPayload(v as Record<string, unknown>);
     else if (v !== undefined) out[k] = String(v);
   }
   return out;

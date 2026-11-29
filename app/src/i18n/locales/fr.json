@@ -265,7 +265,14 @@
     "change": "Modifier",
     "changeNamed": "Modifier {{type}} du {{date}}",
     "changeTitle": "Modifier cette saisie",
-    "voidHelp": "Une saisie retirée reste dans le registre, avec la raison."
+    "voidHelp": "Une saisie retirée reste dans le registre, avec la raison.",
+    "fromStockHelp": "Choisissez-le pour le sortir du stock.",
+    "notFromStock": "Pas du stock",
+    "lot": "Lot",
+    "noLot": "Sans numéro de lot",
+    "useBy": "à utiliser avant le {{date}}",
+    "quantityUsed": "Quantité utilisée",
+    "stockProduct": "Produit en stock"
   },
   "settings": {
     "appearance": "Apparence",
@@ -366,6 +373,7 @@
     "result": "Résultat",
     "foetus_count": "Nombre de fœtus",
     "product_name": "Produit",
+    "product_ref": "Sortie de stock",
     "dose": "Dose",
     "dose_unit": "Unité",
     "route": "Voie",
@@ -1022,5 +1030,12 @@
     "handedOverTitle": "Farm Register est maintenant ouvert dans un autre onglet",
     "handedOverText": "Cet onglet s'est arrêté pour que l'autre puisse noter sans risque. Tout ce qui a été noté ici est enregistré.",
     "useHere": "Utiliser ici"
+  },
+  "subjects": {
+    "archived": "N’est plus utilisé : retiré des listes.",
+    "history": "Historique",
+    "noHistory": "Rien d’enregistré pour l’instant.",
+    "lot": "lot {{lot}}",
+    "seeAnimal": "voir l’animal"
   }
 }

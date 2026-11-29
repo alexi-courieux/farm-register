@@ -18,9 +18,10 @@ export const CORE_UI: Readonly<Record<string, AppUiSchema>> = {
   'core.breeding': { order: ['method', 'sire_id', 'sire_ref', 'expected_due_date'], fields: { sire_id: { widget: 'animal' } } },
   'core.pregnancy_check': { order: ['result', 'foetus_count', 'method', 'expected_due_date'], fields: { result: { widget: 'toggle' } }, clearOnNext: ['result', 'foetus_count', 'expected_due_date'] },
   'core.treatment': {
-    order: ['product_name', 'dose', 'dose_unit', 'route', 'reason', 'administered_by', 'prescription_id', 'duration_days', 'meat_withdrawal_until', 'milk_withdrawal_until'],
+    // From stock first, when a module keeps products: picking one fills in the medicine's name.
+    order: ['product_ref', 'product_name', 'dose', 'dose_unit', 'route', 'reason', 'administered_by', 'prescription_id', 'duration_days', 'meat_withdrawal_until', 'milk_withdrawal_until'],
     fields: {
-      product_ref: { widget: 'hidden' },
+      product_ref: { widget: 'productRef', nameTo: 'product_name' },
       prescription_id: { widget: 'prescription' },
       reason: { widget: 'textarea' },
       meat_withdrawal_until: { widget: 'daysAfter' },
@@ -36,8 +37,8 @@ export const CORE_UI: Readonly<Record<string, AppUiSchema>> = {
     followDate: ['issued_on'],
   },
   'core.vaccination': {
-    order: ['product_name', 'disease', 'dose', 'dose_unit', 'route', 'administered_by', 'prescription_id', 'next_due_on', 'meat_withdrawal_until', 'milk_withdrawal_until'],
-    fields: { product_ref: { widget: 'hidden' }, prescription_id: { widget: 'prescription' }, meat_withdrawal_until: { widget: 'daysAfter' }, milk_withdrawal_until: { widget: 'daysAfter' } },
+    order: ['product_ref', 'product_name', 'disease', 'dose', 'dose_unit', 'route', 'administered_by', 'prescription_id', 'next_due_on', 'meat_withdrawal_until', 'milk_withdrawal_until'],
+    fields: { product_ref: { widget: 'productRef', nameTo: 'product_name' }, prescription_id: { widget: 'prescription' }, meat_withdrawal_until: { widget: 'daysAfter' }, milk_withdrawal_until: { widget: 'daysAfter' } },
     prefillFromLast: ['product_name', 'disease', 'dose', 'dose_unit', 'route', 'administered_by', 'meat_withdrawal_until', 'milk_withdrawal_until'],
   },
   'core.movement': {

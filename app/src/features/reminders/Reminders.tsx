@@ -96,6 +96,15 @@ const statusClass = (status: Reminder['status']) => cn('block text-sm', status =
 
 /** A reminder's text, linking to what it is about. */
 function ReminderLink({ r, label }: { r: Reminder; label: string }) {
+  const { modules } = useFarm();
+  // A module's own subject (a stock product): its page, if the module says what kind it is.
+  const kind = r.subject_id ? modules.find((m) => m.id === r.moduleId)?.subjectKinds?.[0]?.kind : undefined;
+  if (kind && r.subject_id)
+    return (
+      <Link to={`/s/${kind}/${r.subject_id}`} className={linkClass}>
+        {label}
+      </Link>
+    );
   if (r.rule === 'reprint')
     return (
       <Link to="/exports" className={linkClass}>

@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { useCan, useFarm } from '@/data/farm-context';
 import { useLabels } from '@/lib/labels';
 import type { FlashState } from '@/shell/Flash';
+import { CORE_KINDS } from '@/data/module-subjects';
 import { GENERIC_CORE_TYPES } from '@/shell/forms/core-ui';
 import { EventForm } from '@/shell/forms/EventForm';
 import { BirthForm } from './BirthForm';
@@ -43,6 +44,9 @@ export function RecordEventPage() {
   const animalList = params.get('animals')?.split(',').filter(Boolean) ?? [];
   const scheme = params.get('scheme') ?? undefined;
   const correctId = params.get('correct');
+  // A subject of a module kind the entry is about (`item:<id>`: "Received" from a product's page).
+  const subjectParam = params.get('subject')?.match(/^([a-z][a-z0-9_]*):([0-9a-f-]{36})$/);
+  const moduleSubjects = subjectParam ? [{ kind: subjectParam[1] as string, id: subjectParam[2] as string }] : [];
 
   /** Prefilled values from the link that opened the form ("Add the official ID", "Back on the farm"). */
   const initialValuesFor = (ty: string): Record<string, string> => {
@@ -74,6 +78,9 @@ export function RecordEventPage() {
     const corrected = correctId ? ((correcting?.payload['dam_id'] as string | undefined) ?? correcting?.subjects.find((s) => s.kind === 'animal')?.id) : undefined;
     const target = corrected ?? animal ?? (animals.size <= 1 ? (first?.subjects.find((s) => s.kind === 'animal')?.id ?? (first?.payload['dam_id'] as string | undefined)) : undefined);
     const message = animals.size > 1 && !animal ? t('record.savedMany', { what, count: animals.size }) : t('record.savedOne', { what });
+    // An entry about a product (a module's own kind of subject): back to its page.
+    const own = !target ? first?.subjects.find((s) => !CORE_KINDS.has(s.kind)) : undefined;
+    if (own) return navigate(`/s/${own.kind}/${own.id}`, { state: { flash: { message, warnings: result.warnings } } satisfies FlashState });
     navigate(target ? `/animals/${target}` : '/', { state: { flash: { message, warnings: result.warnings } } satisfies FlashState });
   };
 
@@ -121,7 +128,7 @@ export function RecordEventPage() {
   return (
     <section className="max-w-xl">
       <PageHeader title={labels.eventType(type)} />
-      {type === 'core.birth' ? <BirthForm damId={animal} onDone={done} /> : <EventForm key={type} type={type} initialAnimals={animal ? [animal] : animalList} initialValues={initialValuesFor(type)} onDone={done} />}
+      {type === 'core.birth' ? <BirthForm damId={animal} onDone={done} /> : <EventForm key={type} type={type} initialSubjects={moduleSubjects} initialAnimals={animal ? [animal] : animalList} initialValues={initialValuesFor(type)} onDone={done} />}
     </section>
   );
 }

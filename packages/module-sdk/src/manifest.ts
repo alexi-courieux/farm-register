@@ -52,6 +52,28 @@ export const ICON_NAMES = [
 ] as const;
 export type IconName = (typeof ICON_NAMES)[number];
 
+/**
+ * A kind of subject a module adds (a stock product is an `item`). The core keeps no state for
+ * it: the module's records do.
+ */
+export interface SubjectKindDefinition {
+  /** `^[a-z][a-z0-9_]*$`, not a core kind (animal, group, party). */
+  kind: string;
+  name: I18nKey;
+  /**
+   * How the app names one: a field of the module's record of this kind about the subject (an
+   * item's name). `archived`: a boolean field; such subjects are left out of the pickers.
+   * `unit`: a field holding the unit its quantities are in.
+   */
+  label?: { record: string; field: string; archived?: string; unit?: string };
+  /**
+   * Lots of it, in the module's records of kind `record` about the subject (a product's lots):
+   * the lot number, the quantity on hand, and the use-by date. The app offers the lots in stock and
+   * not past their date, soonest first, where a core entry names a product (`product_ref`).
+   */
+  lots?: { record: string; number: string; quantity: string; expires?: string };
+}
+
 /** A key into the module's own `i18n` strings, e.g. `species.goat`. */
 export type I18nKey = string;
 
@@ -204,6 +226,11 @@ export interface FieldUi {
    * stays). List every role that could fit; without it, all contacts are offered.
    */
   partyRoles?: readonly string[];
+  /**
+   * Values offered as the person types, from the module's records of kind `record` about the
+   * entry's subject of a module kind (the lot numbers of the product picked).
+   */
+  suggestFrom?: { record: string; field: string };
 }
 
 /** Form hints for an event type. The JSON Schema stays the source of truth for validation. */
@@ -219,6 +246,13 @@ export interface EventUiSchema {
   forSex?: 'female' | 'male';
   /** Shown beside the entry's name, e.g. in the "What happened?" list. */
   icon?: IconName;
+  /** The entry creates its subject of this module kind (a new product): no picker, a new id. */
+  newSubject?: string;
+  /**
+   * Fields prefilled from the module's record of this kind about the subject (a product's details,
+   * for an entry that gives them all again).
+   */
+  prefillFromRecord?: string;
 }
 
 /** A value shown from a module record. */
@@ -398,7 +432,7 @@ export interface ModuleManifest {
   reads?: readonly string[];
   /** New user scopes, named `<id>.<name>`. */
   scopes?: Readonly<Record<Scope, I18nKey>>;
-  subjectKinds?: readonly { kind: string; name: I18nKey }[];
+  subjectKinds?: readonly SubjectKindDefinition[];
   /** Event types, keyed `<id>.<event>`. */
   events?: Readonly<Record<string, EventTypeDefinition>>;
   species?: readonly SpeciesDefinition[];

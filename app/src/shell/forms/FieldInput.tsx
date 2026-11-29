@@ -16,6 +16,8 @@ import { pastValues } from './past-entries';
 import { WithNewGroup, WithNewParty, WithNewPrescription } from './CreateNew';
 import { AnimalSelect, GroupSelect, PartySelect, PrescriptionSelect } from './pickers';
 import { resolve, type FormField, type FormValue, type FormValues } from './schema';
+import { moduleKind, moduleSubject, moduleSubjects, recordValues, usableLots } from '@/data/module-subjects';
+import { today } from '@/data/time';
 
 interface Props {
   eventType: string;
@@ -39,23 +41,30 @@ interface Props {
   noCreate?: boolean;
   /** The form's animals, for what is created from it (a prescription for the treated animals). */
   animalIds?: string[];
+  /** The entry's subject of a module kind (a product), for `suggestFrom`. */
+  moduleSubjectId?: string;
 }
 
-export function FieldInput({ eventType, field, value, onChange, error, nestedError, hiddenValues = [], values = {}, eventDate, noCreate = false, animalIds }: Props) {
+export function FieldInput({ eventType, field, value, onChange, error, nestedError, hiddenValues = [], values = {}, eventDate, noCreate = false, animalIds, moduleSubjectId }: Props) {
   const { t } = useTranslation();
   const labels = useLabels();
-  const { registry } = useFarm();
+  const { registry, projection } = useFarm();
   const effective = useEffectiveEvents();
   const id = useId();
-  // A medicine's name, a vet's: what was typed before, offered as the farmer types.
-  const suggest = SUGGEST_FROM_PAST.has(field.name);
-  const suggestions = useMemo(() => (suggest ? pastValues(effective, field.name) : []), [suggest, effective, field.name]);
   const { schema, ui, name } = field;
+  // A medicine's name, a vet's: what was typed before, offered as the farmer types. A lot number: the product's lots.
+  const suggest = SUGGEST_FROM_PAST.has(field.name);
+  const moduleId = eventType.split('.')[0] ?? '';
+  const suggestions = useMemo(
+    () => (ui.suggestFrom && moduleSubjectId ? recordValues(projection, moduleId, ui.suggestFrom.record, ui.suggestFrom.field, moduleSubjectId) : suggest ? pastValues(effective, field.name) : []),
+    [suggest, effective, field.name, ui.suggestFrom, moduleSubjectId, projection, moduleId],
+  );
   const label = ui.label ? labels.module(eventType.split('.')[0] ?? '', ui.label) : labels.field(eventType, name);
   const str = typeof value === 'string' ? value : '';
   const set = (v: string) => onChange(v);
 
   let control;
+  if (ui.widget === 'productRef') return <ProductRefInput id={id} label={label} value={value} onChange={onChange} error={error} eventDate={eventDate} />;
   if (ui.widget === 'animal') control = <AnimalSelect noCreate={noCreate} id={id} value={str} onChange={set} filter={{ includeExited: true }} />;
   else if (ui.widget === 'party') {
     const picker = <PartySelect id={id} value={str} onChange={set} roles={ui.partyRoles} />;
@@ -198,6 +207,68 @@ function ObjectRows({ eventType, label, field, value, onChange, error, nestedErr
         {field.name === 'offspring' ? t('record.addOffspring') : t('common.add')}
       </Button>
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
+    </fieldset>
+  );
+}
+
+/**
+ * The product a treatment or vaccination used, from stock (core `product_ref`): shown when an
+ * enabled module keeps products (subjects of kind `item`). Picking one offers its lots with some
+ * left and not past their date, soonest first, and gives the quantity in the product's unit.
+ */
+function ProductRefInput({ id, label, value, onChange, error, eventDate }: { id: string; label: string; value: FormValue; onChange: (v: FormValue) => void; error?: string; eventDate?: string }) {
+  const { t } = useTranslation();
+  const labels = useLabels();
+  const { modules, projection } = useFarm();
+  const kind = moduleKind(modules, 'item');
+  if (!kind) return null;
+  const v: FormValues = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  const itemId = typeof v['item_id'] === 'string' ? v['item_id'] : '';
+  const lot = typeof v['lot_number'] === 'string' ? v['lot_number'] : '';
+  const items = moduleSubjects(projection, kind, { keep: itemId });
+  const item = itemId ? moduleSubject(projection, kind, itemId) : undefined;
+  const lots = itemId ? usableLots(projection, kind, itemId, eventDate ?? today()) : [];
+  const unitLabel = (u?: string) => (u ? labels.module(kind.moduleId, `enum.unit.${u}`) : '');
+  const pick = (next: string) => {
+    if (!next) return onChange(undefined);
+    const picked = moduleSubject(projection, kind, next);
+    const first = usableLots(projection, kind, next, eventDate ?? today())[0];
+    onChange({ item_id: next, ...(first?.number ? { lot_number: first.number } : {}), ...(picked?.unit ? { unit: picked.unit } : {}) });
+  };
+  if (!items.length) return null;
+  return (
+    <fieldset className="space-y-3 rounded-xl border bg-card p-3">
+      <legend className="px-1 text-sm font-medium">{label}</legend>
+      <Field label={t('record.stockProduct')} htmlFor={`${id}-item`} help={t('record.fromStockHelp')}>
+        <NativeSelect id={`${id}-item`} value={itemId} onChange={(e) => pick(e.target.value)}>
+          <option value="">{t('record.notFromStock')}</option>
+          {items.map((it) => (
+            <option key={it.id} value={it.id}>
+              {it.label}
+            </option>
+          ))}
+        </NativeSelect>
+      </Field>
+      {item ? (
+        <>
+          <Field label={t('record.lot')} htmlFor={`${id}-lot`}>
+            <NativeSelect id={`${id}-lot`} value={lot} onChange={(e) => onChange({ ...v, lot_number: e.target.value })}>
+              <option value="">{t('record.noLot')}</option>
+              {lot && !lots.some((l) => l.number === lot) ? <option value={lot}>{lot}</option> : null}
+              {lots
+                .filter((l) => l.number)
+                .map((l) => (
+                  <option key={l.number} value={l.number}>
+                    {[l.number, `${labels.number(l.quantity)} ${unitLabel(item.unit)}`, l.expires ? t('record.useBy', { date: labels.date(l.expires) }) : ''].filter(Boolean).join(' · ')}
+                  </option>
+                ))}
+            </NativeSelect>
+          </Field>
+          <Field label={`${t('record.quantityUsed')}${item.unit ? ` (${unitLabel(item.unit)})` : ''}`} htmlFor={`${id}-qty`} required error={error}>
+            <Input id={`${id}-qty`} type="text" inputMode="decimal" value={typeof v['quantity'] === 'string' ? v['quantity'] : ''} onChange={(e) => onChange({ ...v, quantity: e.target.value })} />
+          </Field>
+        </>
+      ) : null}
     </fieldset>
   );
 }

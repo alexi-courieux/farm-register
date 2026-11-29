@@ -5,7 +5,11 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
+import type { RecordTableTab } from '@farm-register/module-sdk';
 import { Notice, PageHeader } from '@/components/form';
+import { Button } from '@/components/ui/button';
+import { fromValue, moduleSubject } from '@/data/module-subjects';
+import { useRecordableTypes } from '@/features/events/RecordEventPage';
 import { useFarm } from '@/data/farm-context';
 import { animalTitle } from '@/features/animals/display';
 import { formatRecordValue } from '@/features/animals/AnimalDetailPage';
@@ -45,53 +49,98 @@ function CodeTabPage({ moduleId, tabId }: { moduleId: string; tabId: string }) {
   );
 }
 
+/**
+ * A module's records of one kind as a table. The first column is what each record is about: an
+ * animal or group, or a subject of a module kind (a product), linked to its page. Archived
+ * products are left out, unless the table is about one of them (`subject`).
+ */
+export function RecordTable({ moduleId, tab, subject }: { moduleId: string; tab: RecordTableTab; subject?: string }) {
+  const { t } = useTranslation();
+  const { modules, projection, registry } = useFarm();
+  const labels = useLabels();
+  // Newest first, by the first date column (last milked...); else by name.
+  const dateColumn = tab.columns.find((c) => c.format === 'date' || c.format === 'datetime')?.field;
+  const kinds = modules.flatMap((m) => (m.subjectKinds ?? []).map((def) => ({ moduleId: m.id, def })));
+  const named = (id: string | undefined) => {
+    for (const k of kinds) {
+      const s = id ? moduleSubject(projection, k, id) : undefined;
+      if (s) return { kind: k.def.kind, ...s };
+    }
+    return undefined;
+  };
+  const rows = [...(projection?.records.values() ?? [])]
+    .filter((r) => r.module_id === moduleId && r.kind === tab.record.kind && (subject ? r.subject === subject : !named(r.subject)?.archived))
+    .map((r) => ({ r, label: named(r.subject) }))
+    .toSorted((x, y) => (dateColumn ? String(y.r.data[dateColumn] ?? '').localeCompare(String(x.r.data[dateColumn] ?? '')) : (x.label?.label ?? '').localeCompare(y.label?.label ?? '')));
+  if (!rows.length) return <Notice>{t('plugins.noRecords')}</Notice>;
+  // A column that already names the subject (a product's name) makes the first one redundant.
+  const showsSubject = rows.some((x) => x.label) && tab.columns.some((c) => c.field === kinds.find((k) => k.def.kind === rows[0]?.label?.kind)?.def.label?.field);
+  return (
+    <div className="overflow-x-auto rounded-xl border bg-card">
+      <table className="w-full text-sm">
+        <thead className="bg-secondary text-left">
+          <tr>
+            {showsSubject ? null : <th className="px-3 py-2">{t('plugins.animalOrGroup')}</th>}
+            {tab.columns.map((c) => (
+              <th key={c.field} className="px-3 py-2">
+                {labels.module(moduleId, c.label)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ r, label }) => {
+            const s = r.subject ? projection?.subjects.get(r.subject) : undefined;
+            const link = label && !subject ? `/s/${label.kind}/${label.id}` : undefined;
+            return (
+              <tr key={r.id} className="border-t">
+                {showsSubject ? null : <td className="px-3 py-2">{s?.kind === 'animal' ? <Link className="underline" to={`/animals/${s.id}`}>{animalTitle(s, registry)}</Link> : link ? <Link className="underline" to={link}>{label?.label}</Link> : s?.kind ? s.name : (label?.label ?? '–')}</td>}
+                {tab.columns.map((c, i) => {
+                  const value = c.from ? fromValue(projection, moduleId, c.from, c.field, r.subject) : r.data[c.field];
+                  const text = formatRecordValue(value, c.format, labels, { moduleId, name: c.field });
+                  return (
+                    <td key={c.field} className="px-3 py-2">
+                      {showsSubject && i === 0 && link ? <Link className="font-medium underline" to={link}>{text}</Link> : text}
+                    </td>
+                  );
+                })}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function ModuleTabPage() {
   const { moduleId = '', tabId = '' } = useParams();
   const { t } = useTranslation();
-  const { modules, projection, registry } = useFarm();
+  const { modules } = useFarm();
   const labels = useLabels();
   const tab = modules.find((m) => m.id === moduleId)?.contributions?.navTabs?.find((x) => x.id === tabId);
   if (!tab && modules.find((m) => m.id === moduleId)?.contributions?.codeTabs?.some((x) => x.id === tabId)) return <CodeTabPage moduleId={moduleId} tabId={tabId} />;
   if (!tab) return <Notice tone="error">{t('notFound.title')}</Notice>;
-  // Newest first, by the first date column (last milked...).
-  const dateColumn = tab.columns.find((c) => c.format === 'date' || c.format === 'datetime')?.field;
-  const records = [...(projection?.records.values() ?? [])]
-    .filter((r) => r.module_id === moduleId && r.kind === tab.record.kind)
-    .toSorted((x, y) => (dateColumn ? String(y.data[dateColumn] ?? '').localeCompare(String(x.data[dateColumn] ?? '')) : 0));
-
+  // A tab about a module's own subjects (products) offers to add one.
+  const kind = modules.find((m) => m.id === moduleId)?.subjectKinds?.find((k) => k.label?.record === tab.record.kind);
+  const newType = kind ? Object.entries(modules.find((m) => m.id === moduleId)?.uiSchemas ?? {}).find(([, u]) => u.newSubject === kind.kind)?.[0] : undefined;
   return (
-    <section>
+    <section className="space-y-4">
       <PageHeader title={labels.module(moduleId, tab.title)} />
-      {!records.length ? <Notice>{t('plugins.noRecords')}</Notice> : null}
-      <div className="overflow-x-auto rounded-xl border bg-card">
-        <table className="w-full text-sm">
-          <thead className="bg-secondary text-left">
-            <tr>
-              <th className="px-3 py-2">{t('plugins.animalOrGroup')}</th>
-              {tab.columns.map((c) => (
-                <th key={c.field} className="px-3 py-2">
-                  {labels.module(moduleId, c.label)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {records.map((r) => {
-              const s = r.subject ? projection?.subjects.get(r.subject) : undefined;
-              return (
-                <tr key={r.id} className="border-t">
-                  <td className="px-3 py-2">{s?.kind === 'animal' ? <Link className="underline" to={`/animals/${s.id}`}>{animalTitle(s, registry)}</Link> : (s?.kind ? s.name : '–')}</td>
-                  {tab.columns.map((c) => (
-                    <td key={c.field} className="px-3 py-2">
-                      {formatRecordValue(r.data[c.field], c.format, labels, { moduleId, name: c.field })}
-                    </td>
-                  ))}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      {newType ? <NewSubjectButton type={newType} /> : null}
+      <RecordTable moduleId={moduleId} tab={tab} />
     </section>
+  );
+}
+
+/** "New product": shown to people who may record it. */
+function NewSubjectButton({ type }: { type: string }) {
+  const labels = useLabels();
+  const types = useRecordableTypes();
+  if (!types.includes(type)) return null;
+  return (
+    <Button asChild>
+      <Link to={`/record?type=${encodeURIComponent(type)}`}>{labels.eventType(type)}</Link>
+    </Button>
   );
 }
