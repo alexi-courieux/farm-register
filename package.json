@@ -13,7 +13,7 @@
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "e2e": "pnpm --filter @farm-register/app e2e",
-    "lint": "oxlint --deny-warnings && node scripts/license-headers.mjs && node scripts/check-sdk-boundary.mjs",
+    "lint": "oxlint --deny-warnings && node scripts/license-headers.mjs && node scripts/check-sdk-boundary.mjs && node scripts/check-dockerfile-packages.mjs",
     "codegen": "node schema/codegen/generate.mjs",
     "server:check": "node scripts/go-check.mjs",
     "test:sync": "node scripts/sync-test.mjs",

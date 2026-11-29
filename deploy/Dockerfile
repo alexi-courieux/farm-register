@@ -19,6 +19,7 @@ COPY modules/cattle/package.json modules/cattle/
 COPY modules/goat/package.json modules/goat/
 COPY modules/fr/package.json modules/fr/
 COPY modules/dairy/package.json modules/dairy/
+COPY modules/stock/package.json modules/stock/
 RUN pnpm install --frozen-lockfile --filter "@farm-register/app..."
 COPY app app
 COPY packages packages
