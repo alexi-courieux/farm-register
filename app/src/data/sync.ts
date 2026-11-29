@@ -86,6 +86,8 @@ export class SyncEngine {
   private running?: Promise<void>;
   private again = false;
   private timer?: ReturnType<typeof setTimeout>;
+  /** The server said it gets too many requests (429): no automatic sync before this time (ms). */
+  private holdUntil = 0;
   private stopRecordWatch?: () => void;
 
   constructor(
@@ -149,6 +151,7 @@ export class SyncEngine {
 
   schedule(delayMs = 3000): void {
     if (this.timer) clearTimeout(this.timer);
+    delayMs = Math.max(delayMs, this.holdUntil - this.now().getTime());
     this.timer = setTimeout(() => {
       this.timer = undefined;
       void this.sync();
@@ -180,6 +183,8 @@ export class SyncEngine {
    */
   async syncAllFarms(): Promise<AllFarmsResult> {
     const result: AllFarmsResult = { farms: 0, synced: 0, offline: 0, failed: 0 };
+    // The server asked this engine to wait (429): the next run will do.
+    if (this.now().getTime() < this.holdUntil) return result;
     const current = this.farms.current;
     const currentId = current?.getSnapshot().farm?.id;
     // A farm removed during the loop replaces the device record: this list stays as it was.
@@ -347,6 +352,12 @@ export class SyncEngine {
     } catch (e) {
       if (e instanceof NetworkError) this.setStatus({ state: 'offline', error: undefined });
       else this.setStatus({ state: 'error', error: e instanceof ApiError ? e.code : 'sync_failed' });
+      if (e instanceof ApiError && e.status === 429) {
+        // Wait as long as the server asks (a minute if it doesn't say), then try again on our own.
+        const waitMs = Math.min(e.retryAfterMs ?? 60_000, 60 * 60_000);
+        this.holdUntil = this.now().getTime() + waitMs;
+        this.schedule(waitMs);
+      }
     }
     // Started inside the farm's run if its account was signed out: finished here, lock released.
     if (this.farms.device.signed_out?.length) await this.applySignOuts().catch(() => undefined);

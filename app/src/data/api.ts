@@ -35,6 +35,8 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
+    /** For a 429 (`rate_limited`): how long the server asked to wait, from its Retry-After. */
+    readonly retryAfterMs?: number,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -78,6 +80,13 @@ export function normalizeServerUrl(raw: string): string {
   }
 }
 
+/** Retry-After in seconds (what the server sends), as milliseconds; undefined if absent or a date. */
+export function readRetryAfter(res: Response): number | undefined {
+  const v = res.headers.get('Retry-After');
+  if (!v || !/^\d+$/.test(v.trim())) return undefined;
+  return Number(v) * 1000;
+}
+
 export class ApiClient {
   constructor(
     readonly server: string,
@@ -116,7 +125,7 @@ export class ApiClient {
       }
       // A proxy or a server that is starting: try again later, like no connection.
       if (res.status === 502 || res.status === 503 || res.status === 504) throw new NetworkError(message);
-      throw new ApiError(res.status, code, message);
+      throw new ApiError(res.status, code, message, readRetryAfter(res));
     }
     return res;
   }

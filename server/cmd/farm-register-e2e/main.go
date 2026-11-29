@@ -130,13 +130,13 @@ func run(log *slog.Logger) error {
 	}
 	captured := &mail.Capture{}
 	srv, err := api.New(api.Options{
-		Config:      config.Config{Signup: "open", MaxAttachmentBytes: 20 << 20, PublicURL: "http://" + listen, RemovedFarmDays: 30},
-		Store:       st,
-		Mailer:      captured,
-		Storage:     storage.Disk{Dir: dataDir},
-		Logger:      log,
-		Now:         now,
-		SignInLimit: 100_000,
+		// No rate limits: every test client is this machine (RateLimitScale 0).
+		Config:  config.Config{Signup: "open", MaxAttachmentBytes: 20 << 20, PublicURL: "http://" + listen, RemovedFarmDays: 30},
+		Store:   st,
+		Mailer:  captured,
+		Storage: storage.Disk{Dir: dataDir},
+		Logger:  log,
+		Now:     now,
 	})
 	if err != nil {
 		return err

@@ -36,6 +36,7 @@ All settings are environment variables (in `deploy/.env` with Compose).
 | `FARM_DEV_MAIL_LOG` | `false` | Print emails to the log instead of sending them. Development only; overrides `FARM_SMTP_URL`. |
 | `FARM_DEV_SMTP_NO_TLS` | `false` | Let `smtp://` send without encryption to a mail server on another machine (a mail catcher such as Mailpit in another container). Development only: it lets sign-in codes cross the network in clear. |
 | `FARM_TRUST_PROXY` | `false` | Take the client address from `X-Forwarded-For` (behind a reverse proxy). |
+| `FARM_RATE_LIMIT_SCALE` | `1` | Multiplies every [rate limit](#rate-limits): `2` allows twice as many requests, `0` turns them off. |
 | `FARM_LOG_LEVEL` | `info` | Least important log line written: `debug`, `info`, `warn` or `error` ([logs](#logs)). |
 | `FARM_LOG_FORMAT` | `json` | `json` (one object per line, for a log collector) or `text` (easier to read by eye). |
 | `FARM_MAX_ATTACHMENT_MB` | `20` | Largest photo or PDF one upload may be. |
@@ -59,6 +60,26 @@ farm.example.org {
 ```
 
 Then set `FARM_TRUST_PROXY=true` and `FARM_PUBLIC_URL=https://farm.example.org`, and keep port 8080 closed to the outside (`FARM_PORT=127.0.0.1:8080` in `deploy/.env`).
+
+## Rate limits
+
+The server limits how fast one client can send requests, so a script guessing sign-in codes or tokens, or a flood of requests, can't wear it down. Each limit lets a burst through at once, then a steady rate; past it, the answer is `429 rate_limited` with a `Retry-After` header (seconds), and the app waits that long before syncing again on its own.
+
+| What | Counted per | Burst, then |
+|---|---|---|
+| Every API request (`/v1/`) | client address | 300, then 10 a second |
+| Requests with a token that matches no device | client address | 30, then 6 a minute (valid tokens from the same address are not held up) |
+| Every signed-in request | account | 600, then 10 a second |
+| Sign-in codes asked for | client address | 30, then 2 a minute |
+| Sign-in codes asked for | email address and client address | 5, then 1 every 3 minutes |
+| Sign-in codes asked for | email address | 20, then 10 an hour (however many addresses ask) |
+| Sign-in codes tried (and signing out another device) | client address | 30, then 2 a minute |
+| Whole-register exports and imports | account | 10, then 1 every 2 minutes |
+| Photo and PDF uploads | account | 200, then 1 every 3 seconds |
+
+These are far above what a farm does, even a whole team behind one internet box syncing a large register for the first time. An IPv6 client counts by its `/64` (the block one home or phone gets). The client address is the connection's, or with `FARM_TRUST_PROXY=true` the last `X-Forwarded-For` entry (the one your proxy added; a port after it is ignored). The counts are kept in memory: they start again when the server restarts.
+
+**Behind a reverse proxy, set `FARM_TRUST_PROXY=true`.** Otherwise every request seems to come from the proxy, and all your users share one address's limits. Each `rate_limited` answer is logged as a warning with the `limit` that was reached and the client's `ip`. If your users hit limits in normal use, raise them all with `FARM_RATE_LIMIT_SCALE` (and please open an issue).
 
 ## Logs
 

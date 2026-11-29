@@ -42,6 +42,9 @@ type Config struct {
 	DevSMTPNoTLS bool
 	// TrustProxy takes the client address from X-Forwarded-For, behind a reverse proxy (FARM_TRUST_PROXY=true).
 	TrustProxy bool
+	// RateLimitScale multiplies the rate limits (FARM_RATE_LIMIT_SCALE, default 1: 2 allows
+	// twice as many requests, 0 turns the limits off).
+	RateLimitScale float64
 	// RemovedFarmDays is how long a farm its owner removed is kept for support before it is
 	// erased (FARM_REMOVED_FARM_DAYS, default 30; 0 erases at once).
 	RemovedFarmDays int
@@ -99,6 +102,11 @@ func FromEnv() (Config, error) {
 		problems = append(problems, "FARM_REMOVED_FARM_DAYS must be a number of days (0 to erase at once)")
 	}
 	c.RemovedFarmDays = days
+	scale, err := strconv.ParseFloat(envOr("FARM_RATE_LIMIT_SCALE", "1"), 64)
+	if err != nil || !(scale == 0 || (scale >= 0.01 && scale <= 1000)) {
+		problems = append(problems, "FARM_RATE_LIMIT_SCALE must be 0 (no limits) or a number from 0.01 to 1000")
+	}
+	c.RateLimitScale = scale
 	if c.DevMailLog, err = boolEnv("FARM_DEV_MAIL_LOG"); err != nil {
 		problems = append(problems, err.Error())
 	}

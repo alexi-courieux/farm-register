@@ -5,7 +5,6 @@
 package api
 
 import (
-	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -13,6 +12,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"runtime/debug"
 	"slices"
 	"strings"
@@ -33,16 +33,18 @@ import (
 var Version = "dev"
 
 type Server struct {
-	cfg     config.Config
-	store   *store.Store
-	mailer  mail.Mailer
-	files   storage.Storage
-	log     *slog.Logger
-	now     func() time.Time
-	core    *schema.Registry
-	limiter *limiter
+	cfg    config.Config
+	store  *store.Store
+	mailer mail.Mailer
+	files  storage.Storage
+	log    *slog.Logger
+	now    func() time.Time
+	core   *schema.Registry
+	// clock is the time without rounding (rate limits); now is in whole seconds.
+	clock  func() time.Time
+	limits *limits // nil when rate limits are off
 	// warnings counts security warnings per client address (logRequests).
-	warnings *limiter
+	warnings *windowCounter
 
 	registryMu sync.Mutex
 	registries map[[32]byte]*schema.Registry
@@ -56,9 +58,6 @@ type Options struct {
 	Logger  *slog.Logger
 	// Now replaces the clock in tests.
 	Now func() time.Time
-	// SignInLimit replaces the sign-in requests allowed per client address in 15 minutes (30),
-	// for the end-to-end test server where every client is localhost.
-	SignInLimit int
 }
 
 func New(o Options) (*Server, error) {
@@ -68,14 +67,15 @@ func New(o Options) (*Server, error) {
 	}
 	s := &Server{
 		cfg: o.Config, store: o.Store, mailer: o.Mailer, files: o.Storage, log: o.Logger, core: core,
-		limiter:    newLimiter(cmp.Or(o.SignInLimit, 30), 15*time.Minute),
-		warnings:   newLimiter(warnPerAddress, warnWindow),
+		limits:     newLimits(o.Config.RateLimitScale),
+		warnings:   newWindowCounter(warnWindow),
 		registries: map[[32]byte]*schema.Registry{},
 	}
 	clock := o.Now
 	if clock == nil {
 		clock = time.Now
 	}
+	s.clock = clock
 	// Whole seconds, like event times: a member who joins at 10:00:00.4 may record an event at 10:00:00.
 	s.now = func() time.Time { return clock().Truncate(time.Second) }
 	if s.log == nil {
@@ -124,11 +124,12 @@ func (s *Server) Handler(web http.Handler) http.Handler {
 	farm("GET /v1/farms/{farmId}/audit", "members.manage", s.audit)
 	farm("POST /v1/farms/{farmId}/events", scopePush, s.pushEvents)
 	farm("GET /v1/farms/{farmId}/events", "register.read", s.pullEvents)
-	farm("GET /v1/farms/{farmId}/export.ndjson", "exports.run", s.exportEvents)
-	farm("POST /v1/farms/{farmId}/import.ndjson", "farm.settings", s.importEvents)
+	bulk := func(l *limits) *buckets { return l.bulk }
+	farm("GET /v1/farms/{farmId}/export.ndjson", "exports.run", s.perAccount(bulk, "bulk", s.exportEvents))
+	farm("POST /v1/farms/{farmId}/import.ndjson", "farm.settings", s.perAccount(bulk, "bulk", s.importEvents))
 	farm("GET /v1/farms/{farmId}/modules", "register.read", s.listModules)
 	farm("PUT /v1/farms/{farmId}/modules/{moduleId}", "farm.settings", s.putModule)
-	farm("PUT /v1/farms/{farmId}/attachments/{attachmentId}", scopeAnyWrite, s.putAttachment)
+	farm("PUT /v1/farms/{farmId}/attachments/{attachmentId}", scopeAnyWrite, s.perAccount(func(l *limits) *buckets { return l.upload }, "upload", s.putAttachment))
 	farm("GET /v1/farms/{farmId}/attachments/{attachmentId}", "register.read", s.getAttachment)
 
 	mux.HandleFunc("/v1/", func(w http.ResponseWriter, r *http.Request) {
@@ -137,7 +138,7 @@ func (s *Server) Handler(web http.Handler) http.Handler {
 	if web != nil {
 		mux.Handle("/", web)
 	}
-	return s.logRequests(s.recoverer(cors(mux)))
+	return s.logRequests(s.recoverer(cors(s.limitAddresses(mux))))
 }
 
 // --- Errors and JSON ----------------------------------------------------------------
@@ -234,7 +235,7 @@ func cors(next http.Handler) http.Handler {
 			h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
 			h.Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE")
 			h.Set("Access-Control-Max-Age", "86400")
-			h.Set("Access-Control-Expose-Headers", requestIDHeader)
+			h.Set("Access-Control-Expose-Headers", requestIDHeader+", Retry-After")
 			if r.Method == http.MethodOptions {
 				w.WriteHeader(http.StatusNoContent)
 				return
@@ -287,6 +288,14 @@ func (s *Server) authed(h authedHandler) http.Handler {
 			sess.user, err = q.UserByID(r.Context(), sess.device.UserID)
 			return err
 		})
+		if errors.Is(err, store.ErrNotFound) {
+			// Someone trying tokens (they can't be guessed, but each try is a lookup). Only the
+			// failures are refused: a valid token from the same address (a farm's internet box,
+			// a mobile network) still gets through.
+			if s.limited(w, r, s.lim(badTokens), limitKey(s.clientIP(r)), "bad_token", msgSlowDown) {
+				return
+			}
+		}
 		if errors.Is(err, store.ErrNotFound) && wipe {
 			// Signed out from another of its owner's devices: it deletes the farms it held through
 			// this account. Only the token's holder learns this. A logout or an administrator's
@@ -303,6 +312,9 @@ func (s *Server) authed(h authedHandler) http.Handler {
 			return
 		}
 		noteSession(r.Context(), sess)
+		if s.limited(w, r, s.lim(accounts), sess.user.ID.String(), "account", msgSlowDown) {
+			return
+		}
 		h(w, r.WithContext(context.WithValue(r.Context(), sessionKey{}, sess)), sess)
 	})
 }
@@ -441,63 +453,31 @@ func (s *Server) info(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"version": Version, "signup": s.cfg.Signup, "sign_in": signIn, "removed_farm_days": s.cfg.RemovedFarmDays})
 }
 
-// --- Rate limiting ---------------------------------------------------------------
+// --- Client address ---------------------------------------------------------------
 
-// limiter counts requests per key in fixed windows (sign-in requests per client address).
-type limiter struct {
-	mu     sync.Mutex
-	max    int
-	window time.Duration
-	counts map[string]*windowCount
-}
-
-type windowCount struct {
-	start time.Time
-	n     int
-}
-
-func newLimiter(max int, window time.Duration) *limiter {
-	return &limiter{max: max, window: window, counts: map[string]*windowCount{}}
-}
-
-func (l *limiter) allow(key string, now time.Time) bool { return l.allowN(key, l.max, now) }
-
-// allowN is allow with its own maximum for this key.
-func (l *limiter) allowN(key string, max int, now time.Time) bool {
-	return l.count(key, now) <= max
-}
-
-// count counts one more request for key and returns how many there were in this window.
-func (l *limiter) count(key string, now time.Time) int {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if len(l.counts) > 100_000 {
-		for k, c := range l.counts {
-			if now.Sub(c.start) > l.window {
-				delete(l.counts, k)
-			}
-		}
-	}
-	c, ok := l.counts[key]
-	if !ok || now.Sub(c.start) > l.window {
-		l.counts[key] = &windowCount{start: now, n: 1}
-		return 1
-	}
-	c.n++
-	return c.n
-}
-
+// clientIP is the caller's address: the socket's, or behind a trusted proxy the one it saw.
+// Always a parsed address (never header text), as rate limits and logs key on it.
 func (s *Server) clientIP(r *http.Request) string {
 	if s.cfg.TrustProxy {
-		if fwd := r.Header.Get("X-Forwarded-For"); fwd != "" {
-			// The last entry is the one our proxy added; earlier ones come from the client.
-			parts := strings.Split(fwd, ",")
-			return strings.TrimSpace(parts[len(parts)-1])
+		// The last entry, across every X-Forwarded-For line, is the one our proxy added; earlier
+		// ones come from the client. Some proxies add a port.
+		if vals := r.Header.Values("X-Forwarded-For"); len(vals) > 0 {
+			last := vals[len(vals)-1]
+			last = strings.TrimSpace(last[strings.LastIndex(last, ",")+1:])
+			if host, _, err := net.SplitHostPort(last); err == nil {
+				last = host
+			}
+			if a, err := netip.ParseAddr(last); err == nil {
+				return a.Unmap().String()
+			}
 		}
 	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
-		return r.RemoteAddr
+		host = r.RemoteAddr
+	}
+	if a, err := netip.ParseAddr(host); err == nil {
+		return a.Unmap().String()
 	}
 	return host
 }

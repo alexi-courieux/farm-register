@@ -17,7 +17,8 @@ info:
     account on the device reaches; local-only farms stay), `farm_access_revoked` (403: wipe this farm's
     local data), `farm_access_expired` (403: read access ended; events dated inside the
     membership period can still be pushed for 30 days after it ended), `forbidden`, `not_found`, `conflict`,
-    `invalid_request`, `rate_limited`.
+    `invalid_request`, `rate_limited` (429: too many requests; wait the seconds in its
+    `Retry-After` header before trying again).
 servers:
   - url: /
 security:

@@ -184,7 +184,7 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 		var ip string
 		if level == slog.LevelWarn {
 			ip = s.clientIP(r)
-			switch n := s.warnings.count("warn:"+ip, time.Now()); {
+			switch n := s.warnings.count(limitKey(ip), time.Now()); {
 			case n == warnPerAddress+1:
 				s.log.Warn("more security warnings from this address are left out", "ip", ip, "for_minutes", int(warnWindow.Minutes()))
 				return

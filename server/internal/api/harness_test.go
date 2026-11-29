@@ -78,7 +78,7 @@ func newHarness(t *testing.T, signup string) *harness {
 
 func newHarnessOn(t *testing.T, st *store.Store, signup string) *harness {
 	t.Helper()
-	return newHarnessWith(t, st, config.Config{Signup: signup, MaxAttachmentBytes: 1 << 20, RemovedFarmDays: 30})
+	return newHarnessWith(t, st, config.Config{Signup: signup, MaxAttachmentBytes: 1 << 20, RemovedFarmDays: 30, RateLimitScale: 1})
 }
 
 func newHarnessWith(t *testing.T, st *store.Store, cfg config.Config) *harness {

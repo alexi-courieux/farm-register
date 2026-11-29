@@ -28,8 +28,6 @@ import (
 const (
 	codeTTL         = 15 * time.Minute
 	codeMaxAttempts = 5
-	// codesPerEmail is how many codes one address can get per codeTTL.
-	codesPerEmail = 5
 )
 
 // newToken returns a random token with a readable prefix, and the hash the database keeps.
@@ -96,8 +94,7 @@ func (s *Server) maySignUp(r *http.Request, q store.Q, email string, invitationT
 }
 
 func (s *Server) emailStart(w http.ResponseWriter, r *http.Request) {
-	if !s.limiter.allow("start:"+s.clientIP(r), s.now()) {
-		writeError(w, http.StatusTooManyRequests, "rate_limited", "Too many requests; try again later")
+	if s.limited(w, r, s.lim(codeStarts), limitKey(s.clientIP(r)), "code_start", msgSlowDown) {
 		return
 	}
 	var req apitypes.EmailStartRequest
@@ -124,8 +121,10 @@ func (s *Server) emailStart(w http.ResponseWriter, r *http.Request) {
 	}
 	now := s.now()
 	// Counts requests, whether or not a code goes out, so the answer doesn't tell who has an account.
-	if !s.limiter.allowN("email:"+email, codesPerEmail, now) {
-		writeError(w, http.StatusTooManyRequests, "rate_limited", "Too many codes asked for this address; wait a few minutes")
+	// Per address and email: someone else asking codes for this email can't block its owner.
+	// The looser cap per email alone bounds how many codes a mailbox can be sent.
+	if s.limited(w, r, s.lim(codeEmails), email+"|"+limitKey(s.clientIP(r)), "code_email", "Too many codes asked for this address; wait a few minutes") ||
+		s.limited(w, r, s.lim(codeMailbox), email, "code_mailbox", "Too many codes asked for this address; wait a few minutes") {
 		return
 	}
 	loginID := uuid.Must(uuid.NewV7())
@@ -181,8 +180,7 @@ func (s *Server) emailStart(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) emailVerify(w http.ResponseWriter, r *http.Request) {
-	if !s.limiter.allow("verify:"+s.clientIP(r), s.now()) {
-		writeError(w, http.StatusTooManyRequests, "rate_limited", "Too many requests; try again later")
+	if s.limited(w, r, s.lim(codeVerifies), limitKey(s.clientIP(r)), "code_verify", msgSlowDown) {
 		return
 	}
 	var req apitypes.EmailVerifyRequest
@@ -346,8 +344,7 @@ func (s *Server) revokeMyDevice(w http.ResponseWriter, r *http.Request, sess ses
 		s.logout(w, r, sess)
 		return
 	}
-	if !s.limiter.allow("verify:"+s.clientIP(r), s.now()) {
-		writeError(w, http.StatusTooManyRequests, "rate_limited", "Too many requests; try again later")
+	if s.limited(w, r, s.lim(codeVerifies), limitKey(s.clientIP(r)), "code_verify", msgSlowDown) {
 		return
 	}
 	var req apitypes.SignOutDeviceRequest
