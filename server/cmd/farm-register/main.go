@@ -52,6 +52,7 @@ func run(log *slog.Logger, args []string) error {
 	if err != nil {
 		return err
 	}
+	log = newLogger(cfg)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -157,6 +158,15 @@ func run(log *slog.Logger, args []string) error {
 	}
 	log.Info("stopped")
 	return nil
+}
+
+// newLogger writes to stdout at the configured level and format (FARM_LOG_LEVEL, FARM_LOG_FORMAT).
+func newLogger(cfg config.Config) *slog.Logger {
+	opts := &slog.HandlerOptions{Level: cfg.LogLevel}
+	if cfg.LogFormat == "text" {
+		return slog.New(slog.NewTextHandler(os.Stdout, opts))
+	}
+	return slog.New(slog.NewJSONHandler(os.Stdout, opts))
 }
 
 // healthcheck asks the server on FARM_LISTEN's port for /healthz. The image has no shell or curl.

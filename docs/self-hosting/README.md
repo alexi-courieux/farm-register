@@ -36,6 +36,8 @@ All settings are environment variables (in `deploy/.env` with Compose).
 | `FARM_DEV_MAIL_LOG` | `false` | Print emails to the log instead of sending them. Development only; overrides `FARM_SMTP_URL`. |
 | `FARM_DEV_SMTP_NO_TLS` | `false` | Let `smtp://` send without encryption to a mail server on another machine (a mail catcher such as Mailpit in another container). Development only: it lets sign-in codes cross the network in clear. |
 | `FARM_TRUST_PROXY` | `false` | Take the client address from `X-Forwarded-For` (behind a reverse proxy). |
+| `FARM_LOG_LEVEL` | `info` | Least important log line written: `debug`, `info`, `warn` or `error` ([logs](#logs)). |
+| `FARM_LOG_FORMAT` | `json` | `json` (one object per line, for a log collector) or `text` (easier to read by eye). |
 | `FARM_MAX_ATTACHMENT_MB` | `20` | Largest photo or PDF one upload may be. |
 | `FARM_REMOVED_FARM_DAYS` | `30` | Days a farm removed by its owner is kept for support before it is erased ([removed farms](../operations/removed-farms.md)). `0` erases at once. |
 | `FARM_LISTEN` | `:8080` | Address the server listens on, inside the container. |
@@ -57,6 +59,24 @@ farm.example.org {
 ```
 
 Then set `FARM_TRUST_PROXY=true` and `FARM_PUBLIC_URL=https://farm.example.org`, and keep port 8080 closed to the outside (`FARM_PORT=127.0.0.1:8080` in `deploy/.env`).
+
+## Logs
+
+The server logs to standard output (`docker compose -f deploy/docker-compose.yml logs server`), one JSON object per line. Each API request gets one `request` line:
+
+| Field | |
+|---|---|
+| `request_id` | Given by the server, sent back in the `X-Request-Id` header, and carried by error lines about the same request. |
+| `upstream_request_id` | With `FARM_TRUST_PROXY=true`, the `X-Request-Id` your proxy sent, to match its own log. Only meaningful if the proxy sets it (Caddy: `header_up X-Request-Id {http.request.uuid}`; nginx: `proxy_set_header X-Request-Id $request_id;`): otherwise it is whatever the client sent. |
+| `method`, `route`, `status`, `duration_ms` | `route` is the endpoint's pattern (`GET /v1/farms/{farmId}`), without IDs. |
+| `code` | The error code answered, if any (`forbidden`, `rate_limited`...). |
+| `user_id`, `device_id`, `platform`, `farm_id` | Who asked, from which device (`android`, `ios`, `web` or `other`), about which farm they belong to: IDs only. A farm the person doesn't belong to is logged as `requested_farm_id`. |
+| `accepted`, `duplicate`, `rejected`, `reasons` | On event pushes and imports: how many events went in, and why some were refused. |
+| `ip` | Only on security warnings (below). |
+
+Levels: `ERROR` for a server fault (also logged on its own with the cause, and with a stack trace for a crash), `WARN` for security events (rate limits, wrong sign-in codes, refused or ended farm access, missing permissions, asking for a farm one doesn't belong to) and for pushes with refused events, `INFO` for the rest. A signed-out device still syncing is `INFO`: it is usually a farmer's own phone. Searching the `WARN` lines shows someone guessing codes or farm IDs, or an old app version out of step with the server. Past 100 warnings from one address in 10 minutes, one line says the rest are left out, so a flood of requests can't push the earlier ones out of the log.
+
+The log never holds request bodies, email addresses, tokens, codes or event contents (except with `FARM_DEV_MAIL_LOG`, for development). It does hold user, device and farm IDs, and client addresses on warnings, which are personal data: keep them for a limited time. The compose file caps each container's log at 5 files of 20 MB; with a log collector, set its retention (30 to 90 days is usual).
 
 ## Backups
 

@@ -41,6 +41,8 @@ type Server struct {
 	now     func() time.Time
 	core    *schema.Registry
 	limiter *limiter
+	// warnings counts security warnings per client address (logRequests).
+	warnings *limiter
 
 	registryMu sync.Mutex
 	registries map[[32]byte]*schema.Registry
@@ -67,6 +69,7 @@ func New(o Options) (*Server, error) {
 	s := &Server{
 		cfg: o.Config, store: o.Store, mailer: o.Mailer, files: o.Storage, log: o.Logger, core: core,
 		limiter:    newLimiter(cmp.Or(o.SignInLimit, 30), 15*time.Minute),
+		warnings:   newLimiter(warnPerAddress, warnWindow),
 		registries: map[[32]byte]*schema.Registry{},
 	}
 	clock := o.Now
@@ -134,7 +137,7 @@ func (s *Server) Handler(web http.Handler) http.Handler {
 	if web != nil {
 		mux.Handle("/", web)
 	}
-	return s.recoverer(s.logRequests(cors(mux)))
+	return s.logRequests(s.recoverer(cors(mux)))
 }
 
 // --- Errors and JSON ----------------------------------------------------------------
@@ -152,6 +155,7 @@ func errorf(status int, code, message string) error {
 }
 
 func writeError(w http.ResponseWriter, status int, code, message string) {
+	noteCode(w, code)
 	writeJSON(w, status, map[string]any{"error": map[string]string{"code": code, "message": message}})
 }
 
@@ -170,7 +174,7 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
 		// The client went away (an app closed mid-sync): nothing to answer, nothing wrong here.
 		return
 	}
-	s.log.Error("request failed", "method", r.Method, "path", r.URL.Path, "err", err)
+	s.logFor(r.Context()).Error("request failed", append([]any{"method", r.Method, "route", routeOf(r)}, errAttrs(err)...)...)
 	writeError(w, http.StatusInternalServerError, "internal", "Something went wrong on the server")
 }
 
@@ -205,32 +209,6 @@ func pathUUID(r *http.Request, name string) (uuid.UUID, error) {
 
 // --- Middleware -----------------------------------------------------------------
 
-type statusWriter struct {
-	http.ResponseWriter
-	status int
-}
-
-func (w *statusWriter) WriteHeader(status int) {
-	w.status = status
-	w.ResponseWriter.WriteHeader(status)
-}
-
-func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
-
-// logRequests logs method, route, status and duration. Never bodies: they hold personal data.
-func (s *Server) logRequests(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !strings.HasPrefix(r.URL.Path, "/v1/") {
-			next.ServeHTTP(w, r)
-			return
-		}
-		start := time.Now()
-		sw := &statusWriter{ResponseWriter: w, status: http.StatusOK}
-		next.ServeHTTP(sw, r)
-		s.log.Info("request", "method", r.Method, "route", r.Pattern, "status", sw.status, "ms", time.Since(start).Milliseconds())
-	})
-}
-
 func (s *Server) recoverer(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
@@ -238,7 +216,7 @@ func (s *Server) recoverer(next http.Handler) http.Handler {
 				if v == http.ErrAbortHandler {
 					panic(v)
 				}
-				s.log.Error("panic", "method", r.Method, "path", r.URL.Path, "panic", v, "stack", string(debug.Stack()))
+				s.logFor(r.Context()).Error("panic", "method", r.Method, "route", routeOf(r), "panic", v, "stack", string(debug.Stack()))
 				writeError(w, http.StatusInternalServerError, "internal", "Something went wrong on the server")
 			}
 		}()
@@ -256,6 +234,7 @@ func cors(next http.Handler) http.Handler {
 			h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
 			h.Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE")
 			h.Set("Access-Control-Max-Age", "86400")
+			h.Set("Access-Control-Expose-Headers", requestIDHeader)
 			if r.Method == http.MethodOptions {
 				w.WriteHeader(http.StatusNoContent)
 				return
@@ -323,6 +302,7 @@ func (s *Server) authed(h authedHandler) http.Handler {
 			s.fail(w, r, err)
 			return
 		}
+		noteSession(r.Context(), sess)
 		h(w, r.WithContext(context.WithValue(r.Context(), sessionKey{}, sess)), sess)
 	})
 }
@@ -375,10 +355,13 @@ func (s *Server) inFarm(scope string, h farmHandler) authedHandler {
 			return
 		}
 		if len(a.periods) == 0 {
-			// Same answer as for a farm that doesn't exist: don't reveal which farms do.
+			// Same answer as for a farm that doesn't exist: don't reveal which farms do. Logged
+			// as a warning, with the ID asked for: someone may be trying farm IDs.
+			noteAttrs(r.Context(), true, "requested_farm_id", farmID.String())
 			writeError(w, http.StatusNotFound, "not_found", "Not found")
 			return
 		}
+		noteFarm(r.Context(), farmID)
 		revoked := !slices.ContainsFunc(a.periods, func(m store.Membership) bool { return m.RevokedAt == nil })
 		if revoked || blocked {
 			writeError(w, http.StatusForbidden, "farm_access_revoked", "Your access to this farm was removed")
@@ -481,6 +464,11 @@ func (l *limiter) allow(key string, now time.Time) bool { return l.allowN(key, l
 
 // allowN is allow with its own maximum for this key.
 func (l *limiter) allowN(key string, max int, now time.Time) bool {
+	return l.count(key, now) <= max
+}
+
+// count counts one more request for key and returns how many there were in this window.
+func (l *limiter) count(key string, now time.Time) int {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if len(l.counts) > 100_000 {
@@ -493,10 +481,10 @@ func (l *limiter) allowN(key string, max int, now time.Time) bool {
 	c, ok := l.counts[key]
 	if !ok || now.Sub(c.start) > l.window {
 		l.counts[key] = &windowCount{start: now, n: 1}
-		return true
+		return 1
 	}
 	c.n++
-	return c.n <= max
+	return c.n
 }
 
 func (s *Server) clientIP(r *http.Request) string {

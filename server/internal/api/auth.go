@@ -167,11 +167,12 @@ func (s *Server) emailStart(w http.ResponseWriter, r *http.Request) {
 		if purpose == apitypes.SignOutDevice {
 			msg = mail.DeviceSignOutCode(email, language, code)
 		}
+		log := s.logFor(r.Context())
 		go func() {
 			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 			defer cancel()
 			if err := s.mailer.Send(ctx, msg); err != nil {
-				s.log.Error("sending a sign-in code failed", "login", loginID, "err", err)
+				log.Error("sending a sign-in code failed", "login_id", loginID, "err", err)
 			}
 		}()
 	}
@@ -393,11 +394,12 @@ func (s *Server) revokeMyDevice(w http.ResponseWriter, r *http.Request, sess ses
 		language = string(*req.Language)
 	}
 	msg := mail.DeviceSignedOut(sess.user.Email, language, deviceLabel(target), deviceLabel(sess.device))
+	log := s.logFor(r.Context())
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 		defer cancel()
 		if err := s.mailer.Send(ctx, msg); err != nil {
-			s.log.Error("sending a device sign-out notice failed", "device", target.ID, "err", err)
+			log.Error("sending a device sign-out notice failed", "device_id", target.ID, "err", err)
 		}
 	}()
 	w.WriteHeader(http.StatusNoContent)

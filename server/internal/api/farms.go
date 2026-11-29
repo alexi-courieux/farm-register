@@ -187,7 +187,7 @@ func (s *Server) deleteFarm(w http.ResponseWriter, r *http.Request, a access) er
 	if err != nil {
 		return err
 	}
-	s.log.Info("farm removed by its owner", "farm", a.farmID.String(), "user", a.user.ID.String(), "purge_after", purgeAfter.Format(time.RFC3339))
+	s.logFor(r.Context()).Info("farm removed by its owner", "farm_id", a.farmID.String(), "user_id", a.user.ID.String(), "purge_after", purgeAfter.Format(time.RFC3339))
 	if s.cfg.RemovedFarmDays == 0 {
 		if _, err := s.PurgeDue(r.Context()); err != nil {
 			return err
@@ -222,7 +222,7 @@ func (s *Server) PurgeFarm(ctx context.Context, farmID uuid.UUID) error {
 			failed++
 		}
 	}
-	s.log.Info("removed farm purged", "farm", farmID.String(), "files", len(files), "files_failed", failed)
+	s.logFor(ctx).Info("removed farm purged", "farm_id", farmID.String(), "files", len(files), "files_failed", failed)
 	return nil
 }
 
@@ -527,7 +527,7 @@ func (s *Server) createInvitation(w http.ResponseWriter, r *http.Request, a acce
 		}
 		if err := s.mailer.Send(r.Context(), mail.Invitation(*inv.Email, language, farmName, inviter, token, s.cfg.PublicURL)); err != nil {
 			// The invitation exists and its token is in the answer: the owner can pass it on another way.
-			s.log.Error("sending an invitation failed", "invitation", created.ID, "err", err)
+			s.logFor(r.Context()).Error("sending an invitation failed", "invitation_id", created.ID, "err", err)
 		}
 	}
 	writeJSON(w, http.StatusCreated, apitypes.CreatedInvitation{Invitation: toInvitation(created), Token: token})

@@ -36,6 +36,39 @@ type harness struct {
 	srv   *api.Server
 	mu    sync.Mutex
 	clock time.Time
+	logs  *logBuffer
+}
+
+// logBuffer keeps what the server logged (JSON lines), for tests about the log itself.
+type logBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *logBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+// lines are the logged lines, each decoded.
+func (b *logBuffer) lines() []map[string]any {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	var out []map[string]any
+	for _, l := range bytes.Split(b.buf.Bytes(), []byte("\n")) {
+		var v map[string]any
+		if json.Unmarshal(l, &v) == nil {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+func (b *logBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
 }
 
 func newHarness(t *testing.T, signup string) *harness {
@@ -45,13 +78,18 @@ func newHarness(t *testing.T, signup string) *harness {
 
 func newHarnessOn(t *testing.T, st *store.Store, signup string) *harness {
 	t.Helper()
-	h := &harness{t: t, mail: &mail.Capture{}, store: st, clock: time.Now().UTC()}
+	return newHarnessWith(t, st, config.Config{Signup: signup, MaxAttachmentBytes: 1 << 20, RemovedFarmDays: 30})
+}
+
+func newHarnessWith(t *testing.T, st *store.Store, cfg config.Config) *harness {
+	t.Helper()
+	h := &harness{t: t, mail: &mail.Capture{}, store: st, clock: time.Now().UTC(), logs: &logBuffer{}}
 	srv, err := api.New(api.Options{
-		Config:  config.Config{Signup: signup, MaxAttachmentBytes: 1 << 20, RemovedFarmDays: 30},
+		Config:  cfg,
 		Store:   st,
 		Mailer:  h.mail,
 		Storage: storage.Disk{Dir: t.TempDir()},
-		Logger:  slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Logger:  slog.New(slog.NewJSONHandler(h.logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
 		Now:     h.now,
 	})
 	if err != nil {
@@ -80,6 +118,7 @@ func (h *harness) advance(d time.Duration) {
 type response struct {
 	status int
 	body   []byte
+	header http.Header
 }
 
 func (r response) json(t *testing.T) map[string]any {
@@ -150,7 +189,7 @@ func (h *harness) request(method, path, token string, body any, contentType stri
 	}
 	defer res.Body.Close()
 	b, _ := io.ReadAll(res.Body)
-	return response{status: res.StatusCode, body: b}
+	return response{status: res.StatusCode, body: b, header: res.Header}
 }
 
 func (c *client) do(method, path string, body any) response {

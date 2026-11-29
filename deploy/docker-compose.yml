@@ -8,10 +8,19 @@
 
 name: farm-register
 
+# Logs are kept in at most 5 files of 20 MB per container, so they can't fill a small disk
+# (docs/self-hosting/README.md, Logs).
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 20m
+    max-file: "5"
+
 services:
   db:
     image: postgres:18-alpine
     restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_DB: farm_register
       POSTGRES_USER: farm_register
@@ -34,6 +43,7 @@ services:
       dockerfile: deploy/Dockerfile
     image: ${FARM_IMAGE:-farm-register:local}
     restart: unless-stopped
+    logging: *logging
     depends_on:
       db:
         condition: service_healthy

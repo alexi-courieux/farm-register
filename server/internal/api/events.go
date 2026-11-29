@@ -252,6 +252,7 @@ func (s *Server) pushEvents(w http.ResponseWriter, r *http.Request, a access) er
 				return err
 			}
 		}
+		noteIntake(r, in.results)
 		writeJSON(w, http.StatusOK, apitypes.PushResponse{Results: in.results, LastSeq: in.seq})
 		return nil
 	})
@@ -300,7 +301,7 @@ func (s *Server) exportEvents(w http.ResponseWriter, r *http.Request, a access) 
 		if err != nil {
 			if started {
 				// Too late for an error status: the file is cut short, and the log says why.
-				s.log.Error("export cut short", "err", err)
+				s.logFor(r.Context()).Error("export cut short", append([]any{"farm_id", a.farmID.String()}, errAttrs(err)...)...)
 				return nil
 			}
 			return err
@@ -383,6 +384,7 @@ func (s *Server) importEvents(w http.ResponseWriter, r *http.Request, a access) 
 		if err := f.Audit(r.Context(), a.user.ID, "events.imported", "", counts); err != nil {
 			return err
 		}
+		noteIntake(r, in.results)
 		writeJSON(w, http.StatusOK, apitypes.PushResponse{Results: in.results, LastSeq: in.seq})
 		return nil
 	})

@@ -8,6 +8,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"os"
 	"strconv"
@@ -44,6 +45,11 @@ type Config struct {
 	// RemovedFarmDays is how long a farm its owner removed is kept for support before it is
 	// erased (FARM_REMOVED_FARM_DAYS, default 30; 0 erases at once).
 	RemovedFarmDays int
+	// LogLevel is the least important log line written: debug, info (default), warn or error
+	// (FARM_LOG_LEVEL).
+	LogLevel slog.Level
+	// LogFormat is json (default, one object per line for log collectors) or text (FARM_LOG_FORMAT).
+	LogFormat string
 	// S3 keeps attachments in an S3-compatible bucket instead of DataDir, when S3.Bucket is set.
 	S3 S3Config
 }
@@ -68,10 +74,17 @@ func FromEnv() (Config, error) {
 		AdminEmail:  strings.ToLower(strings.TrimSpace(os.Getenv("FARM_ADMIN_EMAIL"))),
 		SMTPURL:     os.Getenv("FARM_SMTP_URL"),
 		MailFrom:    os.Getenv("FARM_MAIL_FROM"),
+		LogFormat:   envOr("FARM_LOG_FORMAT", "json"),
 	}
 	var problems []string
 	if c.DatabaseURL == "" {
 		problems = append(problems, "FARM_DATABASE_URL is required")
+	}
+	if err := c.LogLevel.UnmarshalText([]byte(envOr("FARM_LOG_LEVEL", "info"))); err != nil {
+		problems = append(problems, "FARM_LOG_LEVEL must be debug, info, warn or error")
+	}
+	if c.LogFormat != "json" && c.LogFormat != "text" {
+		problems = append(problems, "FARM_LOG_FORMAT must be json or text")
 	}
 	if c.Signup != "invite" && c.Signup != "open" {
 		problems = append(problems, "FARM_SIGNUP must be invite or open")
