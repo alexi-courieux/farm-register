@@ -165,6 +165,9 @@ export function createRegistry(manifests: readonly ModuleManifest[], options: Re
   for (const m of modules) {
     for (const k of m.subjectKinds ?? []) {
       if (['animal', 'group', 'party'].includes(k.kind) || !ID.test(k.kind)) problems.push(`${m.id}: subject kind ${k.kind} is invalid or a core kind`);
+      // One module per kind: the app names and picks them from that module's records.
+      const other = modules.find((o) => o !== m && (o.subjectKinds ?? []).some((x) => x.kind === k.kind));
+      if (other && modules.indexOf(other) < modules.indexOf(m)) problems.push(`${m.id}: subject kind ${k.kind} is already declared by ${other.id}`);
     }
     for (const [scope, label] of Object.entries(m.scopes ?? {})) {
       if (!scope.startsWith(`${m.id}.`)) problems.push(`${m.id}: scope ${scope} must start with "${m.id}."`);

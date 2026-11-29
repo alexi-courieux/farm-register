@@ -19,10 +19,12 @@ function recordIds(p: DeclarativeProjection, event: FarmEvent): { id: string; su
   }
   if ('paths' in key) {
     // The first value names the subject and must be there; a later one missing is null (an item's stock without a lot number).
-    const values = key.paths.map((path) => {
+    // With `subjectKind`, the entry's subject of that kind leads, wherever it is in the list.
+    const lead = p.record.subjectKind ? [event.subjects.find((s) => s.kind === p.record.subjectKind)?.id ?? null] : [];
+    const values = [...lead, ...key.paths.map((path) => {
       const v = getPath(event, path);
       return typeof v === 'string' && v !== '' ? v : null;
-    });
+    })];
     if (typeof values[0] !== 'string') return [];
     // JSON keeps the parts apart whatever they contain (a lot number with a slash).
     return [{ id: JSON.stringify(values), subject: values[0] as string }];

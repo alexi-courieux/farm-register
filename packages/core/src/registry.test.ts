@@ -145,5 +145,7 @@ describe('a toy module, loaded only from its manifest', () => {
     expect(() => createRegistry([kinds([{ kind: 'pen', name: 'subject.pen' }])])).not.toThrow();
     expect(() => createRegistry([kinds(undefined)])).toThrow(/subject kind pen/);
     expect(() => createRegistry([kinds([{ kind: 'animal', name: 'x' }])])).toThrow(/core kind/);
+    const second = defineModule({ id: 'barn', version: '1.0.0', apiVersion: MODULE_API_VERSION, name: 'n', subjectKinds: [{ kind: 'pen', name: 'subject.pen' }] });
+    expect(() => createRegistry([kinds([{ kind: 'pen', name: 'subject.pen' }]), second])).toThrow(/already declared by shed/);
   });
 });

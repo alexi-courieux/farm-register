@@ -36,8 +36,10 @@ const itemDetails = {
   note,
 } as const;
 
-/** One record per product and lot; the lot number comes from the entry\'s own payload. */
-const lotOf = (itemPath: string, lotPath: string) => ({ kind: 'stock', key: { paths: [itemPath, lotPath] } }) as const;
+/** One record per product and lot: the entry's product (its subject of kind `item`), then the lot number. */
+const lotOfItem = { kind: 'stock', key: { paths: ['payload.lot_number'] }, subjectKind: 'item' } as const;
+/** The same record, from a core entry that names the product (`product_ref`). */
+const lotOfRef = { kind: 'stock', key: { paths: ['payload.product_ref.item_id', 'payload.product_ref.lot_number'] } } as const;
 
 export const stockModule = defineModule({
   id: 'stock',
@@ -136,14 +138,14 @@ export const stockModule = defineModule({
     'stock.item_updated': { order: ['name', 'category', 'low_stock_at', 'archived', 'note'], fields: { category: { widget: 'select' }, archived: { widget: 'checkbox' }, note: { widget: 'textarea' } }, prefillFromRecord: 'item', icon: 'list' },
     'stock.received': {
       order: ['quantity', 'lot_number', 'expires_on', 'supplier_id', 'price_eur', 'invoice_number', 'note'],
-      fields: { lot_number: { suggestFrom: { record: 'stock', field: 'lot_number' } }, supplier_id: { widget: 'party', partyRoles: ['supplier', 'vet', 'other'] }, expires_on: { widget: 'date' }, note: { widget: 'textarea' } },
-      prefillFromLast: ['supplier_id'],
+      fields: { lot_number: { suggestFrom: { record: 'stock', field: 'lot_number' }, help: 'help.received_lot' }, supplier_id: { widget: 'party', partyRoles: ['supplier', 'vet', 'other'] }, expires_on: { widget: 'date' }, note: { widget: 'textarea' } },
+      rememberLast: ['supplier_id'],
       clearOnNext: ['quantity', 'lot_number', 'expires_on', 'price_eur', 'note'],
       icon: 'truck',
     },
-    'stock.consumed': { order: ['quantity', 'lot_number', 'note'], fields: { lot_number: { suggestFrom: { record: 'stock', field: 'lot_number' } }, note: { widget: 'textarea' } }, clearOnNext: ['quantity', 'note'], icon: 'wheat' },
-    'stock.adjusted': { order: ['counted_quantity', 'lot_number', 'note'], fields: { lot_number: { suggestFrom: { record: 'stock', field: 'lot_number' } }, note: { widget: 'textarea' } }, clearOnNext: ['counted_quantity', 'lot_number', 'note'], icon: 'clipboard' },
-    'stock.discarded': { order: ['quantity', 'lot_number', 'reason', 'note'], fields: { lot_number: { suggestFrom: { record: 'stock', field: 'lot_number' } }, reason: { widget: 'toggle' }, note: { widget: 'textarea' } }, icon: 'file' },
+    'stock.consumed': { order: ['lot_number', 'quantity', 'note'], fields: { lot_number: { widget: 'lot' }, note: { widget: 'textarea' } }, clearOnNext: ['quantity', 'note'], icon: 'wheat' },
+    'stock.adjusted': { order: ['lot_number', 'counted_quantity', 'note'], fields: { lot_number: { widget: 'lot', help: 'help.count_lot' }, note: { widget: 'textarea' } }, clearOnNext: ['counted_quantity', 'lot_number', 'note'], icon: 'clipboard' },
+    'stock.discarded': { order: ['lot_number', 'quantity', 'reason', 'note'], fields: { lot_number: { widget: 'lot' }, reason: { widget: 'toggle' }, note: { widget: 'textarea' } }, icon: 'file' },
   },
   projections: [
     {
@@ -175,7 +177,7 @@ export const stockModule = defineModule({
     {
       id: 'received',
       on: ['stock.received'],
-      record: lotOf('subjects.0.id', 'payload.lot_number'),
+      record: lotOfItem,
       ops: [
         { op: 'set', field: 'lot_number', value: { path: 'payload.lot_number' } },
         { op: 'sum', field: 'on_hand', value: { path: 'payload.quantity' } },
@@ -187,7 +189,7 @@ export const stockModule = defineModule({
     {
       id: 'used',
       on: ['stock.consumed', 'stock.discarded'],
-      record: lotOf('subjects.0.id', 'payload.lot_number'),
+      record: lotOfItem,
       ops: [
         { op: 'set', field: 'lot_number', value: { path: 'payload.lot_number' } },
         { op: 'sum', field: 'on_hand', value: { path: 'payload.quantity' }, factor: -1 },
@@ -196,7 +198,7 @@ export const stockModule = defineModule({
     {
       id: 'counted',
       on: ['stock.adjusted'],
-      record: lotOf('subjects.0.id', 'payload.lot_number'),
+      record: lotOfItem,
       ops: [
         { op: 'set', field: 'lot_number', value: { path: 'payload.lot_number' } },
         { op: 'set', field: 'on_hand', value: { path: 'payload.counted_quantity' } },
@@ -207,7 +209,7 @@ export const stockModule = defineModule({
       // A treatment or vaccination that names a product: the quantity it gives is taken out.
       id: 'given',
       on: ['core.treatment', 'core.vaccination'],
-      record: lotOf('payload.product_ref.item_id', 'payload.product_ref.lot_number'),
+      record: lotOfRef,
       ops: [
         { op: 'set', field: 'lot_number', value: { path: 'payload.product_ref.lot_number' } },
         { op: 'sum', field: 'on_hand', value: { path: 'payload.product_ref.quantity' }, factor: -1 },
@@ -254,6 +256,8 @@ export const stockModule = defineModule({
         title: 'tab.lots',
         icon: 'tag',
         record: { kind: 'stock' },
+        sort: { field: 'expires_on', dir: 'asc' },
+        hideWhenZero: 'on_hand',
         columns: [
           { field: 'name', label: 'field.name', from: { record: 'item' } },
           { field: 'lot_number', label: 'field.lot_number' },
@@ -275,18 +279,23 @@ export const stockModule = defineModule({
       'event.adjusted': 'Stock count',
       'event.discarded': 'Thrown away',
       'field.name': 'Product',
-      'field.category': 'Kind',
+      'field.category': 'Type',
       'field.unit': 'Unit',
-      'field.low_stock_at': 'Remind me at (quantity)',
+      'field.low_stock_at': 'Warn me when down to',
+      'field.low_stock_at_unit': 'Warn me when down to ({{unit}})',
       'field.note': 'Note',
       'field.archived': 'No longer used',
       'field.quantity': 'Quantity',
-      'field.lot_number': 'Lot no.',
+      'field.quantity_unit': 'Quantity ({{unit}})',
+      'field.lot_number': 'Lot / batch no.',
       'field.expires_on': 'Use by',
       'field.supplier_id': 'Supplier',
-      'field.price_eur': 'Price paid (€)',
+      'field.price_eur': 'Total price paid (€)',
       'field.invoice_number': 'Invoice or delivery note no.',
       'field.counted_quantity': 'Quantity counted',
+      'field.counted_quantity_unit': 'Quantity counted ({{unit}})',
+      'help.count_lot': 'Count one lot at a time: the others stay as they are.',
+      'help.received_lot': 'As printed on the pack. Give one if there is a use-by date, so each delivery keeps its own.',
       'field.reason': 'Why',
       'field.on_hand': 'In stock',
       'enum.category.feed': 'Feed',
@@ -307,8 +316,8 @@ export const stockModule = defineModule({
       'enum.reason.expired': 'Out of date',
       'enum.reason.damaged': 'Damaged',
       'enum.reason.other': 'Other',
-      'reminder.low_stock': '{{what}} is running low: {{total}} left',
-      'reminder.lot_expiry': '{{what}}: a lot is to be used by {{date}}',
+      'reminder.low_stock': '{{what}} is running low ({{total}} left)',
+      'reminder.lot_expiry': '{{what}}: use by {{date}}',
       'tab.stock': 'Stock',
       'tab.lots': 'Lots',
     },
@@ -324,16 +333,21 @@ export const stockModule = defineModule({
       'field.name': 'Produit',
       'field.category': 'Type',
       'field.unit': 'Unité',
-      'field.low_stock_at': 'Me prévenir à (quantité)',
+      'field.low_stock_at': 'Me prévenir quand il reste',
+      'field.low_stock_at_unit': 'Me prévenir quand il reste ({{unit}})',
       'field.note': 'Remarque',
       'field.archived': "N'est plus utilisé",
       'field.quantity': 'Quantité',
+      'field.quantity_unit': 'Quantité ({{unit}})',
       'field.lot_number': 'N° de lot',
       'field.expires_on': 'À utiliser avant',
       'field.supplier_id': 'Fournisseur',
-      'field.price_eur': 'Prix payé (€)',
+      'field.price_eur': 'Prix total payé (€)',
       'field.invoice_number': 'N° de facture ou de bon de livraison',
       'field.counted_quantity': 'Quantité comptée',
+      'field.counted_quantity_unit': 'Quantité comptée ({{unit}})',
+      'help.count_lot': 'Un lot à la fois : les autres restent comme ils sont.',
+      'help.received_lot': "Tel qu'imprimé sur l'emballage. Indiquez-le s'il y a une date limite, pour que chaque livraison garde la sienne.",
       'field.reason': 'Pourquoi',
       'field.on_hand': 'En stock',
       'enum.category.feed': 'Aliment',
@@ -348,14 +362,14 @@ export const stockModule = defineModule({
       'enum.unit.l': 'L',
       'enum.unit.ml': 'mL',
       'enum.unit.dose': 'doses',
-      'enum.unit.bale': 'balles',
+      'enum.unit.bale': 'bottes',
       'enum.unit.bag': 'sacs',
       'enum.unit.unit': 'unités',
       'enum.reason.expired': 'Périmé',
       'enum.reason.damaged': 'Abîmé',
       'enum.reason.other': 'Autre',
-      'reminder.low_stock': '{{what}} : stock bas, il reste {{total}}',
-      'reminder.lot_expiry': '{{what}} : un lot est à utiliser avant le {{date}}',
+      'reminder.low_stock': '{{what}} : stock bas (il reste {{total}})',
+      'reminder.lot_expiry': '{{what}} : à utiliser avant le {{date}}',
       'tab.stock': 'Stocks',
       'tab.lots': 'Lots',
     },

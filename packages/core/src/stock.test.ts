@@ -82,6 +82,13 @@ describe('stock module', () => {
     for (const seed of [1, 2, 3]) expect(stockOf(shuffled(log, seed), WORMER)).toEqual({ A1: 75 });
   });
 
+  it("takes stock from the product whatever the order of the entry's subjects", () => {
+    const batch = ev('core.subject_registered', { at: '2025-01-01', subjects: [group(BATCH)], payload: { name: 'Kids 2025' } });
+    const log = [addHay, batch, ev('stock.received', { at: '2025-01-02', subjects: [item(HAY)], payload: { quantity: 40 } }), ev('stock.consumed', { at: '2025-01-03', subjects: [group(BATCH), item(HAY)], payload: { quantity: 2 } })];
+    expect(stockOf(log, HAY)).toEqual({ '-': 38 });
+    expect(stockOf(log, BATCH)).toEqual({});
+  });
+
   it('records feed given to a group', () => {
     const batch = ev('core.subject_registered', { at: '2025-01-01', subjects: [group(BATCH)], payload: { name: 'Kids 2025' } });
     const log = [addHay, batch, ev('stock.received', { at: '2025-01-02', subjects: [item(HAY)], payload: { quantity: 40 } }), ev('stock.consumed', { at: '2025-01-03', subjects: [item(HAY), group(BATCH)], payload: { quantity: 2 } })];

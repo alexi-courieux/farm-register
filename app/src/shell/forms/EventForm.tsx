@@ -114,6 +114,12 @@ export function EventForm({ type, initialAnimals = [], initialSubjects: initialM
     Object.fromEntries(moduleKinds.map(({ kind }) => [kind, (correcting?.subjects ?? initialModuleSubjects).find((s) => s.kind === kind)?.id ?? (ui?.newSubject === kind && !correcting ? newSubjectId : '')])),
   );
   const moduleSubjectRefs: SubjectRef[] = moduleKinds.flatMap(({ kind }) => (moduleIds[kind] ? [{ kind, id: moduleIds[kind] }] : []));
+  // The unit the picked product's quantities are in, as shown ("mL").
+  const subjectUnit = (() => {
+    const first = moduleKinds.find(({ kind }) => moduleIds[kind]);
+    const u = first?.mk ? moduleSubject(projection, first.mk, moduleIds[first.kind] ?? '')?.unit : undefined;
+    return u && first?.mk ? t(`enum.unit.${u}`, { ns: moduleNamespace(first.mk.moduleId), defaultValue: u }) : undefined;
+  })();
   const animalRule = fixedSubjects ? undefined : kinds['animal'];
   const singleAnimal = animalRule?.max === 1;
   const initialSubjects = correcting?.subjects ?? [...initialModuleSubjects, ...initialAnimals.map((id) => ({ kind: 'animal', id }))];
@@ -123,6 +129,8 @@ export function EventForm({ type, initialAnimals = [], initialSubjects: initialM
   const [groupId, setGroupId] = useState(initialSubjects.find((s) => s.kind === 'group')?.id ?? '');
   // An entry about one animal or one group (milk): pick which, then only that picker shows.
   const eitherKind = !fixedSubjects && !!kinds['animal'] && !!kinds['group'] && info?.subjects.max === 1;
+  // Feed used for a batch: the group is optional unless the entry needs one.
+  const groupRequired = eitherKind || !!kinds['group']?.min || !(Object.keys(kinds).some((k) => !CORE_KINDS.has(k)));
   const [subjectKind, setSubjectKind] = useState<'animal' | 'group'>(initialSubjects.some((s) => s.kind === 'group') ? 'group' : 'animal');
   const speciesOf = (id: string | undefined) => {
     const s = id ? projection?.subjects.get(id) : undefined;
@@ -227,7 +235,9 @@ export function EventForm({ type, initialAnimals = [], initialSubjects: initialM
   const withName = (nameTo: string | undefined, prev: FormValues, name: string, v: FormValue): FormValues => {
     const next = { ...prev, [name]: v };
     const typed = typeof prev[nameTo ?? ''] === 'string' ? (prev[nameTo ?? ''] as string) : '';
-    if (nameTo && (!typed.trim() || typed === partyName(prev[name])) && partyName(v)) next[nameTo] = partyName(v);
+    // A name prefilled from the last entry wasn't typed here: a product picked replaces it too.
+    const wasPrefilled = !!prefilled && !prefillDropped && typed === prefilled.values[nameTo ?? ''];
+    if (nameTo && (!typed.trim() || typed === partyName(prev[name]) || wasPrefilled) && partyName(v)) next[nameTo] = partyName(v);
     return next;
   };
 
@@ -354,11 +364,11 @@ export function EventForm({ type, initialAnimals = [], initialSubjects: initialM
       ) : null}
 
       {kinds['group'] && !fixedSubjects && (!eitherKind || subjectKind === 'group') ? (
-        <Field label={t('record.group')} htmlFor={`${uid}-group`} required>
+        <Field label={groupRequired ? t('record.group') : t('record.groupOptional')} htmlFor={`${uid}-group`} required={groupRequired}>
           {inDialog ? (
-            <GroupSelect id={`${uid}-group`} value={groupId} onChange={setGroupId} required />
+            <GroupSelect id={`${uid}-group`} value={groupId} onChange={setGroupId} required={groupRequired} />
           ) : (
-            <WithNewGroup field={t('record.group')} onCreated={setGroupId} picker={<GroupSelect id={`${uid}-group`} value={groupId} onChange={setGroupId} required />} />
+            <WithNewGroup field={t('record.group')} onCreated={setGroupId} picker={<GroupSelect id={`${uid}-group`} value={groupId} onChange={setGroupId} required={groupRequired} />} />
           )}
         </Field>
       ) : null}
@@ -391,7 +401,7 @@ export function EventForm({ type, initialAnimals = [], initialSubjects: initialM
       )}
 
       {visibleFields.map((f) => (
-        <FieldInput key={f.name} eventType={type} field={f} value={values[f.name]} onChange={(v: FormValue) => setValues((prev) => withName(f.ui.nameTo, prev, f.name, v))} error={fieldError(f.name)} nestedError={nestedError(f.name)} hiddenValues={hidden[f.name]} values={values} eventDate={date} animalIds={animalIds} noCreate={inDialog} moduleSubjectId={moduleSubjectRefs[0]?.id} />
+        <FieldInput key={f.name} eventType={type} field={f} value={values[f.name]} onChange={(v: FormValue) => setValues((prev) => withName(f.ui.nameTo, prev, f.name, v))} error={fieldError(f.name)} nestedError={nestedError(f.name)} hiddenValues={hidden[f.name]} values={values} eventDate={date} animalIds={animalIds} noCreate={inDialog} moduleSubjectId={moduleSubjectRefs[0]?.id} unit={subjectUnit} />
       ))}
 
       {correcting ? (

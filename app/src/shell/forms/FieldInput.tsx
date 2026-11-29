@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /** Renders one payload field from its JSON Schema and UI hints. */
-import { useId, useMemo } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
-import { ChoiceButtons, Field, NativeSelect } from '@/components/form';
+import { ChoiceButtons, Field, NativeSelect, Notice } from '@/components/form';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useEffectiveEvents, useFarm } from '@/data/farm-context';
@@ -18,6 +18,8 @@ import { AnimalSelect, GroupSelect, PartySelect, PrescriptionSelect } from './pi
 import { resolve, type FormField, type FormValue, type FormValues } from './schema';
 import { moduleKind, moduleSubject, moduleSubjects, recordValues, usableLots } from '@/data/module-subjects';
 import { today } from '@/data/time';
+import { moduleNamespace } from '@/i18n/modules';
+import { allLots } from '@/data/module-subjects';
 
 interface Props {
   eventType: string;
@@ -41,11 +43,13 @@ interface Props {
   noCreate?: boolean;
   /** The form's animals, for what is created from it (a prescription for the treated animals). */
   animalIds?: string[];
-  /** The entry's subject of a module kind (a product), for `suggestFrom`. */
+  /** The entry's subject of a module kind (a product), for `suggestFrom` and `lot`. */
   moduleSubjectId?: string;
+  /** The unit that subject's quantities are in, as shown ("mL"): for a `<field>_unit` label. */
+  unit?: string;
 }
 
-export function FieldInput({ eventType, field, value, onChange, error, nestedError, hiddenValues = [], values = {}, eventDate, noCreate = false, animalIds, moduleSubjectId }: Props) {
+export function FieldInput({ eventType, field, value, onChange, error, nestedError, hiddenValues = [], values = {}, eventDate, noCreate = false, animalIds, moduleSubjectId, unit }: Props) {
   const { t } = useTranslation();
   const labels = useLabels();
   const { registry, projection } = useFarm();
@@ -59,12 +63,15 @@ export function FieldInput({ eventType, field, value, onChange, error, nestedErr
     () => (ui.suggestFrom && moduleSubjectId ? recordValues(projection, moduleId, ui.suggestFrom.record, ui.suggestFrom.field, moduleSubjectId) : suggest ? pastValues(effective, field.name) : []),
     [suggest, effective, field.name, ui.suggestFrom, moduleSubjectId, projection, moduleId],
   );
-  const label = ui.label ? labels.module(eventType.split('.')[0] ?? '', ui.label) : labels.field(eventType, name);
+  // With the unit when the module says how ("Quantity (mL)"), else the field's own label.
+  const withUnit = unit && moduleId !== 'core' ? t(`field.${name}_unit`, { ns: moduleNamespace(moduleId), unit, defaultValue: '' }) : '';
+  const label = withUnit || (ui.label ? labels.module(moduleId, ui.label) : labels.field(eventType, name));
   const str = typeof value === 'string' ? value : '';
   const set = (v: string) => onChange(v);
 
   let control;
-  if (ui.widget === 'productRef') return <ProductRefInput id={id} label={label} value={value} onChange={onChange} error={error} eventDate={eventDate} />;
+  if (ui.widget === 'productRef') return <ProductRefInput id={id} label={label} value={value} onChange={onChange} error={error} eventDate={eventDate} values={values} animalCount={animalIds?.length ?? 0} />;
+  if (ui.widget === 'lot') control = <LotInput id={id} moduleId={moduleId} subjectId={moduleSubjectId} value={str} onChange={set} unit={unit} />;
   if (ui.widget === 'animal') control = <AnimalSelect noCreate={noCreate} id={id} value={str} onChange={set} filter={{ includeExited: true }} />;
   else if (ui.widget === 'party') {
     const picker = <PartySelect id={id} value={str} onChange={set} roles={ui.partyRoles} />;
@@ -216,7 +223,7 @@ function ObjectRows({ eventType, label, field, value, onChange, error, nestedErr
  * enabled module keeps products (subjects of kind `item`). Picking one offers its lots with some
  * left and not past their date, soonest first, and gives the quantity in the product's unit.
  */
-function ProductRefInput({ id, label, value, onChange, error, eventDate }: { id: string; label: string; value: FormValue; onChange: (v: FormValue) => void; error?: string; eventDate?: string }) {
+function ProductRefInput({ id, label, value, onChange, error, eventDate, values = {}, animalCount }: { id: string; label: string; value: FormValue; onChange: (v: FormValue) => void; error?: string; eventDate?: string; values?: FormValues; animalCount: number }) {
   const { t } = useTranslation();
   const labels = useLabels();
   const { modules, projection } = useFarm();
@@ -233,8 +240,16 @@ function ProductRefInput({ id, label, value, onChange, error, eventDate }: { id:
     if (!next) return onChange(undefined);
     const picked = moduleSubject(projection, kind, next);
     const first = usableLots(projection, kind, next, eventDate ?? today())[0];
-    onChange({ item_id: next, ...(first?.number ? { lot_number: first.number } : {}), ...(picked?.unit ? { unit: picked.unit } : {}) });
+    // The dose in the product's unit, times the animals: a starting point, still to check.
+    const dose = Number(String(values['dose'] ?? '').replace(',', '.'));
+    const doseUnit = String(values['dose_unit'] ?? '').trim().toLowerCase();
+    const sameUnit = !!picked?.unit && (doseUnit === picked.unit || doseUnit === unitLabel(picked.unit).toLowerCase());
+    const total = sameUnit && dose > 0 ? String(Math.round(dose * Math.max(1, animalCount) * 1000) / 1000) : undefined;
+    onChange({ item_id: next, ...(first?.number ? { lot_number: first.number } : {}), ...(picked?.unit ? { unit: picked.unit } : {}), ...(total ? { quantity: total } : {}) });
   };
+  const name = typeof values['product_name'] === 'string' ? values['product_name'].trim() : '';
+  const inStock = itemId ? allLots(projection, kind, itemId) : [];
+  const outOfDate = inStock.filter((l) => l.quantity > 0 && l.expires && l.expires < (eventDate ?? today()));
   if (!items.length) return null;
   return (
     <fieldset className="space-y-3 rounded-xl border bg-card p-3">
@@ -249,6 +264,8 @@ function ProductRefInput({ id, label, value, onChange, error, eventDate }: { id:
           ))}
         </NativeSelect>
       </Field>
+      {item && name && name.toLowerCase() !== item.label.toLowerCase() ? <Notice tone="warning">{t('record.nameDiffers', { name, product: item.label })}</Notice> : null}
+      {item && !lots.length ? <Notice tone="warning">{outOfDate.length ? t('record.lotsOutOfDate', { lots: outOfDate.map((l) => l.number ?? t('record.noLot')).join(', ') }) : t('record.noneInStock')}</Notice> : null}
       {item ? (
         <>
           <Field label={t('record.lot')} htmlFor={`${id}-lot`}>
@@ -264,11 +281,49 @@ function ProductRefInput({ id, label, value, onChange, error, eventDate }: { id:
                 ))}
             </NativeSelect>
           </Field>
-          <Field label={`${t('record.quantityUsed')}${item.unit ? ` (${unitLabel(item.unit)})` : ''}`} htmlFor={`${id}-qty`} required error={error}>
+          <Field label={animalCount > 1 ? t('record.quantityUsedTotal', { count: animalCount, unit: unitLabel(item.unit) }) : t('record.quantityUsedIn', { unit: unitLabel(item.unit) })} htmlFor={`${id}-qty`} required error={error}>
             <Input id={`${id}-qty`} type="text" inputMode="decimal" value={typeof v['quantity'] === 'string' ? v['quantity'] : ''} onChange={(e) => onChange({ ...v, quantity: e.target.value })} />
           </Field>
         </>
       ) : null}
     </fieldset>
+  );
+}
+
+/** Whether a use-by date (YYYY-MM-DD) has passed. */
+const isPast = (d?: string): boolean => !!d && d < today();
+
+/**
+ * A lot of the entry's product: those with something left (or less than nothing, to set right),
+ * soonest use-by first, with what is left and its date; stock without a lot number; or another
+ * lot number typed in.
+ */
+function LotInput({ id, moduleId, subjectId, value, onChange, unit }: { id: string; moduleId: string; subjectId?: string; value: string; onChange: (v: string) => void; unit?: string }) {
+  const { t } = useTranslation();
+  const labels = useLabels();
+  const { modules, projection } = useFarm();
+  const def = modules.find((m) => m.id === moduleId)?.subjectKinds?.find((k) => k.lots);
+  const lots = def && subjectId ? allLots(projection, { moduleId, def }, subjectId).filter((l) => l.number && l.quantity !== 0) : [];
+  const [other, setOther] = useState(false);
+  const typed = other || (!!value && !lots.some((l) => l.number === value));
+  if (typed)
+    return (
+      <div className="flex gap-2">
+        <Input id={id} value={value} onChange={(e) => onChange(e.target.value)} autoComplete="off" />
+        <Button type="button" variant="outline" onClick={() => (setOther(false), onChange(''))}>
+          {t('common.cancel')}
+        </Button>
+      </div>
+    );
+  return (
+    <NativeSelect id={id} value={value} onChange={(e) => (e.target.value === '__other' ? setOther(true) : onChange(e.target.value))} disabled={!subjectId}>
+      <option value="">{t('record.noLot')}</option>
+      {lots.map((l) => (
+        <option key={l.number} value={l.number}>
+          {t(isPast(l.expires) ? 'record.lotOptionPast' : l.expires ? 'record.lotOption' : 'record.lotOptionNoDate', { lot: l.number, quantity: labels.number(l.quantity), unit: unit ?? '', date: labels.date(l.expires) })}
+        </option>
+      ))}
+      <option value="__other">{t('record.otherLot')}</option>
+    </NativeSelect>
   );
 }

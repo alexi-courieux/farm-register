@@ -204,7 +204,10 @@ export interface DeclarativeProjection {
      * later one missing counts as null (the stock of an item without a lot number).
      */
     key: 'subject' | 'event' | { path: string } | { paths: readonly string[] };
-    /** With key `subject`: only subjects of this kind. */
+    /**
+     * With key `subject`: only subjects of this kind. With key `paths`: the entry's subject of this
+     * kind comes first in the key, wherever it is among the subjects (a product, then its lot).
+     */
     subjectKind?: string;
   };
   /** Only when the record's subject is an animal of one of these species. */
@@ -214,8 +217,12 @@ export interface DeclarativeProjection {
 
 /** How the app renders one payload field in an event form. */
 export interface FieldUi {
-  /** `toggle`: a short choice as big buttons (easier with gloves than a list). */
-  widget?: 'text' | 'textarea' | 'number' | 'date' | 'select' | 'toggle' | 'checkbox' | 'animal' | 'party' | 'group' | 'hidden';
+  /**
+   * `toggle`: a short choice as big buttons (easier with gloves than a list). `lot`: a lot of the
+   * entry's subject of a module kind (one with `lots`), with what is left and its use-by date, or
+   * another lot number typed in.
+   */
+  widget?: 'text' | 'textarea' | 'number' | 'date' | 'select' | 'toggle' | 'checkbox' | 'animal' | 'party' | 'group' | 'hidden' | 'lot';
   /** Only shown when the entry is about this kind of subject (e.g. a head count for a group). */
   subjectKind?: string;
   /** i18n key; defaults to `field.<name>` in the module's strings. */
@@ -240,6 +247,8 @@ export interface EventUiSchema {
   fields?: Readonly<Record<string, FieldUi>>;
   /** Fields emptied by "Save and next" (what changes from one animal to the next). */
   clearOnNext?: readonly string[];
+  /** Fields prefilled from the last entry of this type, whatever its subjects (the usual supplier). */
+  rememberLast?: readonly string[];
   /** Fields prefilled from the last entry of this type for the same species. */
   prefillFromLast?: readonly string[];
   /** Offered on the page of animals of this sex only (milk on females). */
@@ -284,6 +293,10 @@ export interface RecordTableTab {
   title: I18nKey;
   record: { kind: string };
   columns: readonly RecordField[];
+  /** Row order (default: newest first by the first date column). */
+  sort?: { field: string; dir: 'asc' | 'desc' };
+  /** Rows whose number in this field is 0 are left out (lots used up). */
+  hideWhenZero?: string;
   /** Shown beside the tab's name in the navigation. */
   icon?: IconName;
 }

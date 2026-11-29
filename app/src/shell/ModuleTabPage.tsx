@@ -70,8 +70,17 @@ export function RecordTable({ moduleId, tab, subject }: { moduleId: string; tab:
   };
   const rows = [...(projection?.records.values() ?? [])]
     .filter((r) => r.module_id === moduleId && r.kind === tab.record.kind && (subject ? r.subject === subject : !named(r.subject)?.archived))
+    .filter((r) => !tab.hideWhenZero || r.data[tab.hideWhenZero] !== 0)
     .map((r) => ({ r, label: named(r.subject) }))
-    .toSorted((x, y) => (dateColumn ? String(y.r.data[dateColumn] ?? '').localeCompare(String(x.r.data[dateColumn] ?? '')) : (x.label?.label ?? '').localeCompare(y.label?.label ?? '')));
+    .toSorted((x, y) => {
+      if (tab.sort) {
+        // Empty values last, whatever the direction (a lot without a use-by date).
+        const [a, b] = [x.r.data[tab.sort.field], y.r.data[tab.sort.field]].map((v) => (v === undefined || v === null ? '' : String(v)));
+        if (!a || !b) return a ? -1 : b ? 1 : 0;
+        return tab.sort.dir === 'asc' ? (a as string).localeCompare(b as string) : (b as string).localeCompare(a as string);
+      }
+      return dateColumn ? String(y.r.data[dateColumn] ?? '').localeCompare(String(x.r.data[dateColumn] ?? '')) : (x.label?.label ?? '').localeCompare(y.label?.label ?? '');
+    });
   if (!rows.length) return <Notice>{t('plugins.noRecords')}</Notice>;
   // A column that already names the subject (a product's name) makes the first one redundant.
   const showsSubject = rows.some((x) => x.label) && tab.columns.some((c) => c.field === kinds.find((k) => k.def.kind === rows[0]?.label?.kind)?.def.label?.field);

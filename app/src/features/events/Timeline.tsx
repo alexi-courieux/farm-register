@@ -16,13 +16,14 @@ import { useCan, useEventsById, useFarm, useFarmStore } from '@/data/farm-contex
 import { animalTitle } from '@/features/animals/display';
 import { useLabels, type Labels } from '@/lib/labels';
 import { ReasonChips } from '@/shell/forms/ReasonChips';
+import { moduleKind } from '@/data/module-subjects';
 
 const SKIP = new Set(['offspring', 'items', 'attributes', 'product_ref', 'prescription_id', 'target_event_id', 'changes', 'address', 'reminders', 'scope']);
 
 /** One line summarising an event's payload, with ids turned into names. */
 export function useSummary(): (e: FarmEvent) => string {
   const { t } = useTranslation();
-  const { projection, registry } = useFarm();
+  const { projection, registry, modules } = useFarm();
   const labels = useLabels();
   return (e) => {
     // Reminders marked done: how many (their keys mean nothing to a reader).
@@ -37,6 +38,13 @@ export function useSummary(): (e: FarmEvent) => string {
         continue;
       }
       parts.push(formatValue(e.type, k, v, labels));
+    }
+    // A product taken from stock (a treatment's product_ref): how much, and from which lot.
+    const ref = e.payload['product_ref'] as { item_id?: string; lot_number?: string; quantity?: number; unit?: string } | undefined;
+    const items = moduleKind(modules, 'item');
+    if (ref && typeof ref.quantity === 'number') {
+      const unit = items && ref.unit ? labels.module(items.moduleId, `enum.unit.${ref.unit}`) : (ref.unit ?? '');
+      parts.push(t(ref.lot_number ? 'record.fromStockLot' : 'record.fromStockNoLot', { quantity: labels.number(ref.quantity), unit, lot: ref.lot_number }));
     }
     if (Array.isArray(e.payload['offspring'])) parts.unshift(`${labels.field(e.type, 'offspring')}: ${(e.payload['offspring'] as unknown[]).length}`);
     return parts.join(' · ');

@@ -18,15 +18,15 @@ test('phase 7b: receive a product, use it in a treatment, see it running low', a
     await go(page, 'Stock');
     await page.getByRole('link', { name: 'New product' }).click();
     await page.getByRole('textbox', { name: 'Product' }).fill('Wormer');
-    await page.getByLabel('Kind').selectOption({ label: 'Medicine' });
+    await page.getByRole('combobox', { name: 'Type' }).selectOption({ label: 'Medicine' });
     await page.getByRole('radio', { name: 'mL' }).check();
-    await page.getByLabel('Remind me at (quantity)').fill('50');
+    await page.getByLabel('Warn me when down to').fill('50');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Wormer' })).toBeVisible();
 
     await page.getByRole('link', { name: 'Received' }).click();
-    await page.getByLabel('Quantity').fill('100');
-    await page.getByLabel('Lot no.').fill('A1');
+    await page.getByLabel('Quantity (mL)').fill('100');
+    await page.getByLabel('Lot / batch no.').fill('A1');
     await page.getByLabel('Use by').fill('2099-06-30');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Wormer' })).toBeVisible();
@@ -50,11 +50,11 @@ test('phase 7b: receive a product, use it in a treatment, see it running low', a
 
   await test.step('40 mL left: below the threshold, reminded, and shown in the stock list', async () => {
     await go(page, 'Herd', 'La Chèvrerie');
-    await expect(page.getByText('Wormer is running low: 40 left')).toBeVisible();
+    await expect(page.getByText('Wormer is running low (40 left)')).toBeVisible();
     await go(page, 'Stock');
     const row = page.getByRole('row', { name: /Wormer/ });
     await expect(row.getByRole('cell', { name: '40' })).toBeVisible();
     await row.getByRole('link', { name: 'Wormer' }).click();
-    await expect(page.getByText('− 60 mL')).toBeVisible();
+    await expect(page.getByText(/From stock: 60 mL, lot A1/)).toBeVisible();
   });
 });

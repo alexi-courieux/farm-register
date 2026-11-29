@@ -1,6 +1,6 @@
 # 0003. Module contract v1: what the dairy module needed, and running plugin code
 
-- Status: Accepted (contract stays at `apiVersion` 0 until Phase 7b or the end of Phase 7, then frozen as 1)
+- Status: Accepted (contract stays at `apiVersion` 0; the freeze as 1 waits until before Phase 8, decided 2026-11-28)
 - Date: 2026-11-27
 
 ## Context
@@ -35,6 +35,14 @@ Phase 7 builds `dairy`, the first production module, to stress-test the module c
 - The frame restarts when the farm or the person changes, so it never keeps another farm's data.
 - `scan.request`, `files.export`, `net.fetch` and `jobs.schedule` answer `not_available` for now.
 
+**What the contract gained with `stock` (Phase 7b, 2026-11-29):**
+- **Subjects of a module kind** (`subjectKinds`): a stock product is an `item`. The core keeps no state for it (no "unknown subject" issue), the module's records do. The registry checks that an event only uses core kinds or kinds a visible module declares, and that one module declares each kind. `label` names a subject from one of the module's records; `lots` says where its lots are, for the product picker of core entries that name a product (`product_ref`).
+- **Projections:** `sum` with a `factor` (-1 subtracts); a record key from several paths (a product and its lot), led by the entry's subject of `subjectKind` wherever it is among the subjects. A later value missing is `null` (stock without a lot number).
+- **Reminders:** from records of any subject, named from another record (`label`), `where` on the record's data (`above` added); and low totals (`total` / `atMost`, due today every day it stays low).
+- **Tables and forms:** `RecordField.from` (a value from another record of the subject, summed if asked), `sort` and `hideWhenZero` on record tabs; form hints `newSubject`, `prefillFromRecord`, `rememberLast`, `suggestFrom`, a `lot` widget, and `<field>_unit` labels with the subject's unit.
+- **A core scope, `stock.write`** (owner, employee), for stock modules, as `production.write` is for production ones. Module-declared scopes stay untested: they would need role grants in the app, the core and the server.
+- **App:** a page for any module subject (`/s/:kind/:id`), and the product picker in treatment and vaccination forms.
+
 ## Options considered
 - **Load plugin code from a URL** (`<script src>`): module scripts need CORS from an opaque origin, and the dev server and the Go server would have to allow it; inline code needs no network permission at all.
 - **A Web Worker instead of an iframe:** no DOM, so every plugin would need a rendering protocol; an iframe gives a page with the same security boundary.
@@ -45,4 +53,5 @@ Phase 7 builds `dairy`, the first production module, to stress-test the module c
 - Plugin code can only see what the host gives it; a new capability means a new host method with its own checks and a test in `host.test.ts`.
 - The theme and language are given at start; a plugin page doesn't follow a change made while it is open (it reloads with the tab).
 - Known leftover risks, before third-party code (Phase 8): WebRTC (`RTCPeerConnection`) isn't governed by CSP and may reach a STUN/TURN server; a Worker-based runner, or a curated, reviewed plugin catalogue, must address it. Events a plugin appends carry the person as author with nothing saying a plugin wrote them (a schema change, and a question for the French register rules).
-- Gaps left for Phase 7b/8: `net.fetch`, `files.export`, `scan.request`, `jobs.schedule`; a resize protocol (the frame has a fixed height); plugin-declared scopes beyond core ones are untested; projections can't reset per lactation (totals are since recording began).
+- Known gaps after Phase 7b: a person with `health.write` changes stock through `product_ref` (by design), with no check that the product exists or that the unit matches; module event payloads given to a plugin through `reads` aren't filtered (a module can't yet mark fields such as a supplier or a price as sensitive); the server doesn't apply the subject-kind rules and trusts a manifest sent for a built-in module id.
+- Gaps left for Phase 8: `net.fetch`, `files.export`, `scan.request`, `jobs.schedule`; a resize protocol (the frame has a fixed height); plugin-declared scopes beyond core ones are untested; projections can't reset per lactation (totals are since recording began).

@@ -63,11 +63,8 @@ export interface Lot {
   expires?: string;
 }
 
-/**
- * A subject's lots with some left and not past their use-by date on `today` (YYYY-MM-DD),
- * soonest use-by first (those without one last): the order to use them in.
- */
-export function usableLots(projection: ProjectionState | undefined, k: ModuleKind, id: string, today: string): Lot[] {
+/** Every lot of a subject, soonest use-by first (those without one last). */
+export function allLots(projection: ProjectionState | undefined, k: ModuleKind, id: string): Lot[] {
   const spec = k.def.lots;
   if (!spec) return [];
   const out: Lot[] = [];
@@ -76,11 +73,17 @@ export function usableLots(projection: ProjectionState | undefined, k: ModuleKin
     const quantity = r.data[spec.quantity];
     const expires = spec.expires ? r.data[spec.expires] : undefined;
     const number = r.data[spec.number];
-    if (typeof quantity !== 'number' || quantity <= 0) continue;
-    if (typeof expires === 'string' && expires < today) continue;
-    out.push({ quantity, ...(typeof number === 'string' ? { number } : {}), ...(typeof expires === 'string' ? { expires } : {}) });
+    out.push({ quantity: typeof quantity === 'number' ? quantity : 0, ...(typeof number === 'string' ? { number } : {}), ...(typeof expires === 'string' ? { expires } : {}) });
   }
   return out.toSorted((a, b) => (a.expires ?? '9999').localeCompare(b.expires ?? '9999') || (a.number ?? '').localeCompare(b.number ?? ''));
+}
+
+/**
+ * A subject's lots with some left and not past their use-by date on `today` (YYYY-MM-DD),
+ * soonest use-by first: the order to use them in.
+ */
+export function usableLots(projection: ProjectionState | undefined, k: ModuleKind, id: string, today: string): Lot[] {
+  return allLots(projection, k, id).filter((l) => l.quantity > 0 && !(l.expires && l.expires < today));
 }
 
 /** Values of `field` in the module's records of `record` about the subject (its lot numbers). */
