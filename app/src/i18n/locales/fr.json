@@ -933,7 +933,7 @@
       "help": "Connectez-vous avec l’empreinte digitale, le visage ou le code de verrouillage de cet appareil au lieu d’un code par e-mail. Le code par e-mail fonctionne toujours. N’ajoutez une clé d’accès que sur votre propre téléphone ou ordinateur.",
       "none": "Aucune clé d’accès pour l’instant.",
       "add": "Ajouter une clé d’accès sur cet appareil",
-      "added": "Clé d’accès ajoutée. La prochaine fois que vous vous connectez sur {{host}} dans un navigateur, choisissez « Se connecter avec une clé d’accès ».",
+      "added": "Clé d’accès ajoutée. La prochaine fois que vous vous connectez à {{host}}, choisissez « Se connecter avec une clé d’accès ».",
       "remove": "Retirer",
       "removeConfirm": "Retirer la clé d’accès « {{name}} » ? Elle ne vous connectera plus ; le code par e-mail fonctionne toujours. Elle reste aussi dans la liste des mots de passe de votre téléphone ou navigateur : vous pouvez l’y supprimer.",
       "lastUsed": "dernière utilisation le {{date}}",

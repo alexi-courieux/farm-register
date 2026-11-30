@@ -31,7 +31,8 @@ Passkeys and OIDC are added next to the emailed code, which stays as the fallbac
 - **Cloned keys:** a passkey whose signature counter goes backwards is refused. Synced passkeys report 0 and are never caught by this.
 - **Web:** the web app served by the server (same origin) uses `navigator.credentials`. On any other origin, passkeys aren't offered.
 - **Android:** WebAuthn inside the WebView can't work, because the page's origin (`https://localhost`) isn't the RP ID's domain.
-  - The app calls Android **Credential Manager** (`androidx.credentials`, Apache-2.0) through a small plugin of our own, like `SecureTokens` (ADR 0014).
+  - The app calls Android **Credential Manager** (`androidx.credentials` and its Play services provider, Apache-2.0) through a small plugin of our own, `Passkeys`, like `SecureTokens` (ADR 0014). It refuses on the legacy bridge, logs nothing, and turns Credential Manager's errors into the DOMException names a browser gives, so the page handles both alike ("no passkey here" and "closed" are both a cancellation, which offers the emailed code).
+  - `/v1/info` says `passkey_android` when `assetlinks.json` names the app, and the app offers passkeys only then, so it never shows a button Android would refuse.
   - The server accepts the origin `android:apk-key-hash:<hash>` for the signing-key fingerprints in `FARM_ANDROID_CERT_SHA256`. Once the official release key exists, its fingerprint becomes the default.
   - The server serves `/.well-known/assetlinks.json` (`get_login_creds` for `com.alexicourieux.farmregister.app`), so every self-hosted server works with the official app with no extra setup.
 - **iOS:** Associated Domains are fixed at build time, so the iOS app gets passkeys for the SaaS domain only. On self-hosted servers it keeps the emailed code. Built with the iOS app.

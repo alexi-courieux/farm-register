@@ -658,6 +658,7 @@ components:
         sign_in:
           type: array
           items: { type: string, enum: [email_code, passkey] }
+        passkey_android: { type: boolean, description: 'The official Android app may use this server''s passkeys: /.well-known/assetlinks.json names it (FARM_ANDROID_CERT_SHA256). ADR 0015.' }
 
     User:
       type: object

@@ -372,8 +372,14 @@ func TestAssetLinks(t *testing.T) {
 	if res := h.request("GET", "/.well-known/assetlinks.json", "", nil, ""); res.status != http.StatusNotFound {
 		t.Fatalf("without fingerprints: %d", res.status)
 	}
+	if info := h.request("GET", "/v1/info", "", nil, "").json(t); info["passkey_android"] != false {
+		t.Fatalf("passkey_android without fingerprints: %v", info)
+	}
 	fp := sha256.Sum256([]byte("release key"))
 	h = newPasskeyHarness(t, config.Config{AndroidCertSHA256: [][]byte{fp[:]}})
+	if info := h.request("GET", "/v1/info", "", nil, "").json(t); info["passkey_android"] != true {
+		t.Fatalf("info doesn't say the Android app may use passkeys: %v", info)
+	}
 	res := h.request("GET", "/.well-known/assetlinks.json", "", nil, "")
 	if res.status != http.StatusOK {
 		t.Fatalf("assetlinks: %d", res.status)

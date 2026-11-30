@@ -82,6 +82,10 @@ export interface ServerInfo {
   removed_farm_days: number;
   signup: 'open' | 'invite';
   sign_in: ('email_code' | 'passkey')[];
+  /**
+   * The official Android app may use this server's passkeys: /.well-known/assetlinks.json names it (FARM_ANDROID_CERT_SHA256). ADR 0015.
+   */
+  passkey_android?: boolean;
 }
 /**
  * This interface was referenced by `ApiSchemas`'s JSON-Schema

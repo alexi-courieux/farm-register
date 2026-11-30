@@ -20,6 +20,15 @@ pnpm android:smoke                # drives the app on the device/emulator over C
 
 `pnpm android:tokens` checks the account tokens kept with a Keystore key ([ADR 0014](adr/0014-account-tokens-android-keystore.md)): the `SecureTokens` plugin, a token in an older device record moved out of it at the next start, and the hidden page reading the tokens over its channel. It edits the device record and puts it back afterwards, so run it on a test device or an emulator (`ANDROID_SERIAL=emulator-5554 pnpm android:tokens` when a phone is connected too).
 
+`pnpm android:passkeys` checks the `Passkeys` plugin ([ADR 0015](adr/0015-passkeys-and-oidc-sign-in.md)): Credential Manager is there, a request for a server that doesn't link the app comes back to the page as a cancellation (it presses Back if Google's sheet opens), the app keeps running, and the request (it holds the person's email) isn't in the system log. The full sign-in needs a server on a public https address: Android checks with Google that the server's `/.well-known/assetlinks.json` names the app's signing key, so a server on this computer can't be used.
+
+### Passkeys against a server
+The Android app offers passkeys only for a server whose `/v1/info` says `passkey_android`, which needs `FARM_PUBLIC_URL` on https and `FARM_ANDROID_CERT_SHA256` set to the signing key's fingerprint:
+- **Release builds:** the fingerprint of the **app signing key** (Play Console → Test and release → App integrity), not the upload key, once the app is on Play. For a sideloaded release APK, the upload key's: `keytool -list -v -keystore farm-register-upload.jks -alias upload`.
+- **Debug builds** (test servers only, never production): `keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`, or `node scripts/gradlew.mjs signingReport` in `app/`.
+
+Several fingerprints can be given, separated by commas.
+
 `pnpm android:bench` measures start-up and save times on a generated year of a goat farm (`e2e-android/herd.ts`, 200 does by default, `--does 1000` for a bigger one), restored from a backup. **It clears the app's data first.** Results so far are in [ADR 0007](adr/0007-native-app-storage.md#measurements-2026-11-26). `node e2e-android/bench.mjs --out herd.zip` only writes the backup, to restore it by hand (on the phone or in the browser).
 
 Language: the WebView writes `localStorage` lazily, so a setting changed just before the app is killed (`am force-stop`) can be lost. The tests set the language again after each restart.

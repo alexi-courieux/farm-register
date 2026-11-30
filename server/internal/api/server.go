@@ -468,7 +468,10 @@ func (s *Server) info(w http.ResponseWriter, r *http.Request) {
 	if s.webauthn != nil {
 		signIn = append(signIn, "passkey")
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"version": Version, "signup": s.cfg.Signup, "sign_in": signIn, "removed_farm_days": s.cfg.RemovedFarmDays})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"version": Version, "signup": s.cfg.Signup, "sign_in": signIn, "removed_farm_days": s.cfg.RemovedFarmDays,
+		"passkey_android": s.webauthn != nil && len(s.cfg.AndroidCertSHA256) > 0,
+	})
 }
 
 // --- Client address ---------------------------------------------------------------

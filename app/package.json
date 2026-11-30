@@ -19,6 +19,7 @@
     "android:bench": "node e2e-android/bench.mjs",
     "android:background": "node e2e-android/background.mjs",
     "android:tokens": "node e2e-android/secure-tokens.mjs",
+    "android:passkeys": "node e2e-android/passkeys.mjs",
     "icons": "node scripts/icons.mjs"
   },
   "dependencies": {

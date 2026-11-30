@@ -537,6 +537,9 @@ type PutAuthorRequest struct {
 
 // ServerInfo defines model for ServerInfo.
 type ServerInfo struct {
+	// PasskeyAndroid The official Android app may use this server's passkeys: /.well-known/assetlinks.json names it (FARM_ANDROID_CERT_SHA256). ADR 0015.
+	PasskeyAndroid *bool `json:"passkey_android,omitempty"`
+
 	// RemovedFarmDays Days a farm removed by its owner is kept (for support) before it is erased.
 	RemovedFarmDays int                `json:"removed_farm_days"`
 	SignIn          []ServerInfoSignIn `json:"sign_in"`

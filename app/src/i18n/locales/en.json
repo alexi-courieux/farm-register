@@ -933,7 +933,7 @@
       "help": "Sign in with this device’s fingerprint, face or screen lock instead of an emailed code. The emailed code always still works. Add a passkey only on your own phone or computer.",
       "none": "No passkey yet.",
       "add": "Add a passkey on this device",
-      "added": "Passkey added. Next time you sign in on {{host}} in a web browser, choose “Sign in with a passkey”.",
+      "added": "Passkey added. Next time you sign in to {{host}}, choose “Sign in with a passkey”.",
       "remove": "Remove",
       "removeConfirm": "Remove the passkey “{{name}}”? It will no longer sign you in; the emailed code still works. It also stays in your phone’s or browser’s password list: you can delete it there.",
       "lastUsed": "last used {{date}}",

@@ -12,7 +12,7 @@ import { accountsOn, type Account } from '@/data/device';
 import { canGoOnline, type Signup } from '@/features/setup/online-offer';
 import { useFarms, useSyncEngine } from '@/data/sync-context';
 import type { PendingSignIn } from '@/data/sync';
-import { isPasskeyCancelled, passkeysUsableFor } from '@/data/passkeys';
+import { isPasskeyCancelled, passkeysUsable } from '@/data/passkeys';
 
 /**
  * The server people connect to by default: the one this web app came from when it is a farm
@@ -73,20 +73,20 @@ export function useSignup(server: string): Signup | undefined {
  */
 export function usePasskeysOn(server: string): boolean {
   const base = normalizeServerUrl(server);
-  const usable = !!base && passkeysUsableFor(base);
   const [answer, setAnswer] = useState<{ base: string; on: boolean }>();
   useEffect(() => {
-    if (!usable) return;
+    if (!base) return;
     let live = true;
     fetch(`${base}/v1/info`)
-      .then(async (r) => (r.ok ? ((await r.json()) as { sign_in?: string[] }) : undefined))
-      .then((info) => live && setAnswer({ base, on: info?.sign_in?.includes('passkey') ?? false }))
+      .then(async (r) => (r.ok ? ((await r.json()) as { sign_in?: string[]; passkey_android?: boolean }) : undefined))
+      .then(async (info) => (info ? passkeysUsable(base, info) : false))
+      .then((on) => live && setAnswer({ base, on }))
       .catch(() => undefined);
     return () => {
       live = false;
     };
-  }, [base, usable]);
-  return usable && answer?.base === base && answer.on;
+  }, [base]);
+  return !!base && answer?.base === base && answer.on;
 }
 
 /**

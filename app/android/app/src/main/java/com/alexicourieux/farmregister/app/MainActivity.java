@@ -13,6 +13,7 @@ public class MainActivity extends BridgeActivity {
         BackgroundSync.stopHidden();
         registerPlugin(BackgroundSyncPlugin.class);
         registerPlugin(SecureTokensPlugin.class);
+        registerPlugin(PasskeysPlugin.class);
         super.onCreate(savedInstanceState);
         BackgroundSync.activityCreated(this);
         BackgroundSync.applySchedule(this);
