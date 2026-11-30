@@ -7,6 +7,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The release workflow runs every check before it publishes an image.
+  workflow_call:
 
 permissions:
   contents: read
@@ -40,6 +42,21 @@ jobs:
             git status --porcelain
             exit 1
           fi
+
+  server:
+    name: Go server (gofmt, vet, tests with PostgreSQL)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      # The database tests start PostgreSQL with Docker, which the runner has.
+      - run: node scripts/go-check.mjs
 
   e2e:
     name: End-to-end (Playwright)

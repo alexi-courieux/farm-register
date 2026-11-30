@@ -1,0 +1,124 @@
+# SPDX-FileCopyrightText: Farm Register contributors
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# Publishes the server image (the Go server with the web app built in) to GitHub's container
+# registry, for amd64 and arm64: ghcr.io/<owner>/farm-register.
+#
+#   git tag v0.2.0 && git push origin v0.2.0   ->  :0.2.0, :0.2 and :latest (not for -rc tags)
+#   Actions -> Release image -> Run workflow   ->  :edge and :sha-<commit>, from any branch
+#
+# Every check in ci.yml must pass first, and the built image must start and answer /healthz
+# with the compose file self-hosters use, before anything is pushed. See docs/releasing.md.
+
+name: Release image
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  image:
+    name: Build, smoke-test and push the image
+    needs: checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      # Registry names must be lowercase.
+      IMAGE: ghcr.io/${{ github.repository_owner }}/farm-register
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Image name
+        run: echo "IMAGE=${IMAGE,,}" >> "$GITHUB_ENV"
+
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE }}
+          # latest only for a release tag without a pre-release part (v0.2.0, not v0.2.0-rc.1).
+          flavor: latest=auto
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}},enable=${{ !startsWith(github.ref, 'refs/tags/v0.') }}
+            type=raw,value=edge,enable=${{ github.ref_type != 'tag' }}
+            type=sha,prefix=sha-,enable=${{ github.ref_type != 'tag' }}
+          labels: |
+            org.opencontainers.image.title=Farm Register
+            org.opencontainers.image.description=Offline-first farm animal register: sync server with the web app built in
+            org.opencontainers.image.licenses=AGPL-3.0-only
+
+      - name: Version built into the server
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then v="${GITHUB_REF_NAME#v}"; else v="edge-${GITHUB_SHA::12}"; fi
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+
+      # The Dockerfile cross-compiles from the runner's platform (BUILDPLATFORM), so arm64
+      # needs no emulation.
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build for this runner (amd64) to test it
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deploy/Dockerfile
+          platforms: linux/amd64
+          build-args: VERSION=${{ env.VERSION }}
+          tags: farm-register:smoke
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test with the self-hosting compose file
+        run: |
+          cp deploy/.env.example deploy/.env
+          {
+            echo "POSTGRES_PASSWORD=smoke-$(openssl rand -hex 12)"
+            echo "FARM_DEV_MAIL_LOG=true"
+            echo "FARM_IMAGE=farm-register:smoke"
+          } >> deploy/.env
+          docker compose -f deploy/docker-compose.yml up -d --no-build --wait --wait-timeout 120
+          curl -fsS --retry 10 --retry-all-errors --retry-delay 2 http://127.0.0.1:8080/healthz
+          echo
+          curl -fsS http://127.0.0.1:8080/ | grep -qi '<!doctype html' || { echo "::error::The web app isn't served"; exit 1; }
+
+      - name: Server logs
+        if: failure()
+        run: docker compose -f deploy/docker-compose.yml logs --no-color
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build for amd64 and arm64, and push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deploy/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          build-args: VERSION=${{ env.VERSION }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
+          # A record of how and from which commit it was built (provenance), and the list of
+          # what's inside (SBOM), attached to the image in the registry.
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

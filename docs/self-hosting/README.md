@@ -15,6 +15,8 @@ cp deploy/.env.example deploy/.env
 docker compose -f deploy/docker-compose.yml up -d --build
 ```
 
+**Without building it:** released images for amd64 and arm64 are at `ghcr.io/alexi-courieux/farm-register`. Set `FARM_IMAGE=ghcr.io/alexi-courieux/farm-register:0.2` in `deploy/.env` (a version, `:0.2` for its fixes too, or `:latest`), then `docker compose -f deploy/docker-compose.yml up -d --no-build`. Building takes more than 2 GB of memory, so on a small VPS use the published image. `:edge` is a test build from the development branch: not for a farm's records.
+
 Open `http://<server>:8080`. Check it's up: `curl http://localhost:8080/healthz`.
 
 **The first account** to sign in becomes the server's first user (with `FARM_SIGNUP=invite`, the default, only the first account and invited people can sign up). Set `FARM_ADMIN_EMAIL` to your address so nobody else can take that first account before you. In the app, open **Settings → Server and sharing → Put this farm on a server**: the server address is filled in when you use the web app this server serves (in the Android app, type it). Sign in with the code you receive, and everything recorded so far is sent. Then invite the others from **People and access**: by email, or with a link you send yourself. They open it, sign in, and the farm downloads to their phone. Farms that stay on a device without a server keep working as before ([ADR 0010](../adr/0010-client-sync.md)). The web app served by your server always uses your server. The Android and iOS apps built from this repository suggest `https://farmregister.alexicourieux.com` by default (`VITE_SERVER_URL` in `app/.env`): people using them with your server paste the whole invitation link, which carries your server's address, or change the server under "Advanced". To build apps that suggest your server, put `VITE_SERVER_URL=https://your.server` in `app/.env.local`.
@@ -170,6 +172,15 @@ To restore: start the stack on an empty database, stop the server, `pg_restore -
 Each farm can also export its own event log (`GET /v1/farms/{id}/export.ndjson`), and the app makes full backups with attachments. Those are a farm's own copy, not a server backup.
 
 ## Upgrades
+
+With a published image (`FARM_IMAGE` in `deploy/.env`): set it to the new version, then
+
+```sh
+docker compose -f deploy/docker-compose.yml pull server
+docker compose -f deploy/docker-compose.yml up -d
+```
+
+Built from the source instead:
 
 ```sh
 git pull

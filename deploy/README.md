@@ -6,4 +6,6 @@ On a server on the internet, add `docker-compose.prod.yml` on top: Caddy in fron
 
 `docker-compose.dev.yml` adds tools for local development on top (Mailpit, which catches every email, and pgweb, a read-only database browser): see [`docs/development.md`](../docs/development.md). Never use it on a real server.
 
+Released images (amd64, arm64) are published to `ghcr.io/alexi-courieux/farm-register` by `.github/workflows/release.yml` ([`docs/releasing.md`](../docs/releasing.md)).
+
 How to install, back up and upgrade: [`docs/self-hosting/`](../docs/self-hosting/README.md).

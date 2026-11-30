@@ -255,7 +255,7 @@ Notes from building it:
 
 **Passkeys** (2026-11-30, [ADR 0015](adr/0015-passkeys-and-oidc-sign-in.md)): add one in Settings (confirmed by an emailed code or another passkey), sign in with it without any email, confirm a remote device sign-out with it, remove it; emailed notices on add and remove; signing a lost device out removes the passkeys added from it. In the web app on the server's address; tested with a software authenticator in Go and Chrome's virtual authenticator (`pnpm test:sync`). A security review was acted on (step-up to add, notices, challenge cleanup and per-person limit, stricter extra origins). **Android app** (2026-11-30): our `Passkeys` plugin on Credential Manager, offered when the server's `assetlinks.json` names the app (`passkey_android` in `/v1/info`); `pnpm android:passkeys` checks it on the emulator. A full sign-in on Android waits for a server on a public https address (Android checks the link with Google). **Later:** the release key's fingerprint as the server's default (once on Play), iOS with the iOS app; marking a passkey refused as cloned so its owner can remove it.
 
-**Still to do:** optional OIDC (ADR 0015); the multi-arch GHCR release workflow and Go in CI (need pinned action SHAs; CI is off for now); module-declared rules (species, identifier formats, field requirements) stay app-only for now.
+**Still to do:** optional OIDC (ADR 0015); module-declared rules (species, identifier formats, field requirements) stay app-only for now.
 
 - Go with chi/stdlib, `pgx`, `goose`, `sqlc`.
 - Tables:
