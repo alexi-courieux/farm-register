@@ -24,6 +24,7 @@ export interface ApiSchemas {
   EmailStartRequest?: EmailStartRequest;
   EmailStartResponse?: EmailStartResponse;
   SignOutDeviceRequest?: SignOutDeviceRequest;
+  StepUpRequest?: StepUpRequest;
   PasskeyChallenge?: PasskeyChallenge;
   WebAuthnResponse?: WebAuthnResponse;
   PasskeyVerifyRequest?: PasskeyVerifyRequest;
@@ -80,7 +81,7 @@ export interface ServerInfo {
    */
   removed_farm_days: number;
   signup: 'open' | 'invite';
-  sign_in: 'email_code'[];
+  sign_in: ('email_code' | 'passkey')[];
 }
 /**
  * This interface was referenced by `ApiSchemas`'s JSON-Schema
@@ -138,9 +139,9 @@ export interface EmailStartRequest {
    */
   invitation?: string;
   /**
-   * What the code is for. sign_in (the default) for /v1/auth/email/verify; sign_out_device for DELETE /v1/me/devices/{deviceId}, sent only to an existing account, with its own email. A code works only for its purpose.
+   * What the code is for. sign_in (the default) for /v1/auth/email/verify; sign_out_device for DELETE /v1/me/devices/{deviceId}; add_passkey for POST /v1/me/passkeys/start. The last two are sent only to an existing account, with their own email. A code works only for its purpose.
    */
-  purpose?: 'sign_in' | 'sign_out_device';
+  purpose?: 'sign_in' | 'sign_out_device' | 'add_passkey';
 }
 /**
  * This interface was referenced by `ApiSchemas`'s JSON-Schema
@@ -181,6 +182,22 @@ export interface WebAuthnResponse {
   [k: string]: unknown | undefined;
 }
 /**
+ * Proof that it's this person, not only their device. Either login_id and code (emailed for add_passkey), or challenge_id (from /v1/me/passkeys/check) and credential.
+ *
+ * This interface was referenced by `ApiSchemas`'s JSON-Schema
+ * via the `definition` "StepUpRequest".
+ */
+export interface StepUpRequest {
+  login_id?: string;
+  code?: string;
+  challenge_id?: string;
+  credential?: WebAuthnResponse;
+  /**
+   * Language of the notice email.
+   */
+  language?: 'en' | 'fr';
+}
+/**
  * This interface was referenced by `ApiSchemas`'s JSON-Schema
  * via the `definition` "PasskeyChallenge".
  */
@@ -216,6 +233,10 @@ export interface PasskeyCreateRequest {
    * What the person calls it, such as "My phone".
    */
   name?: string;
+  /**
+   * Language of the notice email.
+   */
+  language?: 'en' | 'fr';
 }
 /**
  * This interface was referenced by `ApiSchemas`'s JSON-Schema

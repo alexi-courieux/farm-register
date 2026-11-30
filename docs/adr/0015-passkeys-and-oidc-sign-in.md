@@ -23,7 +23,12 @@ Passkeys and OIDC are added next to the emailed code, which stays as the fallbac
 - **Relying party:** the RP ID is the host of `FARM_PUBLIC_URL`, so every server is its own relying party.
 - **Discoverable credentials with user verification:** "Sign in with a passkey" needs no email typed.
 - **Adding a passkey:** only a signed-in person can add one, in Settings → account, where they can also list and remove them. A passkey never creates an account.
+- **A device token alone never adds a passkey** (found in the security review): a stolen phone could otherwise leave itself a way back into the account that survives signing it out. Adding one needs a step-up, either a fresh code emailed for `add_passkey` or one of the person's passkeys.
+  - The person is emailed whenever a passkey is added or removed.
+  - Signing a device out remotely also removes the passkeys added from it.
+  - Removing a passkey needs no step-up: the emailed code always still signs in, and the notice tells the person.
 - **Step-up:** a fresh passkey check also counts as the step-up for signing out a device, in place of the emailed code.
+- **Cloned keys:** a passkey whose signature counter goes backwards is refused. Synced passkeys report 0 and are never caught by this.
 - **Web:** the web app served by the server (same origin) uses `navigator.credentials`. On any other origin, passkeys aren't offered.
 - **Android:** WebAuthn inside the WebView can't work, because the page's origin (`https://localhost`) isn't the RP ID's domain.
   - The app calls Android **Credential Manager** (`androidx.credentials`, Apache-2.0) through a small plugin of our own, like `SecureTokens` (ADR 0014).

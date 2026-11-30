@@ -13,13 +13,14 @@ import { CheckboxRow, Field, Notice, PageHeader } from '@/components/form';
 import { BackgroundSync, backgroundSyncAvailable } from '@/data/background-sync';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import type { Device } from '@/data/api';
+import type { Device, Passkey, StepUpRequest } from '@/data/api';
+import { createPasskey, getPasskey, isPasskeyCancelled } from '@/data/passkeys';
 import { accountsOn, type Account } from '@/data/device';
 import { useCan, useFarm, useFarmStore } from '@/data/farm-context';
 import type { LocalUser } from '@/data/farm-store';
 import { useFarms, useFarmsManager, useSyncEngine, useSyncStatus } from '@/data/sync-context';
-import type { PendingSignIn } from '@/data/sync';
-import { SignInForm, useApiErrorText, useSyncErrorText } from './SignInForm';
+import { deviceName, type PendingSignIn } from '@/data/sync';
+import { SignInForm, useApiErrorText, usePasskeysOn, useSyncErrorText } from './SignInForm';
 
 /**
  * Sync while the app is closed (Android, ADR 0011). A setting of this phone, for all its farms;
@@ -188,6 +189,7 @@ export function SyncSection() {
               {t('sync.removeAccount')}
             </Button>
             <MyDevices account={a} />
+            <MyPasskeys account={a} />
           </li>
         ))}
       </ul>
@@ -427,6 +429,8 @@ function MyDevices({ account }: { account: Account }) {
   const [busy, setBusy] = useState(false);
   const [target, setTarget] = useState<{ device: Device; login_id: string }>();
   const [code, setCode] = useState('');
+  const [hasPasskey, setHasPasskey] = useState(false);
+  const passkeysOn = usePasskeysOn(account.server);
   const showDate = (iso?: string) => (iso ? new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: 'medium' }).format(new Date(iso)) : '');
   const label = (d: Device) => d.name || d.platform || t('members.aDevice');
   const language = i18n.resolvedLanguage === 'fr' ? 'fr' : 'en';
@@ -434,15 +438,21 @@ function MyDevices({ account }: { account: Account }) {
   useEffect(() => {
     if (!open) return;
     let live = true;
-    sync
-      .api(account.server, account.token)
+    const api = sync.api(account.server, account.token);
+    api
       .myDevices()
       .then((d) => live && setDevices(d.filter((x) => !x.revoked_at)))
       .catch((e: unknown) => live && setError(errorText(e)));
+    // With a passkey here, it confirms the sign-out instead of an emailed code (ADR 0015).
+    if (passkeysOn)
+      api
+        .myPasskeys()
+        .then((keys) => live && setHasPasskey(keys.length > 0))
+        .catch(() => undefined);
     return () => {
       live = false;
     };
-  }, [open, account.server, account.token, sync, errorText]);
+  }, [open, account.server, account.token, sync, errorText, passkeysOn]);
 
   if (!open) {
     return (
@@ -465,6 +475,23 @@ function MyDevices({ account }: { account: Account }) {
       setBusy(false);
     }
   };
+  const signOutWithPasskey = (d: Device) =>
+    run(async () => {
+      if (!(await confirm({ title: t('sync.devices.signOut'), text: t('sync.devices.signOutConfirmPasskey', { device: label(d) }), action: t('sync.devices.confirmPasskey'), destructive: true }))) return;
+      setDone('');
+      const api = sync.api(account.server, account.token);
+      const challenge = await api.passkeyCheck();
+      let credential: Record<string, unknown>;
+      try {
+        credential = await getPasskey(challenge.options);
+      } catch (err) {
+        if (isPasskeyCancelled(err)) return;
+        throw err;
+      }
+      await api.signOutDevice(d.id, { challenge_id: challenge.challenge_id, credential, language });
+      setDevices((list) => list?.filter((x) => x.id !== d.id));
+      setDone(t('sync.devices.signedOut', { device: label(d) }));
+    });
   const start = (d: Device) =>
     run(async () => {
       if (!(await confirm({ title: t('sync.devices.signOut'), text: t('sync.devices.signOutConfirm', { device: label(d) }), action: t('sync.devices.sendCode'), destructive: true }))) return;
@@ -516,7 +543,7 @@ function MyDevices({ account }: { account: Account }) {
                 <span className="block text-sm text-muted-foreground">{t('sync.devices.lastSeen', { date: showDate(d.last_seen_at ?? d.created_at) })}</span>
               </span>
               {here || target ? null : (
-                <Button variant="destructive-outline" disabled={busy} onClick={() => void start(d)}>
+                <Button variant="destructive-outline" disabled={busy} onClick={() => void (hasPasskey && passkeysOn ? signOutWithPasskey(d) : start(d))}>
                   {t('sync.devices.signOut')}
                 </Button>
               )}
@@ -525,6 +552,143 @@ function MyDevices({ account }: { account: Account }) {
         })}
       </ul>
       <p className="text-sm text-muted-foreground">{t('sync.devices.help')}</p>
+      {confirmDialog}
+    </div>
+  );
+}
+
+/**
+ * The passkeys of an account (ADR 0015): add one on this device, see when each was used, remove
+ * one. Only where this page can use the server's passkeys (the web app on the server's address).
+ */
+function MyPasskeys({ account }: { account: Account }) {
+  const { t, i18n } = useTranslation();
+  const sync = useSyncEngine();
+  const errorText = useApiErrorText();
+  const passkeysOn = usePasskeysOn(account.server);
+  const [confirm, confirmDialog] = useConfirm();
+  const [open, setOpen] = useState(false);
+  const [keys, setKeys] = useState<Passkey[]>();
+  const [error, setError] = useState('');
+  const [done, setDone] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<string>();
+  const [code, setCode] = useState('');
+  const language = i18n.resolvedLanguage === 'fr' ? 'fr' : 'en';
+  const showDate = (iso: string) => new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: 'medium' }).format(new Date(iso));
+  const label = (k: Passkey) => k.name || t('sync.passkeys.addedOn', { date: showDate(k.created_at) });
+
+  useEffect(() => {
+    if (!open || !passkeysOn) return;
+    let live = true;
+    sync
+      .api(account.server, account.token)
+      .myPasskeys()
+      .then((k) => live && setKeys(k))
+      .catch((e: unknown) => live && setError(errorText(e)));
+    return () => {
+      live = false;
+    };
+  }, [open, passkeysOn, account.server, account.token, sync, errorText]);
+
+  if (!passkeysOn) return null;
+  if (!open) {
+    return (
+      <div className="basis-full">
+        <Button variant="link" className="h-auto p-0" onClick={() => setOpen(true)}>
+          {t('sync.passkeys.show')}
+        </Button>
+      </div>
+    );
+  }
+
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setError('');
+    setDone('');
+    try {
+      await fn();
+    } catch (e) {
+      if (!isPasskeyCancelled(e)) setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  /** Makes the passkey once the step-up is done: the person proved it's them, not only this device. */
+  const create = async (proof: StepUpRequest) => {
+    const api = sync.api(account.server, account.token);
+    const challenge = await api.passkeyAddStart(proof);
+    const credential = await createPasskey(challenge.options);
+    const key = await api.passkeyAdd({ challenge_id: challenge.challenge_id, credential, name: deviceName(), language });
+    setKeys((list) => [...(list ?? []), key]);
+    setPending(undefined);
+    setDone(t('sync.passkeys.added'));
+  };
+  // With a passkey already: it confirms. Without: a code emailed to the account (ADR 0015).
+  const add = () =>
+    run(async () => {
+      const api = sync.api(account.server, account.token);
+      if (keys?.length) {
+        const check = await api.passkeyCheck();
+        await create({ challenge_id: check.challenge_id, credential: await getPasskey(check.options) });
+        return;
+      }
+      const res = await api.emailStart({ email: account.email, language, purpose: 'add_passkey' });
+      setCode('');
+      setPending(res.login_id);
+    });
+  const finish = (e: FormEvent) => {
+    e.preventDefault();
+    if (pending) void run(() => create({ login_id: pending, code: code.replace(/\s+/g, '') }));
+  };
+  const remove = (k: Passkey) =>
+    run(async () => {
+      if (!(await confirm({ title: t('sync.passkeys.remove'), text: t('sync.passkeys.removeConfirm', { name: label(k) }), action: t('sync.passkeys.remove'), destructive: true }))) return;
+      await sync.api(account.server, account.token).removePasskey(k.id, language);
+      setKeys((list) => list?.filter((x) => x.id !== k.id));
+    });
+
+  return (
+    <div className="basis-full space-y-2">
+      <h4 className="text-sm font-medium">{t('sync.passkeys.title')}</h4>
+      <p className="text-sm text-muted-foreground">{t('sync.passkeys.help')}</p>
+      {error ? <Notice tone="error">{error}</Notice> : null}
+      {done ? <Notice tone="success">{done}</Notice> : null}
+      {!keys && !error ? <p className="text-sm text-muted-foreground">{t('sync.devices.loading')}</p> : null}
+      {keys?.length === 0 ? <p className="text-sm text-muted-foreground">{t('sync.passkeys.none')}</p> : null}
+      <ul className="divide-y">
+        {keys?.map((k) => (
+          <li key={k.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+            <span>
+              <span className="block">{label(k)}</span>
+              {k.last_used_at ? <span className="block text-sm text-muted-foreground">{t('sync.passkeys.lastUsed', { date: showDate(k.last_used_at) })}</span> : null}
+            </span>
+            <Button variant="destructive-outline" disabled={busy} onClick={() => void remove(k)}>
+              {t('sync.passkeys.remove')}
+            </Button>
+          </li>
+        ))}
+      </ul>
+      {pending ? (
+        <form onSubmit={finish} className="space-y-3">
+          <Notice>{t('sync.codeSent', { email: account.email })}</Notice>
+          <Field label={t('sync.code')} htmlFor={`passkey-code-${account.user_id}`} help={t('sync.codeHelp')}>
+            <Input id={`passkey-code-${account.user_id}`} inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} className="text-lg tracking-widest" />
+          </Field>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={busy || code.replace(/\D/g, '').length < 8}>
+              {t('sync.passkeys.add')}
+            </Button>
+            <Button type="button" variant="outline" onClick={() => setPending(undefined)}>
+              {t('common.cancel')}
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <Button variant="outline" disabled={busy || !keys} onClick={() => void add()}>
+          {t('sync.passkeys.add')}
+        </Button>
+      )}
       {confirmDialog}
     </div>
   );

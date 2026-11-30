@@ -228,3 +228,57 @@ func Invitation(to, language, farmName, inviter, token, publicURL string) Messag
 		Footer: "If you don't know this farm, ignore this email.",
 	}.message(to, "Invitation to join "+quote(l, farmName))
 }
+
+// AddPasskeyCode confirms that it's the account's owner who adds a passkey (ADR 0015): a device
+// token alone can't, so a stolen phone can't leave a way back into the account.
+func AddPasskeyCode(to, language, code string) Message {
+	l := lang(language)
+	spaced := strings.Join(groupCode(code), " ")
+	if l == "fr" {
+		return content{
+			Lang: l, Title: "Ajouter une clé d'accès", Preheader: "Code : " + spaced + " (valable 15 minutes)",
+			Intro:     []string{"Bonjour,", "Quelqu'un, sans doute vous, veut ajouter une clé d'accès à votre compte Farm Register. Saisissez ce code dans l'application pour confirmer."},
+			CodeLabel: "Code pour la clé d'accès", Code: groupCode(code),
+			After:   []string{"Il est valable 15 minutes. Il sert seulement à ajouter une clé d'accès, pas à se connecter."},
+			Warning: &warning{Title: "Ce n'est pas vous ?", Text: "Ne donnez ce code à personne : une clé d'accès permet de se connecter à votre compte."},
+			Footer:  "Vous recevez ce message parce que vous avez un compte Farm Register.",
+		}.message(to, "Code pour ajouter une clé d'accès : "+spaced)
+	}
+	return content{
+		Lang: l, Title: "Add a passkey", Preheader: "Code: " + spaced + " (valid for 15 minutes)",
+		Intro:     []string{"Hello,", "Someone, most likely you, wants to add a passkey to your Farm Register account. Enter this code in the app to confirm."},
+		CodeLabel: "Passkey code", Code: groupCode(code),
+		After:   []string{"It is valid for 15 minutes. It can only add a passkey, not sign anyone in."},
+		Warning: &warning{Title: "Wasn't you?", Text: "Don't give this code to anyone: a passkey signs in to your account."},
+		Footer:  "You get this email because you have a Farm Register account.",
+	}.message(to, "Code to add a passkey: "+spaced)
+}
+
+// PasskeyChanged tells a person that a passkey was added to or removed from their account.
+func PasskeyChanged(to, language string, added bool, passkey, device string) Message {
+	l := lang(language)
+	if l == "fr" {
+		title, intro := "Une clé d'accès a été retirée", "Une clé d'accès a été retirée de votre compte Farm Register."
+		if added {
+			title, intro = "Une clé d'accès a été ajoutée", "Une clé d'accès a été ajoutée à votre compte Farm Register. Elle permet de se connecter sans code."
+		}
+		return content{
+			Lang: l, Title: title, Preheader: intro,
+			Intro:   []string{"Bonjour,", intro},
+			Facts:   []fact{{"Clé d'accès :", passkey}, {"Depuis :", device}},
+			Warning: &warning{Title: "Ce n'est pas vous ?", Text: "Connectez-vous avec un code par e-mail, retirez les clés d'accès et déconnectez les appareils que vous ne reconnaissez pas."},
+			Footer:  "Vous recevez ce message parce que vous avez un compte Farm Register.",
+		}.message(to, title)
+	}
+	title, intro := "A passkey was removed", "A passkey was removed from your Farm Register account."
+	if added {
+		title, intro = "A passkey was added", "A passkey was added to your Farm Register account. It signs in without a code."
+	}
+	return content{
+		Lang: l, Title: title, Preheader: intro,
+		Intro:   []string{"Hello,", intro},
+		Facts:   []fact{{"Passkey:", passkey}, {"From:", device}},
+		Warning: &warning{Title: "Wasn't you?", Text: "Sign in with an emailed code, remove the passkeys and sign out the devices you don't recognise."},
+		Footer:  "You get this email because you have a Farm Register account.",
+	}.message(to, title)
+}

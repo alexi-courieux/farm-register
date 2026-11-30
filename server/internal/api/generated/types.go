@@ -51,6 +51,7 @@ func (e EmailStartRequestLanguage) Valid() bool {
 
 // Defines values for EmailStartRequestPurpose.
 const (
+	AddPasskey    EmailStartRequestPurpose = "add_passkey"
 	SignIn        EmailStartRequestPurpose = "sign_in"
 	SignOutDevice EmailStartRequestPurpose = "sign_out_device"
 )
@@ -58,9 +59,29 @@ const (
 // Valid indicates whether the value is a known member of the EmailStartRequestPurpose enum.
 func (e EmailStartRequestPurpose) Valid() bool {
 	switch e {
+	case AddPasskey:
+		return true
 	case SignIn:
 		return true
 	case SignOutDevice:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PasskeyCreateRequestLanguage.
+const (
+	PasskeyCreateRequestLanguageEn PasskeyCreateRequestLanguage = "en"
+	PasskeyCreateRequestLanguageFr PasskeyCreateRequestLanguage = "fr"
+)
+
+// Valid indicates whether the value is a known member of the PasskeyCreateRequestLanguage enum.
+func (e PasskeyCreateRequestLanguage) Valid() bool {
+	switch e {
+	case PasskeyCreateRequestLanguageEn:
+		return true
+	case PasskeyCreateRequestLanguageFr:
 		return true
 	default:
 		return false
@@ -90,13 +111,16 @@ func (e PushResultStatus) Valid() bool {
 
 // Defines values for ServerInfoSignIn.
 const (
-	EmailCode ServerInfoSignIn = "email_code"
+	ServerInfoSignInEmailCode ServerInfoSignIn = "email_code"
+	ServerInfoSignInPasskey   ServerInfoSignIn = "passkey"
 )
 
 // Valid indicates whether the value is a known member of the ServerInfoSignIn enum.
 func (e ServerInfoSignIn) Valid() bool {
 	switch e {
-	case EmailCode:
+	case ServerInfoSignInEmailCode:
+		return true
+	case ServerInfoSignInPasskey:
 		return true
 	default:
 		return false
@@ -133,6 +157,24 @@ func (e SignOutDeviceRequestLanguage) Valid() bool {
 	case SignOutDeviceRequestLanguageEn:
 		return true
 	case SignOutDeviceRequestLanguageFr:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StepUpRequestLanguage.
+const (
+	StepUpRequestLanguageEn StepUpRequestLanguage = "en"
+	StepUpRequestLanguageFr StepUpRequestLanguage = "fr"
+)
+
+// Valid indicates whether the value is a known member of the StepUpRequestLanguage enum.
+func (e StepUpRequestLanguage) Valid() bool {
+	switch e {
+	case StepUpRequestLanguageEn:
+		return true
+	case StepUpRequestLanguageFr:
 		return true
 	default:
 		return false
@@ -249,14 +291,14 @@ type EmailStartRequest struct {
 	// Language Language of the email.
 	Language *EmailStartRequestLanguage `json:"language,omitempty"`
 
-	// Purpose What the code is for. sign_in (the default) for /v1/auth/email/verify; sign_out_device for DELETE /v1/me/devices/{deviceId}, sent only to an existing account, with its own email. A code works only for its purpose.
+	// Purpose What the code is for. sign_in (the default) for /v1/auth/email/verify; sign_out_device for DELETE /v1/me/devices/{deviceId}; add_passkey for POST /v1/me/passkeys/start. The last two are sent only to an existing account, with their own email. A code works only for its purpose.
 	Purpose *EmailStartRequestPurpose `json:"purpose,omitempty"`
 }
 
 // EmailStartRequestLanguage Language of the email.
 type EmailStartRequestLanguage string
 
-// EmailStartRequestPurpose What the code is for. sign_in (the default) for /v1/auth/email/verify; sign_out_device for DELETE /v1/me/devices/{deviceId}, sent only to an existing account, with its own email. A code works only for its purpose.
+// EmailStartRequestPurpose What the code is for. sign_in (the default) for /v1/auth/email/verify; sign_out_device for DELETE /v1/me/devices/{deviceId}; add_passkey for POST /v1/me/passkeys/start. The last two are sent only to an existing account, with their own email. A code works only for its purpose.
 type EmailStartRequestPurpose string
 
 // EmailStartResponse defines model for EmailStartResponse.
@@ -416,9 +458,15 @@ type PasskeyCreateRequest struct {
 	// Credential The PublicKeyCredential the authenticator gave, in its JSON form (PublicKeyCredential.toJSON(), or what Android Credential Manager returns).
 	Credential WebAuthnResponse `json:"credential"`
 
+	// Language Language of the notice email.
+	Language *PasskeyCreateRequestLanguage `json:"language,omitempty"`
+
 	// Name What the person calls it, such as "My phone".
 	Name *string `json:"name,omitempty"`
 }
+
+// PasskeyCreateRequestLanguage Language of the notice email.
+type PasskeyCreateRequestLanguage string
 
 // PasskeyVerifyRequest defines model for PasskeyVerifyRequest.
 type PasskeyVerifyRequest struct {
@@ -538,6 +586,22 @@ type SignOutDeviceRequest struct {
 // SignOutDeviceRequestLanguage Language of the notice email.
 type SignOutDeviceRequestLanguage string
 
+// StepUpRequest Proof that it's this person, not only their device. Either login_id and code (emailed for add_passkey), or challenge_id (from /v1/me/passkeys/check) and credential.
+type StepUpRequest struct {
+	ChallengeId *openapi_types.UUID `json:"challenge_id,omitempty"`
+	Code        *string             `json:"code,omitempty"`
+
+	// Credential The PublicKeyCredential the authenticator gave, in its JSON form (PublicKeyCredential.toJSON(), or what Android Credential Manager returns).
+	Credential *WebAuthnResponse `json:"credential,omitempty"`
+
+	// Language Language of the notice email.
+	Language *StepUpRequestLanguage `json:"language,omitempty"`
+	LoginId  *openapi_types.UUID    `json:"login_id,omitempty"`
+}
+
+// StepUpRequestLanguage Language of the notice email.
+type StepUpRequestLanguage string
+
 // UpdateFarmRequest Give the name, the settings or both. Settings replace the previous ones.
 type UpdateFarmRequest struct {
 	Name *string `json:"name,omitempty"`
@@ -636,3 +700,6 @@ type DeleteV1MeDevicesDeviceIdJSONRequestBody = SignOutDeviceRequest
 
 // PostV1MePasskeysJSONRequestBody defines body for PostV1MePasskeys for application/json ContentType.
 type PostV1MePasskeysJSONRequestBody = PasskeyCreateRequest
+
+// PostV1MePasskeysStartJSONRequestBody defines body for PostV1MePasskeysStart for application/json ContentType.
+type PostV1MePasskeysStartJSONRequestBody = StepUpRequest

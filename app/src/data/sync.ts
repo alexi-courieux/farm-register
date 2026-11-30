@@ -11,6 +11,7 @@ import { ApiClient, ApiError, NetworkError, normalizeServerUrl, type FarmAccess,
 import { accountsOn, type Account } from './device.ts';
 import type { FarmsManager } from './farms.ts';
 import type { Farm, FarmStore, LocalUser } from './farm-store.ts';
+import { getPasskey } from './passkeys.ts';
 
 export interface SyncStatus {
   state: 'off' | 'idle' | 'syncing' | 'offline' | 'error';
@@ -70,7 +71,7 @@ function devicePlatform(): string {
   return cap?.getPlatform?.() ?? 'web';
 }
 
-function deviceName(): string {
+export function deviceName(): string {
   const platform = devicePlatform();
   if (platform === 'android') return 'Android';
   if (platform === 'ios') return 'iPhone/iPad';
@@ -580,6 +581,19 @@ export class SyncEngine {
       ...(pending.invitation ? { invitation: pending.invitation } : {}),
     });
     const account: Account = { server: pending.server, user_id: session.user.id, email: session.user.email, display_name: session.user.display_name, token: session.token };
+    await this.farms.addAccount(account);
+    return account;
+  }
+
+  /** Signs in with a passkey of this server (ADR 0015). It never creates an account. */
+  async signInWithPasskey(serverInput: string): Promise<Account> {
+    const server = normalizeServerUrl(serverInput);
+    if (!server) throw new ApiError(0, 'invalid_server', 'Not a server address');
+    const api = this.api(server);
+    const challenge = await api.passkeyStart();
+    const credential = await getPasskey(challenge.options);
+    const session = await api.passkeyVerify({ challenge_id: challenge.challenge_id, credential, device: { id: this.farms.device.device_id, name: deviceName(), platform: devicePlatform() } });
+    const account: Account = { server, user_id: session.user.id, email: session.user.email, display_name: session.user.display_name, token: session.token };
     await this.farms.addAccount(account);
     return account;
   }

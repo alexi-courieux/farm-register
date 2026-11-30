@@ -157,11 +157,14 @@ func FromEnv() (Config, error) {
 		c.AndroidCertSHA256 = append(c.AndroidCertSHA256, b)
 	}
 	for _, o := range splitList(os.Getenv("FARM_WEBAUTHN_ORIGINS")) {
-		if u, err := url.Parse(o); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.Path != "" {
-			problems = append(problems, "FARM_WEBAUTHN_ORIGINS must be origins such as http://localhost:5173")
+		o = strings.ToLower(strings.TrimRight(o, "/"))
+		u, err := url.Parse(o)
+		local := err == nil && (u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1")
+		if err != nil || u.Host == "" || u.Path != "" || !(u.Scheme == "https" || (u.Scheme == "http" && local)) {
+			problems = append(problems, "FARM_WEBAUTHN_ORIGINS must be https:// origins (or http://localhost:<port> for development)")
 			break
 		}
-		c.WebAuthnOrigins = append(c.WebAuthnOrigins, strings.TrimRight(o, "/"))
+		c.WebAuthnOrigins = append(c.WebAuthnOrigins, o)
 	}
 	if c.SMTPURL != "" {
 		if u, err := url.Parse(c.SMTPURL); err != nil || (u.Scheme != "smtp" && u.Scheme != "smtps") || u.Host == "" {

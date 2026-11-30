@@ -158,5 +158,10 @@ func (q Q) revokeDevice(ctx context.Context, userID, deviceID uuid.UUID, wipe bo
 	if err == nil && tag.RowsAffected() == 0 {
 		return ErrNotFound
 	}
+	if err == nil && wipe {
+		// A lost or stolen device: the passkeys added from it go too, so whoever holds it
+		// can't come back in with one (ADR 0015).
+		_, err = q.tx.Exec(ctx, "DELETE FROM passkeys WHERE created_by_device = $1 AND user_id = $2", deviceID, userID)
+	}
 	return err
 }

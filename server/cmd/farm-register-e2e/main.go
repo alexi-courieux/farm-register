@@ -131,7 +131,12 @@ func run(log *slog.Logger) error {
 	captured := &mail.Capture{}
 	srv, err := api.New(api.Options{
 		// No rate limits: every test client is this machine (RateLimitScale 0).
-		Config:  config.Config{Signup: "open", MaxAttachmentBytes: 20 << 20, PublicURL: "http://" + listen, RemovedFarmDays: 30},
+		// Passkeys (ADR 0015) belong to "localhost": the app under test runs on its own port there.
+		Config: config.Config{
+			Signup: "open", MaxAttachmentBytes: 20 << 20, RemovedFarmDays: 30,
+			PublicURL:       "http://localhost:" + listen[strings.LastIndex(listen, ":")+1:],
+			WebAuthnOrigins: []string{"http://localhost:4174"},
+		},
 		Store:   st,
 		Mailer:  captured,
 		Storage: storage.Disk{Dir: dataDir},

@@ -29,8 +29,8 @@ All settings are environment variables (in `deploy/.env` with Compose).
 |---|---|---|
 | `FARM_DATABASE_URL` | (required) | PostgreSQL URL. Set by the compose file. Add `pool_max_conns=20` (or more) to it on a busy server; the default is 4 on a small machine. |
 | `FARM_PUBLIC_URL` | | The address people open, used in invitation emails. With `https://`, it also turns on [passkeys](#passkeys) for this address. |
-| `FARM_ANDROID_CERT_SHA256` | | Signing-key fingerprints (`AB:CD:...`, comma-separated) of the Android app allowed to use this server's passkeys, served in `/.well-known/assetlinks.json`. |
-| `FARM_WEBAUTHN_ORIGINS` | | More web addresses allowed to use passkeys, e.g. the app's dev server `http://localhost:5173`. |
+| `FARM_ANDROID_CERT_SHA256` | | Signing-key fingerprints (`AB:CD:...`, comma-separated) of the Android app allowed to use this server's passkeys, served in `/.well-known/assetlinks.json`. Never put a debug key's fingerprint on a production server. |
+| `FARM_WEBAUTHN_ORIGINS` | | Development only: more web addresses allowed to use passkeys, such as the app's dev server `http://localhost:5173` when `FARM_PUBLIC_URL` is `http://localhost:8080`. Only `https://` or `http://localhost` addresses. |
 | `FARM_ADMIN_EMAIL` | | The only address that may create the first account (recommended). |
 | `FARM_SIGNUP` | `invite` | `invite`: the first account and invited people only. `open`: anyone. |
 | `FARM_SMTP_URL` | | `smtp://user:password@host:587` (STARTTLS, required unless the mail server is on the same machine) or `smtps://...:465`. Without it, nobody can sign in. |
@@ -154,7 +154,7 @@ The server keeps people's email addresses and names, the farm's records (which m
 
 ## Passkeys
 
-People can add a passkey (fingerprint, face or PIN of their phone or computer) in the app's settings, then sign in with it instead of an emailed code. The emailed code always still works. Passkeys belong to one address: they turn on when `FARM_PUBLIC_URL` is `https://...` (or `http://localhost` for testing), and work in the web app opened at that address. Changing the address later makes existing passkeys stop working (people sign in with a code and add a new one). For the Android app, set `FARM_ANDROID_CERT_SHA256` to its signing-key fingerprint; the iOS app offers passkeys only on the hosted service. See [ADR 0015](../adr/0015-passkeys-and-oidc-sign-in.md).
+People can add a passkey (fingerprint, face or PIN of their phone or computer) in the app's settings, then sign in with it instead of an emailed code. The emailed code always still works. Passkeys belong to one address: they turn on when `FARM_PUBLIC_URL` is `https://...` (or `http://localhost` for testing), and work in the web app opened at that address. Changing the address later makes existing passkeys stop working (people sign in with a code and add a new one). Adding a passkey is confirmed with an emailed code (or another passkey), and people are emailed when one is added or removed. The server keeps each passkey's public key, the name given to it and when it was last used; the person's email is stored in the passkey on their device and in their passkey manager. For the Android app, set `FARM_ANDROID_CERT_SHA256` to its signing-key fingerprint; the iOS app offers passkeys only on the hosted service. See [ADR 0015](../adr/0015-passkeys-and-oidc-sign-in.md).
 
 ## What's still to come
 

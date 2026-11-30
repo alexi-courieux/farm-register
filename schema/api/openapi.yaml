@@ -177,11 +177,20 @@ paths:
     post:
       tags: [auth]
       summary: Begin adding a passkey to this account
-      description: Gives the options for navigator.credentials.create() (or Android Credential Manager).
+      description: |
+        Gives the options for navigator.credentials.create() (or Android Credential Manager). The
+        device token alone isn't enough: a fresh code emailed for add_passkey, or one of this
+        person's passkeys (/v1/me/passkeys/check), confirms it's them, so a stolen phone can't add
+        a way back into the account. The person is emailed when a passkey is added or removed.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/StepUpRequest' } } }
       responses:
         '200':
           description: OK
           content: { application/json: { schema: { $ref: '#/components/schemas/PasskeyChallenge' } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
 
@@ -189,7 +198,7 @@ paths:
     post:
       tags: [auth]
       summary: Begin confirming it's this person, with one of their passkeys
-      description: For signing out another device (DELETE /v1/me/devices/{deviceId}) without an emailed code.
+      description: For signing out another device (DELETE /v1/me/devices/{deviceId}) or adding a passkey, without an emailed code.
       responses:
         '200':
           description: OK
@@ -648,7 +657,7 @@ components:
         signup: { type: string, enum: [open, invite] }
         sign_in:
           type: array
-          items: { type: string, enum: [email_code] }
+          items: { type: string, enum: [email_code, passkey] }
 
     User:
       type: object
@@ -702,9 +711,9 @@ components:
         invitation: { type: string, description: 'An invitation token, so someone invited by link can create an account on a server where sign-up is by invitation.' }
         purpose:
           type: string
-          enum: [sign_in, sign_out_device]
+          enum: [sign_in, sign_out_device, add_passkey]
           default: sign_in
-          description: 'What the code is for. sign_in (the default) for /v1/auth/email/verify; sign_out_device for DELETE /v1/me/devices/{deviceId}, sent only to an existing account, with its own email. A code works only for its purpose.'
+          description: 'What the code is for. sign_in (the default) for /v1/auth/email/verify; sign_out_device for DELETE /v1/me/devices/{deviceId}; add_passkey for POST /v1/me/passkeys/start. The last two are sent only to an existing account, with their own email. A code works only for its purpose.'
 
     EmailStartResponse:
       type: object
@@ -719,6 +728,16 @@ components:
         login_id: { type: string, format: uuid }
         code: { type: string, description: The code emailed for login_id; it must have been sent to this person's own address. }
         challenge_id: { type: string, format: uuid, description: From /v1/me/passkeys/check. }
+        credential: { $ref: '#/components/schemas/WebAuthnResponse' }
+        language: { type: string, enum: [en, fr], description: Language of the notice email. }
+
+    StepUpRequest:
+      type: object
+      description: Proof that it's this person, not only their device. Either login_id and code (emailed for add_passkey), or challenge_id (from /v1/me/passkeys/check) and credential.
+      properties:
+        login_id: { type: string, format: uuid }
+        code: { type: string }
+        challenge_id: { type: string, format: uuid }
         credential: { $ref: '#/components/schemas/WebAuthnResponse' }
         language: { type: string, enum: [en, fr], description: Language of the notice email. }
 
@@ -752,6 +771,7 @@ components:
         challenge_id: { type: string, format: uuid }
         credential: { $ref: '#/components/schemas/WebAuthnResponse' }
         name: { type: string, maxLength: 100, description: 'What the person calls it, such as "My phone".' }
+        language: { type: string, enum: [en, fr], description: Language of the notice email. }
 
     Passkey:
       type: object

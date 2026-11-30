@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/fxamacker/cbor/v2"
 	"github.com/google/uuid"
@@ -136,22 +137,64 @@ func newPasskeyHarness(t *testing.T, cfg config.Config) *harness {
 	cfg.Signup = "open"
 	cfg.MaxAttachmentBytes = 1 << 20
 	cfg.RemovedFarmDays = 30
-	cfg.RateLimitScale = 1
+	// Many emailed codes to one address in a test: rate limits have their own tests.
+	cfg.RateLimitScale = 50
 	if cfg.PublicURL == "" {
 		cfg.PublicURL = "http://localhost"
 	}
 	return newHarnessWith(t, storetest.New(t), cfg)
 }
 
-// addPasskey has c add a's passkey to their account.
-func addPasskey(c *client, a *authenticator, name string) map[string]any {
+// emailProof asks a code emailed for purpose and returns the step-up proof made of it.
+func emailProof(c *client, purpose string) map[string]any {
 	c.h.t.Helper()
-	res := c.do("POST", "/v1/me/passkeys/start", nil)
+	before := c.h.mail.Count(c.email)
+	res := c.h.request("POST", "/v1/auth/email/start", "", map[string]any{"email": c.email, "purpose": purpose}, "")
+	if res.status != http.StatusAccepted {
+		c.h.t.Fatalf("code start: %d %s", res.status, res.body)
+	}
+	for range 200 {
+		// Notices go out in the background too: wait for the email with the code.
+		if m, ok := c.h.mail.Last(c.email); ok && c.h.mail.Count(c.email) > before {
+			if code := codePattern.FindString(m.Body); code != "" {
+				return map[string]any{"login_id": res.json(c.h.t)["login_id"], "code": code}
+			}
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	c.h.t.Fatalf("no %s code for %s", purpose, c.email)
+	return nil
+}
+
+// passkeyProof confirms it's c with their passkey a.
+func passkeyProof(c *client, a *authenticator) map[string]any {
+	c.h.t.Helper()
+	res := c.do("POST", "/v1/me/passkeys/check", nil)
+	if res.status != http.StatusOK {
+		c.h.t.Fatalf("check: %d %s", res.status, res.body)
+	}
+	ch := res.json(c.h.t)
+	return map[string]any{"challenge_id": ch["challenge_id"], "credential": a.get(ch["options"])}
+}
+
+// startAdd begins adding a passkey, with a step-up proof (an emailed code when none is given).
+func startAdd(c *client, proof map[string]any) map[string]any {
+	c.h.t.Helper()
+	if proof == nil {
+		proof = emailProof(c, "add_passkey")
+	}
+	res := c.do("POST", "/v1/me/passkeys/start", proof)
 	if res.status != http.StatusOK {
 		c.h.t.Fatalf("passkey start: %d %s", res.status, res.body)
 	}
-	ch := res.json(c.h.t)
-	res = c.do("POST", "/v1/me/passkeys", map[string]any{"challenge_id": ch["challenge_id"], "credential": a.create(ch["options"]), "name": name})
+	return res.json(c.h.t)
+}
+
+// addPasskey has c add a's passkey to their account.
+func addPasskey(c *client, a *authenticator, name string) map[string]any {
+	c.h.t.Helper()
+	ch := startAdd(c, nil)
+	res := c.do("POST", "/v1/me/passkeys", map[string]any{"challenge_id": ch["challenge_id"], "credential": a.create(ch["options"]), "name": name})
 	if res.status != http.StatusCreated {
 		c.h.t.Fatalf("passkey add: %d %s", res.status, res.body)
 	}
@@ -261,7 +304,7 @@ func TestPasskeyRefusals(t *testing.T) {
 
 	t.Run("someone else's add-passkey challenge", func(t *testing.T) {
 		bob := h.signIn("bob2@example.org", "phone-b2", nil)
-		ch := ana.do("POST", "/v1/me/passkeys/start", nil).json(t)
+		ch := startAdd(ana, nil)
 		res := bob.do("POST", "/v1/me/passkeys", map[string]any{"challenge_id": ch["challenge_id"], "credential": newAuthenticator(t).create(ch["options"])})
 		if res.errorCode() != "invalid_passkey" {
 			t.Fatalf("bob used ana's challenge: %d %s", res.status, res.body)
@@ -269,7 +312,8 @@ func TestPasskeyRefusals(t *testing.T) {
 	})
 
 	t.Run("the same passkey twice", func(t *testing.T) {
-		ch := ana.do("POST", "/v1/me/passkeys/start", nil).json(t)
+		a.counter += 100 // past the copy's counter the previous case left behind
+		ch := startAdd(ana, passkeyProof(ana, a))
 		res := ana.do("POST", "/v1/me/passkeys", map[string]any{"challenge_id": ch["challenge_id"], "credential": a.create(ch["options"])})
 		if res.status != http.StatusConflict {
 			t.Fatalf("added twice: %d %s", res.status, res.body)
@@ -362,4 +406,88 @@ func mustUUIDBytes(t *testing.T, s string) []byte {
 	t.Helper()
 	u := uuid.MustParse(s)
 	return u[:]
+}
+
+// A device token alone can't add a passkey (a stolen phone would leave itself a way back in);
+// the person is told about every passkey added or removed; signing a lost device out removes
+// the passkeys added from it.
+func TestPasskeyStepUp(t *testing.T) {
+	h := newPasskeyHarness(t, config.Config{})
+	ana := h.signIn("ana@example.org", "phone-1", nil)
+
+	if res := ana.do("POST", "/v1/me/passkeys/start", map[string]any{}); res.status != http.StatusForbidden || res.errorCode() != "code_required" {
+		t.Fatalf("a token alone started adding a passkey: %d %s", res.status, res.body)
+	}
+	for _, purpose := range []string{"sign_in", "sign_out_device"} {
+		if res := ana.do("POST", "/v1/me/passkeys/start", emailProof(ana, purpose)); res.errorCode() != "invalid_code" {
+			t.Fatalf("a %s code started adding a passkey: %d %s", purpose, res.status, res.body)
+		}
+	}
+	bob := h.signIn("bob@example.org", "phone-b", nil)
+	if res := ana.do("POST", "/v1/me/passkeys/start", emailProof(bob, "add_passkey")); res.errorCode() != "invalid_code" {
+		t.Fatalf("bob's code worked for ana: %d %s", res.status, res.body)
+	}
+
+	// Added: ana is emailed.
+	a := newAuthenticator(t)
+	before := h.mail.Count(ana.email)
+	key := addPasskey(ana, a, "Laptop")
+	if m, ok := h.waitMail(ana.email, before+1); !ok || !strings.Contains(m.Subject, "passkey was added") {
+		t.Fatalf("no notice of the passkey added: %+v", m)
+	}
+
+	t.Run("a step-up challenge is bound to its person and purpose", func(t *testing.T) {
+		b := newAuthenticator(t)
+		addPasskey(bob, b, "")
+		proof := passkeyProof(bob, b)
+		if res := ana.do("POST", "/v1/me/passkeys/start", proof); res.errorCode() != "invalid_passkey" {
+			t.Fatalf("bob's check worked for ana: %d %s", res.status, res.body)
+		}
+		// A sign-in challenge isn't a step-up.
+		ch := h.request("POST", "/v1/auth/passkey/start", "", nil, "").json(t)
+		if res := ana.do("POST", "/v1/me/passkeys/start", map[string]any{"challenge_id": ch["challenge_id"], "credential": a.get(ch["options"])}); res.errorCode() != "invalid_passkey" {
+			t.Fatalf("a sign-in challenge passed as a step-up: %d %s", res.status, res.body)
+		}
+	})
+
+	t.Run("a passkey confirms adding another", func(t *testing.T) {
+		ch := startAdd(ana, passkeyProof(ana, a))
+		res := ana.do("POST", "/v1/me/passkeys", map[string]any{"challenge_id": ch["challenge_id"], "credential": newAuthenticator(t).create(ch["options"])})
+		if res.status != http.StatusCreated {
+			t.Fatalf("second passkey: %d %s", res.status, res.body)
+		}
+		if res := ana.do("DELETE", "/v1/me/passkeys/"+res.json(t)["id"].(string), nil); res.status != http.StatusNoContent {
+			t.Fatalf("remove: %d", res.status)
+		}
+	})
+
+	t.Run("signing a lost device out removes the passkeys added from it", func(t *testing.T) {
+		thief := h.signIn("ana@example.org", "stolen-phone", nil)
+		stolen := newAuthenticator(t)
+		addPasskey(thief, stolen, "Thief")
+		var stolenID string
+		for _, d := range ana.do("GET", "/v1/me/devices", nil).list(t) {
+			if d.(map[string]any)["client_device_id"] == "stolen-phone" {
+				stolenID = d.(map[string]any)["id"].(string)
+			}
+		}
+		if res := ana.do("DELETE", "/v1/me/devices/"+stolenID, passkeyProof(ana, a)); res.status != http.StatusNoContent {
+			t.Fatalf("sign out: %d %s", res.status, res.body)
+		}
+		if res := passkeySignIn(h, stolen, "elsewhere"); res.errorCode() != "invalid_passkey" {
+			t.Fatalf("the stolen phone's passkey still signs in: %d %s", res.status, res.body)
+		}
+		if res := passkeySignIn(h, a, "laptop-2"); res.status != http.StatusOK {
+			t.Fatalf("ana's own passkey stopped working: %d %s", res.status, res.body)
+		}
+	})
+
+	// Removed: ana is emailed too.
+	before = h.mail.Count(ana.email)
+	if res := ana.do("DELETE", "/v1/me/passkeys/"+key["id"].(string), nil); res.status != http.StatusNoContent {
+		t.Fatalf("remove: %d", res.status)
+	}
+	if m, ok := h.waitMail(ana.email, before); !ok || !strings.Contains(m.Subject, "passkey was removed") {
+		t.Fatalf("no notice of the passkey removed: %+v", m)
+	}
 }

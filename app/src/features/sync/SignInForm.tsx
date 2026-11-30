@@ -12,6 +12,7 @@ import { accountsOn, type Account } from '@/data/device';
 import { canGoOnline, type Signup } from '@/features/setup/online-offer';
 import { useFarms, useSyncEngine } from '@/data/sync-context';
 import type { PendingSignIn } from '@/data/sync';
+import { isPasskeyCancelled, passkeysUsableFor } from '@/data/passkeys';
 
 /**
  * The server people connect to by default: the one this web app came from when it is a farm
@@ -64,6 +65,28 @@ export function useSignup(server: string): Signup | undefined {
   }, [server]);
   if (!normalizeServerUrl(server)) return 'unknown';
   return answer?.server === server ? answer.signup : undefined;
+}
+
+/**
+ * Whether passkeys can be used for `server` here (ADR 0015): the server offers them and this page
+ * runs on its address, in a browser that has them. False while asking.
+ */
+export function usePasskeysOn(server: string): boolean {
+  const base = normalizeServerUrl(server);
+  const usable = !!base && passkeysUsableFor(base);
+  const [answer, setAnswer] = useState<{ base: string; on: boolean }>();
+  useEffect(() => {
+    if (!usable) return;
+    let live = true;
+    fetch(`${base}/v1/info`)
+      .then(async (r) => (r.ok ? ((await r.json()) as { sign_in?: string[] }) : undefined))
+      .then((info) => live && setAnswer({ base, on: info?.sign_in?.includes('passkey') ?? false }))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [base, usable]);
+  return usable && answer?.base === base && answer.on;
 }
 
 /**
@@ -168,6 +191,7 @@ export function SignInForm({
   const [busy, setBusy] = useState(false);
   const [resent, setResent] = useState(false);
   const serverValue = lockServer ?? server ?? defaultServer;
+  const passkeys = usePasskeysOn(serverValue);
   const language = i18n.resolvedLanguage === 'fr' ? 'fr' : 'en';
 
   const run = async (fn: () => Promise<void>) => {
@@ -181,6 +205,18 @@ export function SignInForm({
       setBusy(false);
     }
   };
+
+  const passkeySignIn = () =>
+    run(async () => {
+      let account: Account;
+      try {
+        account = await sync.signInWithPasskey(serverValue);
+      } catch (err) {
+        if (isPasskeyCancelled(err)) return;
+        throw err;
+      }
+      await onSignedIn(account);
+    });
 
   const sendCode = () => sync.signInStart(serverValue, email, { language, ...(invitation ? { invitation } : {}) });
 
@@ -248,6 +284,14 @@ export function SignInForm({
       {error ? <Notice tone="error">{error}</Notice> : null}
       {lockServer ? null : <ServerField key={defaultServer} value={serverValue} onChange={setServer} />}
       {serverValue.startsWith('http://') ? <Notice tone="warning">{t('sync.plainHttp')}</Notice> : null}
+      {passkeys ? (
+        <div className="space-y-3">
+          <Button type="button" size="lg" className="w-full sm:w-auto" disabled={busy} onClick={() => void passkeySignIn()}>
+            {t('sync.passkeySignIn')}
+          </Button>
+          <p className="text-sm text-muted-foreground">{t('sync.orEmail')}</p>
+        </div>
+      ) : null}
       <Field label={t('sync.email')} htmlFor="signin-email">
         <Input id="signin-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
       </Field>
@@ -257,7 +301,7 @@ export function SignInForm({
         </Field>
       ) : null}
       <FormActions sticky={false}>
-        <Button type="submit" size="lg" disabled={busy || !email.includes('@')}>
+        <Button type="submit" size="lg" variant={passkeys ? 'outline' : 'default'} disabled={busy || !email.includes('@')}>
           {busy ? t('sync.working') : (sendLabel ?? t('sync.sendCode'))}
         </Button>
         {secondaryAction ?? cancel}

@@ -21,21 +21,27 @@ import (
 
 	apitypes "github.com/alexi-courieux/farm-register/server/internal/api/generated"
 	"github.com/alexi-courieux/farm-register/server/internal/config"
+	"github.com/alexi-courieux/farm-register/server/internal/mail"
 	"github.com/alexi-courieux/farm-register/server/internal/store"
 )
 
 // Passkeys (ADR 0015). They sign in an existing person, never create an account, and end in the
 // same device token as the emailed code. The relying party is this server: its id is the host of
 // FARM_PUBLIC_URL, so each self-hosted server has its own passkeys.
+//
+// A device token alone never adds a passkey: that takes a step-up (a fresh emailed code, or one
+// of the person's passkeys), so a stolen phone can't leave itself a way back in. The person is
+// emailed whenever a passkey is added or removed, and signing a device out remotely removes the
+// passkeys added from it.
 
 const (
 	// AndroidPackage is the official app, whose passkeys this server accepts (assetlinks.json).
-	AndroidPackage    = "com.alexicourieux.farmregister.app"
-	challengeTTL      = 5 * time.Minute
-	maxPasskeys       = 20
-	passkeyPurposeIn  = "sign_in"
-	passkeyPurposeAdd = "register"
-	passkeyPurposeOut = "sign_out_device"
+	AndroidPackage       = "com.alexicourieux.farmregister.app"
+	challengeTTL         = 5 * time.Minute
+	maxPasskeys          = 20
+	passkeyPurposeIn     = "sign_in"
+	passkeyPurposeAdd    = "register"
+	passkeyPurposeStepUp = "step_up"
 )
 
 var errInvalidPasskey = errorf(http.StatusBadRequest, "invalid_passkey", "This passkey couldn't be checked; try again")
@@ -53,7 +59,7 @@ func newWebAuthn(cfg config.Config) (*webauthn.WebAuthn, error) {
 	if u.Scheme != "https" && u.Hostname() != "localhost" {
 		return nil, nil
 	}
-	origins := append([]string{u.Scheme + "://" + u.Host}, cfg.WebAuthnOrigins...)
+	origins := append([]string{strings.ToLower(u.Scheme + "://" + u.Host)}, cfg.WebAuthnOrigins...)
 	var opaque []string
 	for _, fp := range cfg.AndroidCertSHA256 {
 		opaque = append(opaque, "android:apk-key-hash:"+base64.RawURLEncoding.EncodeToString(fp))
@@ -111,8 +117,13 @@ func addPasskeys(p *passkeyUser, keys []store.Passkey) error {
 	return nil
 }
 
-func loadPasskeyUser(ctx context.Context, q store.Q, user store.User) (*passkeyUser, error) {
-	keys, err := q.PasskeysOf(ctx, user.ID)
+// loadPasskeyUser reads a person's passkeys; lock: and locks them, when a ceremony will update one.
+func loadPasskeyUser(ctx context.Context, q store.Q, user store.User, lock bool) (*passkeyUser, error) {
+	read := q.PasskeysOf
+	if lock {
+		read = q.PasskeysOfForUpdate
+	}
+	keys, err := read(ctx, user.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -128,10 +139,11 @@ func (s *Server) passkeysOff(w http.ResponseWriter) bool {
 	return false
 }
 
-// saveChallenge keeps a ceremony's session until its answer comes back.
+// saveChallenge keeps a ceremony's session until its answer comes back. Spent challenges go first,
+// and a person keeps at most one of each purpose, so the table stays small.
 func (s *Server) saveChallenge(ctx context.Context, q store.Q, userID *uuid.UUID, purpose string, session *webauthn.SessionData, options any) (apitypes.PasskeyChallenge, error) {
 	now := s.now()
-	if err := q.DeleteExpiredWebAuthnChallenges(ctx, now.Add(-time.Hour)); err != nil {
+	if err := q.DeleteSpentWebAuthnChallenges(ctx, userID, purpose, now); err != nil {
 		return apitypes.PasskeyChallenge{}, err
 	}
 	raw, err := json.Marshal(session)
@@ -166,11 +178,12 @@ func (s *Server) useChallenge(ctx context.Context, q store.Q, id uuid.UUID, purp
 	return c, session, json.Unmarshal(c.Session, &session)
 }
 
-func credentialBytes(c *apitypes.WebAuthnResponse) ([]byte, error) {
+func credentialBytes(c *apitypes.WebAuthnResponse) []byte {
 	if c == nil {
-		return nil, errInvalidPasskey
+		return nil
 	}
-	return json.Marshal(c)
+	b, _ := json.Marshal(c)
+	return b
 }
 
 // passkeyStart begins a sign-in with whichever passkey the person picks (discoverable).
@@ -209,22 +222,18 @@ func (s *Server) passkeyVerify(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	raw, err := credentialBytes(&req.Credential)
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	parsed, err := protocol.ParseCredentialRequestResponseBytes(raw)
-	if err != nil {
-		s.fail(w, r, errInvalidPasskey)
-		return
-	}
-	var refused error
+	var refused bool
 	var sess apitypes.Session
-	err = s.store.Tx(r.Context(), func(q store.Q) error {
+	err := s.store.Tx(r.Context(), func(q store.Q) error {
+		// The challenge is used up first: whatever the answer, it can't be tried again.
 		_, session, err := s.useChallenge(r.Context(), q, req.ChallengeId, passkeyPurposeIn)
 		if err != nil {
 			return err
+		}
+		parsed, err := protocol.ParseCredentialRequestResponseBytes(credentialBytes(&req.Credential))
+		if err != nil {
+			refused = true
+			return nil
 		}
 		var who *passkeyUser
 		lookup := func(rawID, userHandle []byte) (webauthn.User, error) {
@@ -245,23 +254,19 @@ func (s *Server) passkeyVerify(w http.ResponseWriter, r *http.Request) {
 		}
 		cred, err := s.webauthn.ValidateDiscoverableLogin(lookup, session, parsed)
 		if err != nil {
-			// The challenge stays used: commit, then answer invalid_passkey.
 			s.logFor(r.Context()).Info("passkey sign-in refused", "err", err)
-			refused = errInvalidPasskey
+			refused = true
 			return nil
 		}
-		if err := s.passkeyUsed(r.Context(), q, who, cred); err != nil {
-			if errors.Is(err, errInvalidPasskey) {
-				refused = err
-				return nil
-			}
+		if ok, err := s.passkeyUsed(r.Context(), q, who, cred); err != nil || !ok {
+			refused = !ok
 			return err
 		}
 		sess, err = s.newSession(r.Context(), q, who.user, req.Device)
 		return err
 	})
-	if err == nil {
-		err = refused
+	if err == nil && refused {
+		err = errInvalidPasskey
 	}
 	if err != nil {
 		s.fail(w, r, err)
@@ -270,37 +275,112 @@ func (s *Server) passkeyVerify(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, sess)
 }
 
-// passkeyUsed keeps the counter and flags a ceremony left, and refuses a passkey whose counter
-// went backwards: a copy of the authenticator may be in use.
-func (s *Server) passkeyUsed(ctx context.Context, q store.Q, who *passkeyUser, cred *webauthn.Credential) error {
+// passkeyUsed keeps the counter and flags a ceremony left. It refuses (false) a passkey whose
+// counter went backwards: a copy of the authenticator may be in use.
+func (s *Server) passkeyUsed(ctx context.Context, q store.Q, who *passkeyUser, cred *webauthn.Credential) (bool, error) {
 	key, ok := who.passkeyFor(cred.ID)
 	if !ok {
-		return errInvalidPasskey
+		return false, nil
 	}
 	if cred.Authenticator.CloneWarning {
 		s.logFor(ctx).Warn("a passkey's signature counter went backwards; refused", "user_id", who.user.ID, "passkey_id", key.ID)
-		return errInvalidPasskey
+		return false, nil
 	}
 	raw, err := json.Marshal(cred)
 	if err != nil {
-		return err
+		return false, err
 	}
-	return q.PasskeyUsed(ctx, key.ID, raw, s.now())
+	return true, q.PasskeyUsed(ctx, key.ID, raw, s.now())
 }
 
-// myPasskeyStart begins adding a passkey to the signed-in person's account.
+// stepUp is a proof that it's the signed-in person, not only their device: a fresh code emailed
+// for codePurpose, or one of their passkeys (a /v1/me/passkeys/check challenge). The proof is
+// used up either way; wrong: it doesn't hold (the caller must still commit, then refuse).
+type stepUp struct {
+	loginID     *uuid.UUID
+	code        *string
+	challengeID *uuid.UUID
+	credential  *apitypes.WebAuthnResponse
+}
+
+var errCodeRequired = errorf(http.StatusForbidden, "code_required", "This needs a code sent to your email, or one of your passkeys")
+
+func (s *Server) checkStepUp(ctx context.Context, q store.Q, user store.User, proof stepUp, codePurpose apitypes.EmailStartRequestPurpose) (wrong error, err error) {
+	switch {
+	case proof.challengeID != nil:
+		ok, err := s.checkOwnPasskey(ctx, q, user, *proof.challengeID, proof.credential)
+		if err != nil || ok {
+			return nil, err
+		}
+		return errInvalidPasskey, nil
+	case proof.loginID != nil && proof.code != nil:
+		c, wrongCode, err := useLoginCode(ctx, q, *proof.loginID, *proof.code, codePurpose, s.now())
+		if err != nil {
+			return nil, err
+		}
+		if wrongCode || !strings.EqualFold(c.Email, user.Email) {
+			return errorf(http.StatusBadRequest, "invalid_code", "This code is wrong or has expired; ask for a new one"), nil
+		}
+		return nil, nil
+	}
+	return nil, errCodeRequired
+}
+
+// checkOwnPasskey verifies the answer to a /v1/me/passkeys/check challenge for this person.
+func (s *Server) checkOwnPasskey(ctx context.Context, q store.Q, user store.User, challengeID uuid.UUID, credential *apitypes.WebAuthnResponse) (bool, error) {
+	if s.webauthn == nil {
+		return false, nil
+	}
+	c, session, err := s.useChallenge(ctx, q, challengeID, passkeyPurposeStepUp)
+	if errors.Is(err, errInvalidPasskey) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if c.UserID == nil || *c.UserID != user.ID {
+		return false, nil
+	}
+	parsed, err := protocol.ParseCredentialRequestResponseBytes(credentialBytes(credential))
+	if err != nil {
+		return false, nil
+	}
+	who, err := loadPasskeyUser(ctx, q, user, true)
+	if err != nil {
+		return false, err
+	}
+	cred, err := s.webauthn.ValidateLogin(who, session, parsed)
+	if err != nil {
+		s.logFor(ctx).Info("passkey check refused", "err", err)
+		return false, nil
+	}
+	return s.passkeyUsed(ctx, q, who, cred)
+}
+
+// myPasskeyStart begins adding a passkey to the signed-in person's account, after a step-up.
 func (s *Server) myPasskeyStart(w http.ResponseWriter, r *http.Request, sess session) {
-	if s.passkeysOff(w) {
+	if s.limited(w, r, s.lim(codeVerifies), "user:"+sess.user.ID.String(), "passkey_add", msgSlowDown) || s.passkeysOff(w) {
 		return
 	}
+	var req apitypes.StepUpRequest
+	if err := decodeJSON(w, r, &req); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	var wrong error
 	var out apitypes.PasskeyChallenge
 	err := s.store.Tx(r.Context(), func(q store.Q) error {
-		who, err := loadPasskeyUser(r.Context(), q, sess.user)
+		var err error
+		wrong, err = s.checkStepUp(r.Context(), q, sess.user, stepUp{req.LoginId, req.Code, req.ChallengeId, req.Credential}, apitypes.AddPasskey)
+		if err != nil || wrong != nil {
+			return err
+		}
+		who, err := loadPasskeyUser(r.Context(), q, sess.user, false)
 		if err != nil {
 			return err
 		}
 		if len(who.keys) >= maxPasskeys {
-			return errorf(http.StatusConflict, "too_many_passkeys", fmt.Sprintf("An account can have at most %d passkeys; remove one first", maxPasskeys))
+			return errTooManyPasskeys
 		}
 		exclude := make([]protocol.CredentialDescriptor, 0, len(who.creds))
 		for _, c := range who.creds {
@@ -315,6 +395,9 @@ func (s *Server) myPasskeyStart(w http.ResponseWriter, r *http.Request, sess ses
 		out, err = s.saveChallenge(r.Context(), q, &sess.user.ID, passkeyPurposeAdd, session, creation)
 		return err
 	})
+	if err == nil {
+		err = wrong
+	}
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -322,7 +405,9 @@ func (s *Server) myPasskeyStart(w http.ResponseWriter, r *http.Request, sess ses
 	writeJSON(w, http.StatusOK, out)
 }
 
-// myPasskeyCreate adds the passkey the person just made.
+var errTooManyPasskeys = errorf(http.StatusConflict, "too_many_passkeys", fmt.Sprintf("An account can have at most %d passkeys; remove one first", maxPasskeys))
+
+// myPasskeyCreate adds the passkey the person just made, and emails them about it.
 func (s *Server) myPasskeyCreate(w http.ResponseWriter, r *http.Request, sess session) {
 	if s.passkeysOff(w) {
 		return
@@ -337,29 +422,29 @@ func (s *Server) myPasskeyCreate(w http.ResponseWriter, r *http.Request, sess se
 		writeError(w, http.StatusBadRequest, "invalid_request", "name is too long")
 		return
 	}
-	raw, err := credentialBytes(&req.Credential)
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	parsed, err := protocol.ParseCredentialCreationResponseBytes(raw)
-	if err != nil {
-		s.fail(w, r, errInvalidPasskey)
-		return
-	}
 	var refused error
 	var key store.Passkey
-	err = s.store.Tx(r.Context(), func(q store.Q) error {
+	err := s.store.Tx(r.Context(), func(q store.Q) error {
 		c, session, err := s.useChallenge(r.Context(), q, req.ChallengeId, passkeyPurposeAdd)
 		if err != nil {
 			return err
 		}
 		if c.UserID == nil || *c.UserID != sess.user.ID {
-			return errInvalidPasskey
+			refused = errInvalidPasskey
+			return nil
 		}
-		who, err := loadPasskeyUser(r.Context(), q, sess.user)
+		parsed, err := protocol.ParseCredentialCreationResponseBytes(credentialBytes(&req.Credential))
+		if err != nil {
+			refused = errInvalidPasskey
+			return nil
+		}
+		who, err := loadPasskeyUser(r.Context(), q, sess.user, true)
 		if err != nil {
 			return err
+		}
+		if len(who.keys) >= maxPasskeys {
+			refused = errTooManyPasskeys
+			return nil
 		}
 		cred, err := s.webauthn.CreateCredential(who, session, parsed)
 		if err != nil {
@@ -371,7 +456,7 @@ func (s *Server) myPasskeyCreate(w http.ResponseWriter, r *http.Request, sess se
 		if err != nil {
 			return err
 		}
-		key, err = q.CreatePasskey(r.Context(), sess.user.ID, cred.ID, credJSON, name)
+		key, err = q.CreatePasskey(r.Context(), sess.user.ID, sess.device.ID, cred.ID, credJSON, name)
 		if errors.Is(err, store.ErrConflict) {
 			refused = errorf(http.StatusConflict, "passkey_exists", "This passkey is already added")
 			return nil
@@ -386,7 +471,29 @@ func (s *Server) myPasskeyCreate(w http.ResponseWriter, r *http.Request, sess se
 		return
 	}
 	s.logFor(r.Context()).Info("passkey added", "user_id", sess.user.ID, "passkey_id", key.ID)
+	s.mailPasskeyChange(r, sess, req.Language, true, key)
 	writeJSON(w, http.StatusCreated, toPasskey(key))
+}
+
+// mailPasskeyChange tells the person a passkey was added or removed, in the background.
+func (s *Server) mailPasskeyChange(r *http.Request, sess session, language *apitypes.PasskeyCreateRequestLanguage, added bool, key store.Passkey) {
+	l := ""
+	if language != nil {
+		l = string(*language)
+	}
+	name := key.Name
+	if name == "" {
+		name = key.CreatedAt.Format("2006-01-02")
+	}
+	msg := mail.PasskeyChanged(sess.user.Email, l, added, name, deviceLabel(sess.device))
+	log := s.logFor(r.Context())
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		if err := s.mailer.Send(ctx, msg); err != nil {
+			log.Error("sending a passkey notice failed", "passkey_id", key.ID, "err", err)
+		}
+	}()
 }
 
 func (s *Server) myPasskeys(w http.ResponseWriter, r *http.Request, sess session) {
@@ -407,30 +514,42 @@ func (s *Server) myPasskeys(w http.ResponseWriter, r *http.Request, sess session
 	writeJSON(w, http.StatusOK, out)
 }
 
+// myPasskeyDelete removes a passkey. No step-up: the emailed code always still signs in, and the
+// person is emailed, so a stolen phone can't do lasting harm with it (ADR 0015).
 func (s *Server) myPasskeyDelete(w http.ResponseWriter, r *http.Request, sess session) {
 	id, err := pathUUID(r, "passkeyId")
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	err = s.store.Tx(r.Context(), func(q store.Q) error { return q.DeletePasskey(r.Context(), sess.user.ID, id) })
+	var key store.Passkey
+	err = s.store.Tx(r.Context(), func(q store.Q) error {
+		var err error
+		key, err = q.DeletePasskey(r.Context(), sess.user.ID, id)
+		return err
+	})
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
 	s.logFor(r.Context()).Info("passkey removed", "user_id", sess.user.ID, "passkey_id", id)
+	var language *apitypes.PasskeyCreateRequestLanguage
+	if l := apitypes.PasskeyCreateRequestLanguage(r.URL.Query().Get("language")); l == "fr" || l == "en" {
+		language = &l
+	}
+	s.mailPasskeyChange(r, sess, language, false, key)
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// myPasskeyCheck begins confirming it's this person, with one of their own passkeys (to sign
-// another of their devices out).
+// myPasskeyCheck begins confirming it's this person, with one of their own passkeys (to add
+// another passkey, or sign one of their devices out).
 func (s *Server) myPasskeyCheck(w http.ResponseWriter, r *http.Request, sess session) {
-	if s.passkeysOff(w) {
+	if s.limited(w, r, s.lim(codeStarts), "user:"+sess.user.ID.String(), "passkey_check", msgSlowDown) || s.passkeysOff(w) {
 		return
 	}
 	var out apitypes.PasskeyChallenge
 	err := s.store.Tx(r.Context(), func(q store.Q) error {
-		who, err := loadPasskeyUser(r.Context(), q, sess.user)
+		who, err := loadPasskeyUser(r.Context(), q, sess.user, false)
 		if err != nil {
 			return err
 		}
@@ -441,7 +560,7 @@ func (s *Server) myPasskeyCheck(w http.ResponseWriter, r *http.Request, sess ses
 		if err != nil {
 			return err
 		}
-		out, err = s.saveChallenge(r.Context(), q, &sess.user.ID, passkeyPurposeOut, session, assertion)
+		out, err = s.saveChallenge(r.Context(), q, &sess.user.ID, passkeyPurposeStepUp, session, assertion)
 		return err
 	})
 	if err != nil {
@@ -449,45 +568,6 @@ func (s *Server) myPasskeyCheck(w http.ResponseWriter, r *http.Request, sess ses
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
-}
-
-// checkOwnPasskey verifies the answer to a /v1/me/passkeys/check challenge for this person.
-// refused: the answer is wrong, and the challenge is used up (the caller must commit).
-func (s *Server) checkOwnPasskey(ctx context.Context, q store.Q, user store.User, challengeID uuid.UUID, credential *apitypes.WebAuthnResponse) (refused bool, err error) {
-	if s.webauthn == nil {
-		return false, errInvalidPasskey
-	}
-	raw, err := credentialBytes(credential)
-	if err != nil {
-		return false, err
-	}
-	parsed, err := protocol.ParseCredentialRequestResponseBytes(raw)
-	if err != nil {
-		return false, errInvalidPasskey
-	}
-	c, session, err := s.useChallenge(ctx, q, challengeID, passkeyPurposeOut)
-	if err != nil {
-		return false, err
-	}
-	if c.UserID == nil || *c.UserID != user.ID {
-		return false, errInvalidPasskey
-	}
-	who, err := loadPasskeyUser(ctx, q, user)
-	if err != nil {
-		return false, err
-	}
-	cred, err := s.webauthn.ValidateLogin(who, session, parsed)
-	if err != nil {
-		s.logFor(ctx).Info("passkey check refused", "err", err)
-		return true, nil
-	}
-	if err := s.passkeyUsed(ctx, q, who, cred); err != nil {
-		if errors.Is(err, errInvalidPasskey) {
-			return true, nil
-		}
-		return false, err
-	}
-	return false, nil
 }
 
 // assetLinks lets the official Android app use this server's passkeys (Digital Asset Links).

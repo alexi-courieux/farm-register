@@ -253,7 +253,9 @@ Notes from building it:
 
 **S3-compatible storage** (2026-11-27): `FARM_S3_*` settings; requests signed by the server itself (SigV4, standard library), tested against RustFS in Docker.
 
-**Still to do:** passkeys (`go-webauthn`) and optional OIDC; the multi-arch GHCR release workflow and Go in CI (need pinned action SHAs; CI is off for now); module-declared rules (species, identifier formats, field requirements) stay app-only for now.
+**Passkeys** (2026-11-30, [ADR 0015](adr/0015-passkeys-and-oidc-sign-in.md)): add one in Settings (confirmed by an emailed code or another passkey), sign in with it without any email, confirm a remote device sign-out with it, remove it; emailed notices on add and remove; signing a lost device out removes the passkeys added from it. In the web app on the server's address; tested with a software authenticator in Go and Chrome's virtual authenticator (`pnpm test:sync`). A security review was acted on (step-up to add, notices, challenge cleanup and per-person limit, stricter extra origins). **Later:** the Android app through Credential Manager (a small plugin, and the release key's fingerprint as the default), iOS with the iOS app; marking a passkey refused as cloned so its owner can remove it.
+
+**Still to do:** optional OIDC (ADR 0015); the multi-arch GHCR release workflow and Go in CI (need pinned action SHAs; CI is off for now); module-declared rules (species, identifier formats, field requirements) stay app-only for now.
 
 - Go with chi/stdlib, `pgx`, `goose`, `sqlc`.
 - Tables:
@@ -299,7 +301,7 @@ Notes from building it:
 
 **Tokens in the Android Keystore** (2026-11-29, [ADR 0014](adr/0014-account-tokens-android-keystore.md)): a small plugin of our own encrypts account tokens with a Keystore key; the hidden background page asks over its channel; older records move at the next start. Checked on the emulator with `pnpm android:tokens`.
 
-**Still to do:** tokens in the iOS Keychain (with the iOS app); erasure of names in the author directory (with the Phase 9 GDPR work); passkeys/OIDC sign-in (Phase 5); then tag v0.2.0 (the maintainer's call).
+**Still to do:** tokens in the iOS Keychain (with the iOS app); erasure of names in the author directory (with the Phase 9 GDPR work); passkeys in the Android app and OIDC sign-in (Phase 5); then tag v0.2.0 (the maintainer's call).
 
 - Sync:
   - Push and pull with a cursor, re-project the affected subjects.

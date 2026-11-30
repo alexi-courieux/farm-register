@@ -44,13 +44,13 @@ func scanPasskey(row pgx.Row) (Passkey, error) {
 }
 
 // CreatePasskey adds a credential. A credential id already used (by anyone) is ErrConflict.
-func (q Q) CreatePasskey(ctx context.Context, userID uuid.UUID, credentialID []byte, credential json.RawMessage, name string) (Passkey, error) {
+func (q Q) CreatePasskey(ctx context.Context, userID, fromDevice uuid.UUID, credentialID []byte, credential json.RawMessage, name string) (Passkey, error) {
 	// ON CONFLICT rather than catching the error, which would abort the transaction (and the
 	// challenge it used up).
 	p, err := scanPasskey(q.tx.QueryRow(ctx,
-		"INSERT INTO passkeys (id, user_id, credential_id, credential, name) VALUES ($1, $2, $3, $4, $5)"+
+		"INSERT INTO passkeys (id, user_id, credential_id, credential, name, created_by_device) VALUES ($1, $2, $3, $4, $5, $6)"+
 			" ON CONFLICT (credential_id) DO NOTHING RETURNING "+passkeyColumns,
-		uuid.Must(uuid.NewV7()), userID, credentialID, credential, name))
+		uuid.Must(uuid.NewV7()), userID, credentialID, credential, name, fromDevice))
 	if errors.Is(err, ErrNotFound) {
 		return p, ErrConflict
 	}
@@ -58,7 +58,16 @@ func (q Q) CreatePasskey(ctx context.Context, userID uuid.UUID, credentialID []b
 }
 
 func (q Q) PasskeysOf(ctx context.Context, userID uuid.UUID) ([]Passkey, error) {
-	rows, err := q.tx.Query(ctx, "SELECT "+passkeyColumns+" FROM passkeys WHERE user_id = $1 ORDER BY created_at", userID)
+	return q.passkeysOf(ctx, userID, "")
+}
+
+// PasskeysOfForUpdate reads a person's passkeys and locks them (a step-up updates a counter).
+func (q Q) PasskeysOfForUpdate(ctx context.Context, userID uuid.UUID) ([]Passkey, error) {
+	return q.passkeysOf(ctx, userID, " FOR UPDATE")
+}
+
+func (q Q) passkeysOf(ctx context.Context, userID uuid.UUID, lock string) ([]Passkey, error) {
+	rows, err := q.tx.Query(ctx, "SELECT "+passkeyColumns+" FROM passkeys WHERE user_id = $1 ORDER BY created_at"+lock, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -76,13 +85,9 @@ func (q Q) PasskeyUsed(ctx context.Context, id uuid.UUID, credential json.RawMes
 	return err
 }
 
-// DeletePasskey removes one of this person's passkeys.
-func (q Q) DeletePasskey(ctx context.Context, userID, id uuid.UUID) error {
-	tag, err := q.tx.Exec(ctx, "DELETE FROM passkeys WHERE id = $1 AND user_id = $2", id, userID)
-	if err == nil && tag.RowsAffected() == 0 {
-		return ErrNotFound
-	}
-	return err
+// DeletePasskey removes one of this person's passkeys and returns it.
+func (q Q) DeletePasskey(ctx context.Context, userID, id uuid.UUID) (Passkey, error) {
+	return scanPasskey(q.tx.QueryRow(ctx, "DELETE FROM passkeys WHERE id = $1 AND user_id = $2 RETURNING "+passkeyColumns, id, userID))
 }
 
 func (q Q) CreateWebAuthnChallenge(ctx context.Context, userID *uuid.UUID, purpose string, session json.RawMessage, expiresAt time.Time) (uuid.UUID, error) {
@@ -103,8 +108,15 @@ func (q Q) UseWebAuthnChallenge(ctx context.Context, id uuid.UUID, purpose strin
 	return c, notFound(err)
 }
 
-// DeleteExpiredWebAuthnChallenges removes challenges that expired before t.
-func (q Q) DeleteExpiredWebAuthnChallenges(ctx context.Context, before time.Time) error {
-	_, err := q.tx.Exec(ctx, "DELETE FROM webauthn_challenges WHERE expires_at < $1", before)
+// DeleteSpentWebAuthnChallenges removes challenges that can no longer be used: expired, used,
+// and (for a person) their earlier ones of the same purpose, so each person has at most one.
+func (q Q) DeleteSpentWebAuthnChallenges(ctx context.Context, userID *uuid.UUID, purpose string, now time.Time) error {
+	if _, err := q.tx.Exec(ctx, "DELETE FROM webauthn_challenges WHERE expires_at < $1 OR used_at IS NOT NULL", now); err != nil {
+		return err
+	}
+	if userID == nil {
+		return nil
+	}
+	_, err := q.tx.Exec(ctx, "DELETE FROM webauthn_challenges WHERE user_id = $1 AND purpose = $2", *userID, purpose)
 	return err
 }

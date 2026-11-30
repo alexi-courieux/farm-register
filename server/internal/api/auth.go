@@ -116,7 +116,7 @@ func (s *Server) emailStart(w http.ResponseWriter, r *http.Request) {
 		purpose = *req.Purpose
 	}
 	if !purpose.Valid() {
-		writeError(w, http.StatusBadRequest, "invalid_request", "purpose must be sign_in or sign_out_device")
+		writeError(w, http.StatusBadRequest, "invalid_request", "purpose must be sign_in, sign_out_device or add_passkey")
 		return
 	}
 	now := s.now()
@@ -163,8 +163,11 @@ func (s *Server) emailStart(w http.ResponseWriter, r *http.Request) {
 		}
 		// In the background: how long sending takes, or whether it fails, mustn't show who has an account.
 		msg := mail.SignInCode(email, language, code)
-		if purpose == apitypes.SignOutDevice {
+		switch purpose {
+		case apitypes.SignOutDevice:
 			msg = mail.DeviceSignOutCode(email, language, code)
+		case apitypes.AddPasskey:
+			msg = mail.AddPasskeyCode(email, language, code)
 		}
 		log := s.logFor(r.Context())
 		go func() {
@@ -368,29 +371,13 @@ func (s *Server) revokeMyDevice(w http.ResponseWriter, r *http.Request, sess ses
 		s.fail(w, r, err)
 		return
 	}
-	byPasskey := req.ChallengeId != nil
-	if !byPasskey && (req.LoginId == nil || req.Code == nil) {
-		writeError(w, http.StatusForbidden, "code_required", "Signing out another device needs a code sent to your email")
-		return
-	}
-	var wrongCode, wrongPasskey bool
+	var wrong error
 	var target store.Device
 	err = s.store.Tx(r.Context(), func(q store.Q) error {
-		if byPasskey {
-			refused, err := s.checkOwnPasskey(r.Context(), q, sess.user, *req.ChallengeId, req.Credential)
-			if err != nil || refused {
-				wrongPasskey = refused
-				return err
-			}
-		} else {
-			c, wrong, err := useLoginCode(r.Context(), q, *req.LoginId, *req.Code, apitypes.SignOutDevice, s.now())
-			if err != nil || wrong {
-				wrongCode = wrong
-				return err
-			}
-			if !strings.EqualFold(c.Email, sess.user.Email) {
-				return errorf(http.StatusBadRequest, "invalid_code", "This code is wrong or has expired; ask for a new one")
-			}
+		var err error
+		wrong, err = s.checkStepUp(r.Context(), q, sess.user, stepUp{req.LoginId, req.Code, req.ChallengeId, req.Credential}, apitypes.SignOutDevice)
+		if err != nil || wrong != nil {
+			return err
 		}
 		devices, err := q.DevicesOf(r.Context(), sess.user.ID)
 		if err != nil {
@@ -403,16 +390,11 @@ func (s *Server) revokeMyDevice(w http.ResponseWriter, r *http.Request, sess ses
 		target = devices[i]
 		return q.SignOutDeviceRemotely(r.Context(), sess.user.ID, id)
 	})
+	if err == nil {
+		err = wrong
+	}
 	if err != nil {
 		s.fail(w, r, err)
-		return
-	}
-	if wrongCode {
-		writeError(w, http.StatusBadRequest, "invalid_code", "This code is wrong or has expired; ask for a new one")
-		return
-	}
-	if wrongPasskey {
-		s.fail(w, r, errInvalidPasskey)
 		return
 	}
 	language := ""

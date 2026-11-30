@@ -863,7 +863,12 @@
       "sync_failed": "Something went wrong while syncing.",
       "already_linked": "This person already has an account.",
       "confirm_name_mismatch": "The name doesn't match the farm's name.",
-      "code_required": "A code sent to your email is needed to sign out another device."
+      "code_required": "A code sent to your email is needed to sign out another device.",
+      "invalid_passkey": "This passkey didn’t work. Try again, or get a code by email.",
+      "passkeys_unavailable": "This server doesn’t offer passkeys. Get a code by email.",
+      "passkey_exists": "This passkey is already added.",
+      "too_many_passkeys": "This account has too many passkeys. Remove one first.",
+      "no_passkey": "This account has no passkey."
     },
     "localNothingSent": "Nothing is sent until you choose to.",
     "localAllSent": "Everything you already recorded will be sent.",
@@ -914,7 +919,23 @@
       "signedOut": "{{device}} is signed out.",
       "help": "A lost or sold phone: sign it out here. Its copy of the farm is deleted when it next connects.",
       "sendCode": "Email me a code",
-      "signOutNamed": "Sign out {{device}}"
+      "signOutNamed": "Sign out {{device}}",
+      "confirmPasskey": "Confirm with a passkey",
+      "signOutConfirmPasskey": "Sign out {{device}}? At its next connection it deletes the farms it holds through this account, including entries it hasn’t sent yet. A phone that stays offline keeps what it has. You will confirm with your passkey."
+    },
+    "passkeySignIn": "Sign in with a passkey",
+    "orEmail": "Or get a code by email:",
+    "passkeys": {
+      "show": "Passkeys of this account",
+      "title": "Passkeys",
+      "help": "Sign in with this device’s fingerprint, face or PIN instead of an emailed code. The emailed code always still works.",
+      "none": "No passkey yet.",
+      "add": "Add a passkey on this device",
+      "added": "Passkey added. Next time, choose “Sign in with a passkey”.",
+      "remove": "Remove",
+      "removeConfirm": "Remove the passkey “{{name}}”? It will no longer sign you in. The emailed code still works.",
+      "lastUsed": "last used {{date}}",
+      "addedOn": "added {{date}}"
     }
   },
   "members": {

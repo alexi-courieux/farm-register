@@ -22,7 +22,10 @@ import type {
   MembershipPeriod,
   PullResponse,
   PushResponse,
+  Passkey,
+  PasskeyChallenge,
   ServerInfo,
+  StepUpRequest,
   Session,
   SetMemberRequest,
   SignOutDeviceRequest,
@@ -144,6 +147,15 @@ export class ApiClient {
   emailStart = (body: EmailStartRequest) => this.json<EmailStartResponse>('POST', '/v1/auth/email/start', body);
   emailVerify = (body: { login_id: string; code: string; device: { id: string; name?: string; platform?: string }; display_name?: string; invitation?: string }) => this.json<Session>('POST', '/v1/auth/email/verify', body);
   logout = () => this.json<void>('POST', '/v1/auth/logout');
+  /** Passkeys (ADR 0015): sign in with one, or add, list, remove and check this person's own. */
+  passkeyStart = () => this.json<PasskeyChallenge>('POST', '/v1/auth/passkey/start');
+  passkeyVerify = (body: { challenge_id: string; credential: Record<string, unknown>; device: { id: string; name?: string; platform?: string } }) => this.json<Session>('POST', '/v1/auth/passkey/verify', body);
+  myPasskeys = () => this.json<Passkey[]>('GET', '/v1/me/passkeys');
+  /** Adding a passkey needs a step-up: a code emailed for 'add_passkey', or one of this person's passkeys (passkeyCheck). */
+  passkeyAddStart = (proof: StepUpRequest) => this.json<PasskeyChallenge>('POST', '/v1/me/passkeys/start', proof);
+  passkeyAdd = (body: { challenge_id: string; credential: Record<string, unknown>; name?: string; language?: 'en' | 'fr' }) => this.json<Passkey>('POST', '/v1/me/passkeys', body);
+  passkeyCheck = () => this.json<PasskeyChallenge>('POST', '/v1/me/passkeys/check');
+  removePasskey = (id: string, language?: 'en' | 'fr') => this.json<void>('DELETE', `/v1/me/passkeys/${encodeURIComponent(id)}${language ? `?language=${language}` : ''}`);
   me = () => this.json<Me>('GET', '/v1/me');
   myDevices = () => this.json<Device[]>('GET', '/v1/me/devices');
   /**

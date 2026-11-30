@@ -863,7 +863,12 @@
       "sync_failed": "Un problème est survenu pendant la synchronisation.",
       "already_linked": "Cette personne a déjà un compte.",
       "confirm_name_mismatch": "Le nom ne correspond pas à celui de l'élevage.",
-      "code_required": "Un code envoyé à votre e-mail est nécessaire pour déconnecter un autre appareil."
+      "code_required": "Un code envoyé à votre e-mail est nécessaire pour déconnecter un autre appareil.",
+      "invalid_passkey": "Cette clé d’accès n’a pas marché. Réessayez, ou recevez un code par e-mail.",
+      "passkeys_unavailable": "Ce serveur ne propose pas les clés d’accès. Recevez un code par e-mail.",
+      "passkey_exists": "Cette clé d’accès est déjà ajoutée.",
+      "too_many_passkeys": "Ce compte a trop de clés d’accès. Retirez-en une d’abord.",
+      "no_passkey": "Ce compte n’a pas de clé d’accès."
     },
     "localNothingSent": "Rien n'est envoyé tant que vous ne l'avez pas choisi.",
     "localAllSent": "Tout ce que vous avez déjà saisi sera envoyé.",
@@ -914,7 +919,23 @@
       "signedOut": "{{device}} est déconnecté.",
       "help": "Un téléphone perdu ou vendu : déconnectez-le ici. Sa copie de l’élevage est supprimée à sa prochaine connexion.",
       "sendCode": "M’envoyer un code",
-      "signOutNamed": "Déconnecter {{device}}"
+      "signOutNamed": "Déconnecter {{device}}",
+      "confirmPasskey": "Confirmer avec une clé d’accès",
+      "signOutConfirmPasskey": "Déconnecter {{device}} ? À sa prochaine connexion, il supprime les élevages qu’il a par ce compte, y compris les saisies pas encore envoyées. Un téléphone qui reste hors connexion garde ce qu’il a. Vous confirmerez avec votre clé d’accès."
+    },
+    "passkeySignIn": "Se connecter avec une clé d’accès",
+    "orEmail": "Ou recevoir un code par e-mail :",
+    "passkeys": {
+      "show": "Clés d’accès de ce compte",
+      "title": "Clés d’accès",
+      "help": "Connectez-vous avec l’empreinte, le visage ou le code de cet appareil au lieu d’un code par e-mail. Le code par e-mail marche toujours.",
+      "none": "Aucune clé d’accès pour l’instant.",
+      "add": "Ajouter une clé d’accès sur cet appareil",
+      "added": "Clé d’accès ajoutée. La prochaine fois, choisissez « Se connecter avec une clé d’accès ».",
+      "remove": "Retirer",
+      "removeConfirm": "Retirer la clé d’accès « {{name}} » ? Elle ne vous connectera plus. Le code par e-mail marche toujours.",
+      "lastUsed": "dernière utilisation le {{date}}",
+      "addedOn": "ajoutée le {{date}}"
     }
   },
   "members": {
