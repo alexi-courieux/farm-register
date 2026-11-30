@@ -6,6 +6,8 @@
 package config
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -55,6 +57,13 @@ type Config struct {
 	LogFormat string
 	// S3 keeps attachments in an S3-compatible bucket instead of DataDir, when S3.Bucket is set.
 	S3 S3Config
+	// AndroidCertSHA256 are the SHA-256 fingerprints of the Android app signing keys whose app may
+	// use passkeys for this server (FARM_ANDROID_CERT_SHA256, comma-separated, hex with or without
+	// colons, as keytool prints them). Served in /.well-known/assetlinks.json (ADR 0015).
+	AndroidCertSHA256 [][]byte
+	// WebAuthnOrigins are more web origins allowed to use passkeys besides FARM_PUBLIC_URL's
+	// (FARM_WEBAUTHN_ORIGINS, comma-separated), such as the app's dev server on localhost.
+	WebAuthnOrigins []string
 }
 
 // S3Config is an S3-compatible bucket for attachments (FARM_S3_*).
@@ -134,6 +143,26 @@ func FromEnv() (Config, error) {
 			problems = append(problems, "FARM_S3_ACCESS_KEY and FARM_S3_SECRET_KEY are required with FARM_S3_BUCKET")
 		}
 	}
+	if c.PublicURL != "" {
+		if u, err := url.Parse(c.PublicURL); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || (u.Path != "" && u.Path != "/") {
+			problems = append(problems, "FARM_PUBLIC_URL must look like https://farm.example.org")
+		}
+	}
+	for _, f := range splitList(os.Getenv("FARM_ANDROID_CERT_SHA256")) {
+		b, err := hex.DecodeString(strings.ReplaceAll(f, ":", ""))
+		if err != nil || len(b) != sha256.Size {
+			problems = append(problems, "FARM_ANDROID_CERT_SHA256 must be SHA-256 fingerprints such as AB:CD:...")
+			break
+		}
+		c.AndroidCertSHA256 = append(c.AndroidCertSHA256, b)
+	}
+	for _, o := range splitList(os.Getenv("FARM_WEBAUTHN_ORIGINS")) {
+		if u, err := url.Parse(o); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.Path != "" {
+			problems = append(problems, "FARM_WEBAUTHN_ORIGINS must be origins such as http://localhost:5173")
+			break
+		}
+		c.WebAuthnOrigins = append(c.WebAuthnOrigins, strings.TrimRight(o, "/"))
+	}
 	if c.SMTPURL != "" {
 		if u, err := url.Parse(c.SMTPURL); err != nil || (u.Scheme != "smtp" && u.Scheme != "smtps") || u.Host == "" {
 			problems = append(problems, "FARM_SMTP_URL must look like smtp://user:password@host:587")
@@ -153,6 +182,16 @@ func envOr(key, def string) string {
 		return v
 	}
 	return def
+}
+
+func splitList(v string) []string {
+	var out []string
+	for _, p := range strings.Split(v, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 func boolEnv(key string) (bool, error) {

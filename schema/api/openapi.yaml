@@ -81,6 +81,37 @@ paths:
         '400': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
 
+  /v1/auth/passkey/start:
+    post:
+      tags: [auth]
+      summary: Begin signing in with a passkey
+      description: |
+        Gives the options for navigator.credentials.get() (or Android Credential Manager), with no
+        account named: the person picks one of their passkeys for this server (ADR 0015). Only on
+        a server whose FARM_PUBLIC_URL is set (GET /v1/info lists "passkey").
+      security: []
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { $ref: '#/components/schemas/PasskeyChallenge' } } }
+        '429': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+
+  /v1/auth/passkey/verify:
+    post:
+      tags: [auth]
+      summary: Exchange a passkey's answer for a device token
+      description: A passkey never creates an account; it signs in the person it belongs to.
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PasskeyVerifyRequest' } } }
+      responses:
+        '200':
+          description: Signed in
+          content: { application/json: { schema: { $ref: '#/components/schemas/Session' } } }
+        '400': { $ref: '#/components/responses/Error' }
+
   /v1/auth/logout:
     post:
       tags: [auth]
@@ -119,6 +150,66 @@ paths:
             application/json:
               schema: { type: array, items: { $ref: '#/components/schemas/Device' } }
 
+  /v1/me/passkeys:
+    get:
+      tags: [auth]
+      summary: This person's passkeys
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Passkey' } }
+    post:
+      tags: [auth]
+      summary: Add a passkey, with the answer to a challenge from /v1/me/passkeys/start
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PasskeyCreateRequest' } } }
+      responses:
+        '201':
+          description: Added
+          content: { application/json: { schema: { $ref: '#/components/schemas/Passkey' } } }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /v1/me/passkeys/start:
+    post:
+      tags: [auth]
+      summary: Begin adding a passkey to this account
+      description: Gives the options for navigator.credentials.create() (or Android Credential Manager).
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { $ref: '#/components/schemas/PasskeyChallenge' } } }
+        '409': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+
+  /v1/me/passkeys/check:
+    post:
+      tags: [auth]
+      summary: Begin confirming it's this person, with one of their passkeys
+      description: For signing out another device (DELETE /v1/me/devices/{deviceId}) without an emailed code.
+      responses:
+        '200':
+          description: OK
+          content: { application/json: { schema: { $ref: '#/components/schemas/PasskeyChallenge' } } }
+        '404': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+
+  /v1/me/passkeys/{passkeyId}:
+    parameters:
+      - name: passkeyId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    delete:
+      tags: [auth]
+      summary: Remove a passkey (the emailed code still signs this person in)
+      responses:
+        '204': { description: Removed }
+        '404': { $ref: '#/components/responses/Error' }
+
   /v1/me/devices/{deviceId}:
     parameters:
       - { $ref: '#/components/parameters/DeviceId' }
@@ -128,7 +219,8 @@ paths:
       description: |
         Signing out this very device needs nothing more (the same as a logout). Signing out
         another device needs a fresh sign-in code sent to this person's email
-        (/v1/auth/email/start), so a stolen phone can't sign out its owner's other devices; that
+        (/v1/auth/email/start), or one of their passkeys (/v1/me/passkeys/check), so a stolen
+        phone can't sign out its owner's other devices; that
         device is then answered `device_signed_out` and deletes the farms it held through this
         account (ADR 0010). The person is emailed that it happened.
       requestBody:
@@ -622,11 +714,53 @@ components:
 
     SignOutDeviceRequest:
       type: object
-      required: [login_id, code]
+      description: Either login_id and code, or challenge_id and credential.
       properties:
         login_id: { type: string, format: uuid }
         code: { type: string, description: The code emailed for login_id; it must have been sent to this person's own address. }
+        challenge_id: { type: string, format: uuid, description: From /v1/me/passkeys/check. }
+        credential: { $ref: '#/components/schemas/WebAuthnResponse' }
         language: { type: string, enum: [en, fr], description: Language of the notice email. }
+
+    PasskeyChallenge:
+      type: object
+      required: [challenge_id, options]
+      properties:
+        challenge_id: { type: string, format: uuid, description: Send it back with the answer. Valid 5 minutes, once. }
+        options:
+          type: object
+          additionalProperties: true
+          description: 'WebAuthn options in their JSON form, { "publicKey": { ... } }, for PublicKeyCredential.parseCreationOptionsFromJSON / parseRequestOptionsFromJSON or Android Credential Manager.'
+
+    WebAuthnResponse:
+      type: object
+      additionalProperties: true
+      description: The PublicKeyCredential the authenticator gave, in its JSON form (PublicKeyCredential.toJSON(), or what Android Credential Manager returns).
+
+    PasskeyVerifyRequest:
+      type: object
+      required: [challenge_id, credential, device]
+      properties:
+        challenge_id: { type: string, format: uuid }
+        credential: { $ref: '#/components/schemas/WebAuthnResponse' }
+        device: { $ref: '#/components/schemas/DeviceInfo' }
+
+    PasskeyCreateRequest:
+      type: object
+      required: [challenge_id, credential]
+      properties:
+        challenge_id: { type: string, format: uuid }
+        credential: { $ref: '#/components/schemas/WebAuthnResponse' }
+        name: { type: string, maxLength: 100, description: 'What the person calls it, such as "My phone".' }
+
+    Passkey:
+      type: object
+      required: [id, name, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        created_at: { type: string, format: date-time }
+        last_used_at: { type: string, format: date-time }
 
     EmailVerifyRequest:
       type: object

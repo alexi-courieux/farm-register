@@ -392,6 +392,43 @@ type ModuleRegistration struct {
 	Version  string          `json:"version"`
 }
 
+// Passkey defines model for Passkey.
+type Passkey struct {
+	CreatedAt  time.Time          `json:"created_at"`
+	Id         openapi_types.UUID `json:"id"`
+	LastUsedAt *time.Time         `json:"last_used_at,omitempty"`
+	Name       string             `json:"name"`
+}
+
+// PasskeyChallenge defines model for PasskeyChallenge.
+type PasskeyChallenge struct {
+	// ChallengeId Send it back with the answer. Valid 5 minutes
+	ChallengeId openapi_types.UUID `json:"challenge_id"`
+
+	// Options WebAuthn options in their JSON form, { "publicKey": { ... } }, for PublicKeyCredential.parseCreationOptionsFromJSON / parseRequestOptionsFromJSON or Android Credential Manager.
+	Options map[string]any `json:"options"`
+}
+
+// PasskeyCreateRequest defines model for PasskeyCreateRequest.
+type PasskeyCreateRequest struct {
+	ChallengeId openapi_types.UUID `json:"challenge_id"`
+
+	// Credential The PublicKeyCredential the authenticator gave, in its JSON form (PublicKeyCredential.toJSON(), or what Android Credential Manager returns).
+	Credential WebAuthnResponse `json:"credential"`
+
+	// Name What the person calls it, such as "My phone".
+	Name *string `json:"name,omitempty"`
+}
+
+// PasskeyVerifyRequest defines model for PasskeyVerifyRequest.
+type PasskeyVerifyRequest struct {
+	ChallengeId openapi_types.UUID `json:"challenge_id"`
+
+	// Credential The PublicKeyCredential the authenticator gave, in its JSON form (PublicKeyCredential.toJSON(), or what Android Credential Manager returns).
+	Credential WebAuthnResponse `json:"credential"`
+	Device     DeviceInfo       `json:"device"`
+}
+
 // PullResponse defines model for PullResponse.
 type PullResponse struct {
 	Events []PulledEvent `json:"events"`
@@ -482,14 +519,20 @@ type SetMemberRequest struct {
 	ValidUntil *time.Time `json:"valid_until,omitempty"`
 }
 
-// SignOutDeviceRequest defines model for SignOutDeviceRequest.
+// SignOutDeviceRequest Either login_id and code, or challenge_id and credential.
 type SignOutDeviceRequest struct {
+	// ChallengeId From /v1/me/passkeys/check.
+	ChallengeId *openapi_types.UUID `json:"challenge_id,omitempty"`
+
 	// Code The code emailed for login_id; it must have been sent to this person's own address.
-	Code string `json:"code"`
+	Code *string `json:"code,omitempty"`
+
+	// Credential The PublicKeyCredential the authenticator gave, in its JSON form (PublicKeyCredential.toJSON(), or what Android Credential Manager returns).
+	Credential *WebAuthnResponse `json:"credential,omitempty"`
 
 	// Language Language of the notice email.
 	Language *SignOutDeviceRequestLanguage `json:"language,omitempty"`
-	LoginId  openapi_types.UUID            `json:"login_id"`
+	LoginId  *openapi_types.UUID           `json:"login_id,omitempty"`
 }
 
 // SignOutDeviceRequestLanguage Language of the notice email.
@@ -516,6 +559,9 @@ type User struct {
 	Email       string             `json:"email"`
 	Id          openapi_types.UUID `json:"id"`
 }
+
+// WebAuthnResponse The PublicKeyCredential the authenticator gave, in its JSON form (PublicKeyCredential.toJSON(), or what Android Credential Manager returns).
+type WebAuthnResponse map[string]any
 
 // DeviceId defines model for DeviceId.
 type DeviceId = openapi_types.UUID
@@ -552,6 +598,9 @@ type PostV1AuthEmailStartJSONRequestBody = EmailStartRequest
 // PostV1AuthEmailVerifyJSONRequestBody defines body for PostV1AuthEmailVerify for application/json ContentType.
 type PostV1AuthEmailVerifyJSONRequestBody = EmailVerifyRequest
 
+// PostV1AuthPasskeyVerifyJSONRequestBody defines body for PostV1AuthPasskeyVerify for application/json ContentType.
+type PostV1AuthPasskeyVerifyJSONRequestBody = PasskeyVerifyRequest
+
 // PostV1FarmsJSONRequestBody defines body for PostV1Farms for application/json ContentType.
 type PostV1FarmsJSONRequestBody = CreateFarmRequest
 
@@ -584,3 +633,6 @@ type PatchV1MeJSONRequestBody = UpdateMeRequest
 
 // DeleteV1MeDevicesDeviceIdJSONRequestBody defines body for DeleteV1MeDevicesDeviceId for application/json ContentType.
 type DeleteV1MeDevicesDeviceIdJSONRequestBody = SignOutDeviceRequest
+
+// PostV1MePasskeysJSONRequestBody defines body for PostV1MePasskeys for application/json ContentType.
+type PostV1MePasskeysJSONRequestBody = PasskeyCreateRequest

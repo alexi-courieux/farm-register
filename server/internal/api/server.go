@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
@@ -19,6 +20,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/google/uuid"
 
 	"github.com/alexi-courieux/farm-register/server/internal/config"
@@ -43,6 +45,8 @@ type Server struct {
 	// clock is the time without rounding (rate limits); now is in whole seconds.
 	clock  func() time.Time
 	limits *limits // nil when rate limits are off
+	// webauthn checks passkeys; nil when this server can't offer them (ADR 0015).
+	webauthn *webauthn.WebAuthn
 	// warnings counts security warnings per client address (logRequests).
 	warnings *windowCounter
 
@@ -71,6 +75,9 @@ func New(o Options) (*Server, error) {
 		warnings:   newWindowCounter(warnWindow),
 		registries: map[[32]byte]*schema.Registry{},
 	}
+	if s.webauthn, err = newWebAuthn(o.Config); err != nil {
+		return nil, fmt.Errorf("passkeys: %w", err)
+	}
 	clock := o.Now
 	if clock == nil {
 		clock = time.Now
@@ -95,11 +102,19 @@ func (s *Server) Handler(web http.Handler) http.Handler {
 
 	mux.HandleFunc("POST /v1/auth/email/start", s.emailStart)
 	mux.HandleFunc("POST /v1/auth/email/verify", s.emailVerify)
+	mux.HandleFunc("POST /v1/auth/passkey/start", s.passkeyStart)
+	mux.HandleFunc("POST /v1/auth/passkey/verify", s.passkeyVerify)
 	mux.Handle("POST /v1/auth/logout", s.authed(s.logout))
 	mux.Handle("GET /v1/me", s.authed(s.getMe))
 	mux.Handle("PATCH /v1/me", s.authed(s.patchMe))
 	mux.Handle("GET /v1/me/devices", s.authed(s.myDevices))
 	mux.Handle("DELETE /v1/me/devices/{deviceId}", s.authed(s.revokeMyDevice))
+	mux.Handle("GET /v1/me/passkeys", s.authed(s.myPasskeys))
+	mux.Handle("POST /v1/me/passkeys", s.authed(s.myPasskeyCreate))
+	mux.Handle("POST /v1/me/passkeys/start", s.authed(s.myPasskeyStart))
+	mux.Handle("POST /v1/me/passkeys/check", s.authed(s.myPasskeyCheck))
+	mux.Handle("DELETE /v1/me/passkeys/{passkeyId}", s.authed(s.myPasskeyDelete))
+	mux.HandleFunc("GET /.well-known/assetlinks.json", s.assetLinks)
 
 	mux.Handle("POST /v1/farms", s.authed(s.createFarm))
 	mux.Handle("POST /v1/invitations/accept", s.authed(s.acceptInvitation))
@@ -449,6 +464,9 @@ func (s *Server) info(w http.ResponseWriter, r *http.Request) {
 	signIn := []string{}
 	if s.mailer.Enabled() {
 		signIn = append(signIn, "email_code")
+	}
+	if s.webauthn != nil {
+		signIn = append(signIn, "passkey")
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"version": Version, "signup": s.cfg.Signup, "sign_in": signIn, "removed_farm_days": s.cfg.RemovedFarmDays})
 }

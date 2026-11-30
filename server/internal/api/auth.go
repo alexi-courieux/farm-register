@@ -188,9 +188,8 @@ func (s *Server) emailVerify(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	dev := req.Device
-	if strings.TrimSpace(dev.Id) == "" || len(dev.Id) > 100 || len(str(dev.Name)) > 100 || len(str(dev.Platform)) > 50 {
-		writeError(w, http.StatusBadRequest, "invalid_request", "device.id is required (at most 100 characters)")
+	if err := checkDeviceInfo(req.Device); err != nil {
+		s.fail(w, r, err)
 		return
 	}
 	displayName := strings.TrimSpace(str(req.DisplayName))
@@ -223,13 +222,8 @@ func (s *Server) emailVerify(w http.ResponseWriter, r *http.Request) {
 		} else if err != nil {
 			return err
 		}
-		token, hash := newToken("frt_")
-		device, err := q.CreateDevice(r.Context(), user.ID, strings.TrimSpace(dev.Id), str(dev.Name), str(dev.Platform), hash)
-		if err != nil {
-			return err
-		}
-		sess = apitypes.Session{Token: token, User: toUser(user), Device: toDevice(device)}
-		return nil
+		sess, err = s.newSession(r.Context(), q, user, req.Device)
+		return err
 	})
 	if err != nil {
 		s.fail(w, r, err)
@@ -240,6 +234,24 @@ func (s *Server) emailVerify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, sess)
+}
+
+func checkDeviceInfo(dev apitypes.DeviceInfo) error {
+	if strings.TrimSpace(dev.Id) == "" || len(dev.Id) > 100 || len(str(dev.Name)) > 100 || len(str(dev.Platform)) > 50 {
+		return errorf(http.StatusBadRequest, "invalid_request", "device.id is required (at most 100 characters)")
+	}
+	return nil
+}
+
+// newSession signs a person in on a device: every way of signing in ends here, with one device
+// token (ADR 0009, ADR 0015).
+func (s *Server) newSession(ctx context.Context, q store.Q, user store.User, dev apitypes.DeviceInfo) (apitypes.Session, error) {
+	token, hash := newToken("frt_")
+	device, err := q.CreateDevice(ctx, user.ID, strings.TrimSpace(dev.Id), str(dev.Name), str(dev.Platform), hash)
+	if err != nil {
+		return apitypes.Session{}, err
+	}
+	return apitypes.Session{Token: token, User: toUser(user), Device: toDevice(device)}, nil
 }
 
 // useLoginCode checks an emailed code and uses it up. wrong: the code doesn't match, and the
@@ -356,16 +368,29 @@ func (s *Server) revokeMyDevice(w http.ResponseWriter, r *http.Request, sess ses
 		s.fail(w, r, err)
 		return
 	}
-	var wrongCode bool
+	byPasskey := req.ChallengeId != nil
+	if !byPasskey && (req.LoginId == nil || req.Code == nil) {
+		writeError(w, http.StatusForbidden, "code_required", "Signing out another device needs a code sent to your email")
+		return
+	}
+	var wrongCode, wrongPasskey bool
 	var target store.Device
 	err = s.store.Tx(r.Context(), func(q store.Q) error {
-		c, wrong, err := useLoginCode(r.Context(), q, req.LoginId, req.Code, apitypes.SignOutDevice, s.now())
-		if err != nil || wrong {
-			wrongCode = wrong
-			return err
-		}
-		if !strings.EqualFold(c.Email, sess.user.Email) {
-			return errorf(http.StatusBadRequest, "invalid_code", "This code is wrong or has expired; ask for a new one")
+		if byPasskey {
+			refused, err := s.checkOwnPasskey(r.Context(), q, sess.user, *req.ChallengeId, req.Credential)
+			if err != nil || refused {
+				wrongPasskey = refused
+				return err
+			}
+		} else {
+			c, wrong, err := useLoginCode(r.Context(), q, *req.LoginId, *req.Code, apitypes.SignOutDevice, s.now())
+			if err != nil || wrong {
+				wrongCode = wrong
+				return err
+			}
+			if !strings.EqualFold(c.Email, sess.user.Email) {
+				return errorf(http.StatusBadRequest, "invalid_code", "This code is wrong or has expired; ask for a new one")
+			}
 		}
 		devices, err := q.DevicesOf(r.Context(), sess.user.ID)
 		if err != nil {
@@ -384,6 +409,10 @@ func (s *Server) revokeMyDevice(w http.ResponseWriter, r *http.Request, sess ses
 	}
 	if wrongCode {
 		writeError(w, http.StatusBadRequest, "invalid_code", "This code is wrong or has expired; ask for a new one")
+		return
+	}
+	if wrongPasskey {
+		s.fail(w, r, errInvalidPasskey)
 		return
 	}
 	language := ""

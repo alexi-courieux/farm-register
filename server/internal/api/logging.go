@@ -98,6 +98,7 @@ func platformOf(p string) string {
 var securityCodes = map[string]bool{
 	"rate_limited":        true,
 	"invalid_code":        true,
+	"invalid_passkey":     true,
 	"signup_closed":       true,
 	"code_required":       true,
 	"wrong_account":       true,

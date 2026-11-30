@@ -24,6 +24,11 @@ export interface ApiSchemas {
   EmailStartRequest?: EmailStartRequest;
   EmailStartResponse?: EmailStartResponse;
   SignOutDeviceRequest?: SignOutDeviceRequest;
+  PasskeyChallenge?: PasskeyChallenge;
+  WebAuthnResponse?: WebAuthnResponse;
+  PasskeyVerifyRequest?: PasskeyVerifyRequest;
+  PasskeyCreateRequest?: PasskeyCreateRequest;
+  Passkey?: Passkey;
   EmailVerifyRequest?: EmailVerifyRequest;
   Session?: Session;
   Farm?: Farm;
@@ -145,19 +150,82 @@ export interface EmailStartResponse {
   login_id: string;
 }
 /**
+ * Either login_id and code, or challenge_id and credential.
+ *
  * This interface was referenced by `ApiSchemas`'s JSON-Schema
  * via the `definition` "SignOutDeviceRequest".
  */
 export interface SignOutDeviceRequest {
-  login_id: string;
+  login_id?: string;
   /**
    * The code emailed for login_id; it must have been sent to this person's own address.
    */
-  code: string;
+  code?: string;
+  /**
+   * From /v1/me/passkeys/check.
+   */
+  challenge_id?: string;
+  credential?: WebAuthnResponse;
   /**
    * Language of the notice email.
    */
   language?: 'en' | 'fr';
+}
+/**
+ * The PublicKeyCredential the authenticator gave, in its JSON form (PublicKeyCredential.toJSON(), or what Android Credential Manager returns).
+ *
+ * This interface was referenced by `ApiSchemas`'s JSON-Schema
+ * via the `definition` "WebAuthnResponse".
+ */
+export interface WebAuthnResponse {
+  [k: string]: unknown | undefined;
+}
+/**
+ * This interface was referenced by `ApiSchemas`'s JSON-Schema
+ * via the `definition` "PasskeyChallenge".
+ */
+export interface PasskeyChallenge {
+  /**
+   * Send it back with the answer. Valid 5 minutes
+   */
+  challenge_id: string;
+  /**
+   * WebAuthn options in their JSON form, { "publicKey": { ... } }, for PublicKeyCredential.parseCreationOptionsFromJSON / parseRequestOptionsFromJSON or Android Credential Manager.
+   */
+  options: {
+    [k: string]: unknown | undefined;
+  };
+}
+/**
+ * This interface was referenced by `ApiSchemas`'s JSON-Schema
+ * via the `definition` "PasskeyVerifyRequest".
+ */
+export interface PasskeyVerifyRequest {
+  challenge_id: string;
+  credential: WebAuthnResponse;
+  device: DeviceInfo;
+}
+/**
+ * This interface was referenced by `ApiSchemas`'s JSON-Schema
+ * via the `definition` "PasskeyCreateRequest".
+ */
+export interface PasskeyCreateRequest {
+  challenge_id: string;
+  credential: WebAuthnResponse;
+  /**
+   * What the person calls it, such as "My phone".
+   */
+  name?: string;
+}
+/**
+ * This interface was referenced by `ApiSchemas`'s JSON-Schema
+ * via the `definition` "Passkey".
+ */
+export interface Passkey {
+  id: string;
+  name: string;
+  created_at: string;
+  last_used_at?: string;
 }
 /**
  * This interface was referenced by `ApiSchemas`'s JSON-Schema
