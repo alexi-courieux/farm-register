@@ -11,7 +11,8 @@ You need Docker with Compose, and an SMTP account to send sign-in codes (your em
 ```sh
 git clone <this repository> farm-register && cd farm-register
 cp deploy/.env.example deploy/.env
-# edit deploy/.env: POSTGRES_PASSWORD, FARM_PUBLIC_URL, FARM_SMTP_URL, FARM_MAIL_FROM
+# edit deploy/.env: POSTGRES_PASSWORD (openssl rand -hex 32: letters and digits only, it goes
+# into a URL), FARM_PUBLIC_URL, FARM_SMTP_URL, FARM_MAIL_FROM
 docker compose -f deploy/docker-compose.yml up -d --build
 ```
 
