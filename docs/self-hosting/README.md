@@ -53,15 +53,24 @@ All settings are environment variables (in `deploy/.env` with Compose).
 
 ## HTTPS
 
-Put a reverse proxy in front for HTTPS: sign-in codes and farm data must not cross the internet in clear, and Android blocks plain HTTP by default. With [Caddy](https://caddyserver.com/), which gets certificates by itself:
+Put a reverse proxy in front for HTTPS: sign-in codes and farm data must not cross the internet in clear, passkeys need it, and Android blocks plain HTTP by default.
 
-```
-farm.example.org {
-    reverse_proxy localhost:8080
-}
+**On a server on the internet (a VPS), use `deploy/docker-compose.prod.yml`.** It adds [Caddy](https://caddyserver.com/), which gets and renews a Let's Encrypt certificate by itself, redirects HTTP to HTTPS and passes requests to the server. It also removes the server's and the database's ports from the host, so only Caddy can reach them.
+
+1. Point your domain's DNS (an `A` record, and `AAAA` for IPv6) at the server.
+2. In `deploy/.env`, set `FARM_DOMAIN=farm.example.org`. It sets `FARM_PUBLIC_URL=https://farm.example.org` and `FARM_TRUST_PROXY=true` for you.
+3. Open only ports 22, 80 and 443 in the firewall (and in your provider's firewall, if it has one).
+4. Start it with both files:
+
+```sh
+docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml up -d
 ```
 
-Then set `FARM_TRUST_PROXY=true` and `FARM_PUBLIC_URL=https://farm.example.org`, and keep port 8080 closed to the outside (`FARM_PORT=127.0.0.1:8080` in `deploy/.env`).
+Use both files in every later command too (`logs`, `pull`, `up`...). Check it: `curl https://farm.example.org/healthz`.
+
+> **Docker and the firewall.** A port Docker publishes is open to the internet **even if ufw or firewalld blocks it**: Docker writes its own firewall rules. That is why the prod file publishes nothing but Caddy's 80 and 443. Don't add a `ports:` line to the server or the database on a public machine.
+
+**Your own reverse proxy instead** (nginx, Traefik, an existing Caddy): proxy to `localhost:8080`, set `FARM_TRUST_PROXY=true` and `FARM_PUBLIC_URL=https://...`, and keep port 8080 closed to the outside (`FARM_PORT=127.0.0.1:8080` in `deploy/.env`).
 
 ## Rate limits
 
@@ -103,14 +112,60 @@ The log never holds request bodies, email addresses, tokens, codes or event cont
 
 ## Backups
 
-Two things hold a farm's data: the database and the attachments volume. Back up both, and keep a copy off the machine.
+Two things hold a farm's data: the database and the attachments (the `files` volume, or your bucket with `FARM_S3_BUCKET`). A volume on the server's disk is not a backup: losing the disk, the machine or the provider account loses it too. Keep backups **off the machine**, ideally at another provider, **encrypted** (they hold people's names and addresses and the farms' health records), and **try a restore** now and then.
+
+### Automatic backups with `deploy/backup.sh`
+
+The script uses [restic](https://restic.net/) (0.17 or later): encrypted on the server before it leaves, deduplicated (a nightly dump that barely changed takes almost no space), and stored in any S3-compatible bucket. Each run backs up the database (`pg_dump`) and the `files` volume, keeps 7 daily, 4 weekly and 6 monthly snapshots, and once a week checks a tenth of the stored data. With `FARM_S3_BUCKET`, attachments are already in a bucket and aren't copied: turn on versioning (or replication) for that bucket at its provider instead.
+
+Set it up once, as root:
+
+```sh
+apt install restic          # or a release from github.com/restic/restic; then: restic version (0.17+)
+mkdir -p /etc/farm-register
+openssl rand -base64 32 > /etc/farm-register/restic-password && chmod 600 /etc/farm-register/restic-password
+cp deploy/backup.env.example deploy/backup.env && chmod 600 deploy/backup.env
+# edit deploy/backup.env: RESTIC_REPOSITORY, the bucket's keys, optionally BACKUP_PING_URL
+set -a; . deploy/backup.env; set +a; restic init    # creates the encrypted repository in the bucket
+deploy/backup.sh                                    # a first run by hand
+```
+
+**Copy the restic password and the bucket keys somewhere other than this server** (a password manager). Without the password nobody can read the backups, you included, and a backup whose key was on the lost server is lost with it.
+
+Then run it every night from root's crontab (`crontab -e`):
+
+```
+15 3 * * * /opt/farm-register/deploy/backup.sh >> /var/log/farm-register-backup.log 2>&1
+```
+
+Set `BACKUP_PING_URL` to a [Healthchecks](https://healthchecks.io/) check (hosted, or self-hosted) or an Uptime Kuma push monitor: you are alerted when a night's backup fails or doesn't run, instead of finding out the day you need it.
+
+### Restoring
+
+On the same server, or a new one set up as in [Install](#install-with-docker-compose) with the same `deploy/.env` (`POSTGRES_PASSWORD` included) and `deploy/backup.env`, as root:
+
+```sh
+set -a; . deploy/backup.env; set +a
+restic snapshots                       # what's there; "latest" below can be a snapshot ID
+C="docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml"
+
+$C up -d                               # on a new server: creates the database, its roles and the volumes
+$C stop server caddy
+restic dump --tag db latest /farm_register.dump | $C exec -T db pg_restore -U farm_register -d farm_register --clean --if-exists
+restic restore --tag files latest --target /   # puts the attachments back in the files volume
+$C start server caddy
+```
+
+Snapshots carry the host name `farm-register`, not the machine's, so on a new server the nightly backups carry on in the same series. To try a restore without touching the live server, restore the dump into a throwaway `postgres:18-alpine` container (create the role `farm_register_app` first) and count a table's rows.
+
+### By hand
 
 ```sh
 docker compose -f deploy/docker-compose.yml exec -T db pg_dump -U farm_register -Fc farm_register > farm-register-$(date +%F).dump
 docker run --rm -v farm-register_files:/data -v "$PWD":/backup alpine tar czf /backup/files-$(date +%F).tgz -C /data .
 ```
 
-To restore: start the stack on an empty database, stop the server, `pg_restore -U farm_register -d farm_register --clean` the dump, untar the files into the volume, and start the server again.
+To restore: start the stack on an empty database, stop the server, `pg_restore -U farm_register -d farm_register --clean --if-exists` the dump, untar the files into the volume, and start the server again.
 
 Each farm can also export its own event log (`GET /v1/farms/{id}/export.ndjson`), and the app makes full backups with attachments. Those are a farm's own copy, not a server backup.
 
@@ -121,7 +176,7 @@ git pull
 docker compose -f deploy/docker-compose.yml up -d --build
 ```
 
-The server migrates the database when it starts. Migrations only add tables and columns; take a backup before upgrading anyway. To run them on their own: `docker compose ... run --rm server migrate`.
+With the prod file, add `-f deploy/docker-compose.prod.yml` (and `docker compose ... pull caddy` now and then for Caddy's updates). The server migrates the database when it starts. Migrations only add tables and columns; take a backup before upgrading anyway. To run them on their own: `docker compose ... run --rm server migrate`.
 
 ## Using your own PostgreSQL
 

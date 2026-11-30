@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: Farm Register contributors
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# Caddy for docker-compose.prod.yml. It gets and renews the HTTPS certificate for FARM_DOMAIN
+# by itself, redirects HTTP to HTTPS, and passes requests to the server.
+
+{$FARM_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		# Browsers keep to HTTPS for this domain for a year.
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	reverse_proxy server:8080 {
+		# Matches a line in Caddy's log with the server's (upstream_request_id).
+		header_up X-Request-Id {http.request.uuid}
+	}
+}

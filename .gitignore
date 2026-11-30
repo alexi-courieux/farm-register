@@ -72,3 +72,6 @@ server/bin/
 
 # Local HTTPS certificates for phone testing (scripts/phone-certs.mjs)
 .certs/
+# deploy/backup.sh settings (bucket keys) and restic password
+deploy/backup.env
+deploy/restic-password

@@ -1,0 +1,51 @@
+# SPDX-FileCopyrightText: Farm Register contributors
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# A server on the internet: Caddy in front for HTTPS, nothing else reachable from outside.
+# Used on top of docker-compose.yml:
+#   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.prod.yml up -d
+# Set FARM_DOMAIN in deploy/.env and point the domain's DNS at this machine first.
+# Open only ports 22, 80 and 443 in the firewall. Backups: deploy/backup.sh (docs/self-hosting).
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 20m
+    max-file: "5"
+
+services:
+  db:
+    # No port on the host: only the server reaches the database, on Compose's own network.
+    # (A port Docker publishes is open to the internet even when ufw blocks it.)
+    ports: !reset []
+
+  server:
+    # No port on the host either: only Caddy reaches the server.
+    ports: !reset []
+    environment:
+      FARM_PUBLIC_URL: https://${FARM_DOMAIN:?set FARM_DOMAIN in deploy/.env}
+      # Caddy adds the client's address to X-Forwarded-For: rate limits and logs need it.
+      FARM_TRUST_PROXY: "true"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      - server
+    environment:
+      FARM_DOMAIN: ${FARM_DOMAIN:?set FARM_DOMAIN in deploy/.env}
+    ports:
+      - "80:80"         # Let's Encrypt's check, and the redirect to HTTPS
+      - "443:443"
+      - "443:443/udp"   # HTTP/3
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificates and keys. Keep this volume: getting new certificates on every start
+      # soon hits Let's Encrypt's rate limits.
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:
