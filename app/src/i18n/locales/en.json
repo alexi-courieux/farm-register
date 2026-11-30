@@ -866,9 +866,10 @@
       "code_required": "A code sent to your email is needed to sign out another device.",
       "invalid_passkey": "This passkey didn’t work. Try again, or get a code by email.",
       "passkeys_unavailable": "This server doesn’t offer passkeys. Get a code by email.",
-      "passkey_exists": "This passkey is already added.",
+      "passkey_exists": "This device already has a passkey for this account.",
       "too_many_passkeys": "This account has too many passkeys. Remove one first.",
-      "no_passkey": "This account has no passkey."
+      "no_passkey": "This account has no passkey. Get a code by email.",
+      "passkey_failed": "The passkey didn’t work. Get a code by email."
     },
     "localNothingSent": "Nothing is sent until you choose to.",
     "localAllSent": "Everything you already recorded will be sent.",
@@ -921,22 +922,29 @@
       "sendCode": "Email me a code",
       "signOutNamed": "Sign out {{device}}",
       "confirmPasskey": "Confirm with a passkey",
-      "signOutConfirmPasskey": "Sign out {{device}}? At its next connection it deletes the farms it holds through this account, including entries it hasn’t sent yet. A phone that stays offline keeps what it has. You will confirm with your passkey."
+      "signOutConfirmPasskey": "Sign out {{device}}? At its next connection it deletes the farms it holds through this account, including entries it hasn’t sent yet. A phone that stays offline keeps what it has. You will confirm with your passkey.",
+      "signOutNamedAria": "Sign out {{device}}"
     },
     "passkeySignIn": "Sign in with a passkey",
     "orEmail": "Or get a code by email:",
     "passkeys": {
       "show": "Passkeys of this account",
       "title": "Passkeys",
-      "help": "Sign in with this device’s fingerprint, face or PIN instead of an emailed code. The emailed code always still works.",
+      "help": "Sign in with this device’s fingerprint, face or screen lock instead of an emailed code. The emailed code always still works. Add a passkey only on your own phone or computer.",
       "none": "No passkey yet.",
       "add": "Add a passkey on this device",
-      "added": "Passkey added. Next time, choose “Sign in with a passkey”.",
+      "added": "Passkey added. Next time you sign in on {{host}} in a web browser, choose “Sign in with a passkey”.",
       "remove": "Remove",
-      "removeConfirm": "Remove the passkey “{{name}}”? It will no longer sign you in. The emailed code still works.",
+      "removeConfirm": "Remove the passkey “{{name}}”? It will no longer sign you in; the emailed code still works. It also stays in your phone’s or browser’s password list: you can delete it there.",
       "lastUsed": "last used {{date}}",
-      "addedOn": "added {{date}}"
-    }
+      "addedOn": "Added {{date}}",
+      "removed": "Passkey removed.",
+      "systemPrompt": "Next, your device asks you to confirm with your fingerprint, face or screen lock. This is normal.",
+      "noPasskeyUsed": "No passkey was used. A code was emailed to you instead.",
+      "removeNamed": "Remove the passkey {{name}}"
+    },
+    "passkeyHint": "Uses your fingerprint, face or screen lock, if you set up a passkey on this device.",
+    "passkeyNotUsed": "No passkey was used. You can get a code by email."
   },
   "members": {
     "title": "People and access",

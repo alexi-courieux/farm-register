@@ -196,6 +196,7 @@ export function SyncSection() {
       {adding ? (
         <SignInForm
           lockServer={syncServer}
+          allowPasskey
           onCancel={() => setAdding(false)}
           onSignedIn={async (account) => {
             await sync.addPerson(store, account);
@@ -430,6 +431,7 @@ function MyDevices({ account }: { account: Account }) {
   const [target, setTarget] = useState<{ device: Device; login_id: string }>();
   const [code, setCode] = useState('');
   const [hasPasskey, setHasPasskey] = useState(false);
+  const [info, setInfo] = useState('');
   const passkeysOn = usePasskeysOn(account.server);
   const showDate = (iso?: string) => (iso ? new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: 'medium' }).format(new Date(iso)) : '');
   const label = (d: Device) => d.name || d.platform || t('members.aDevice');
@@ -457,7 +459,7 @@ function MyDevices({ account }: { account: Account }) {
   if (!open) {
     return (
       <div className="basis-full">
-        <Button variant="link" className="h-auto p-0" onClick={() => setOpen(true)}>
+        <Button variant="link" className="min-h-12 px-0" onClick={() => setOpen(true)}>
           {t('sync.devices.show')}
         </Button>
       </div>
@@ -466,6 +468,7 @@ function MyDevices({ account }: { account: Account }) {
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
+    setInfo('');
     setError('');
     try {
       await fn();
@@ -485,20 +488,26 @@ function MyDevices({ account }: { account: Account }) {
       try {
         credential = await getPasskey(challenge.options);
       } catch (err) {
-        if (isPasskeyCancelled(err)) return;
-        throw err;
+        // No passkey here (often it was on the lost phone itself): the emailed code instead.
+        if (!isPasskeyCancelled(err)) throw err;
+        await sendCode(d);
+        setInfo(t('sync.passkeys.noPasskeyUsed'));
+        return;
       }
       await api.signOutDevice(d.id, { challenge_id: challenge.challenge_id, credential, language });
       setDevices((list) => list?.filter((x) => x.id !== d.id));
       setDone(t('sync.devices.signedOut', { device: label(d) }));
     });
+  const sendCode = async (d: Device) => {
+    const res = await sync.api(account.server).emailStart({ email: account.email, language, purpose: 'sign_out_device' });
+    setCode('');
+    setTarget({ device: d, login_id: res.login_id });
+  };
   const start = (d: Device) =>
     run(async () => {
       if (!(await confirm({ title: t('sync.devices.signOut'), text: t('sync.devices.signOutConfirm', { device: label(d) }), action: t('sync.devices.sendCode'), destructive: true }))) return;
       setDone('');
-      const res = await sync.api(account.server).emailStart({ email: account.email, language, purpose: 'sign_out_device' });
-      setCode('');
-      setTarget({ device: d, login_id: res.login_id });
+      await sendCode(d);
     });
   const finish = (e: FormEvent) => {
     e.preventDefault();
@@ -515,6 +524,7 @@ function MyDevices({ account }: { account: Account }) {
     <div className="basis-full space-y-2">
       <h4 className="text-sm font-medium">{t('sync.devices.title')}</h4>
       {error ? <Notice tone="error">{error}</Notice> : null}
+      {info ? <Notice>{info}</Notice> : null}
       {done ? <Notice tone="success">{done}</Notice> : null}
       {target ? (
         <form onSubmit={finish} className="space-y-3">
@@ -543,7 +553,7 @@ function MyDevices({ account }: { account: Account }) {
                 <span className="block text-sm text-muted-foreground">{t('sync.devices.lastSeen', { date: showDate(d.last_seen_at ?? d.created_at) })}</span>
               </span>
               {here || target ? null : (
-                <Button variant="destructive-outline" disabled={busy} onClick={() => void (hasPasskey && passkeysOn ? signOutWithPasskey(d) : start(d))}>
+                <Button variant="destructive-outline" disabled={busy} aria-label={t('sync.devices.signOutNamedAria', { device: label(d) })} onClick={() => void (hasPasskey && passkeysOn ? signOutWithPasskey(d) : start(d))}>
                   {t('sync.devices.signOut')}
                 </Button>
               )}
@@ -572,6 +582,7 @@ function MyPasskeys({ account }: { account: Account }) {
   const [error, setError] = useState('');
   const [done, setDone] = useState('');
   const [busy, setBusy] = useState(false);
+  const [info, setInfo] = useState('');
   const [pending, setPending] = useState<string>();
   const [code, setCode] = useState('');
   const language = i18n.resolvedLanguage === 'fr' ? 'fr' : 'en';
@@ -595,7 +606,7 @@ function MyPasskeys({ account }: { account: Account }) {
   if (!open) {
     return (
       <div className="basis-full">
-        <Button variant="link" className="h-auto p-0" onClick={() => setOpen(true)}>
+        <Button variant="link" className="min-h-12 px-0" onClick={() => setOpen(true)}>
           {t('sync.passkeys.show')}
         </Button>
       </div>
@@ -606,10 +617,12 @@ function MyPasskeys({ account }: { account: Account }) {
     setBusy(true);
     setError('');
     setDone('');
+    setInfo('');
     try {
       await fn();
     } catch (e) {
-      if (!isPasskeyCancelled(e)) setError(errorText(e));
+      if (isPasskeyCancelled(e)) setInfo(t('sync.passkeyNotUsed'));
+      else setError(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -622,7 +635,7 @@ function MyPasskeys({ account }: { account: Account }) {
     const key = await api.passkeyAdd({ challenge_id: challenge.challenge_id, credential, name: deviceName(), language });
     setKeys((list) => [...(list ?? []), key]);
     setPending(undefined);
-    setDone(t('sync.passkeys.added'));
+    setDone(t('sync.passkeys.added', { host: new URL(account.server).host }));
   };
   // With a passkey already: it confirms. Without: a code emailed to the account (ADR 0015).
   const add = () =>
@@ -630,8 +643,15 @@ function MyPasskeys({ account }: { account: Account }) {
       const api = sync.api(account.server, account.token);
       if (keys?.length) {
         const check = await api.passkeyCheck();
-        await create({ challenge_id: check.challenge_id, credential: await getPasskey(check.options) });
-        return;
+        let credential: Record<string, unknown> | undefined;
+        try {
+          credential = await getPasskey(check.options);
+        } catch (err) {
+          // The other passkey isn't on this device: the emailed code instead.
+          if (!isPasskeyCancelled(err)) throw err;
+        }
+        if (credential) return create({ challenge_id: check.challenge_id, credential });
+        setInfo(t('sync.passkeys.noPasskeyUsed'));
       }
       const res = await api.emailStart({ email: account.email, language, purpose: 'add_passkey' });
       setCode('');
@@ -646,6 +666,7 @@ function MyPasskeys({ account }: { account: Account }) {
       if (!(await confirm({ title: t('sync.passkeys.remove'), text: t('sync.passkeys.removeConfirm', { name: label(k) }), action: t('sync.passkeys.remove'), destructive: true }))) return;
       await sync.api(account.server, account.token).removePasskey(k.id, language);
       setKeys((list) => list?.filter((x) => x.id !== k.id));
+      setDone(t('sync.passkeys.removed'));
     });
 
   return (
@@ -653,6 +674,7 @@ function MyPasskeys({ account }: { account: Account }) {
       <h4 className="text-sm font-medium">{t('sync.passkeys.title')}</h4>
       <p className="text-sm text-muted-foreground">{t('sync.passkeys.help')}</p>
       {error ? <Notice tone="error">{error}</Notice> : null}
+      {info ? <Notice>{info}</Notice> : null}
       {done ? <Notice tone="success">{done}</Notice> : null}
       {!keys && !error ? <p className="text-sm text-muted-foreground">{t('sync.devices.loading')}</p> : null}
       {keys?.length === 0 ? <p className="text-sm text-muted-foreground">{t('sync.passkeys.none')}</p> : null}
@@ -663,7 +685,7 @@ function MyPasskeys({ account }: { account: Account }) {
               <span className="block">{label(k)}</span>
               {k.last_used_at ? <span className="block text-sm text-muted-foreground">{t('sync.passkeys.lastUsed', { date: showDate(k.last_used_at) })}</span> : null}
             </span>
-            <Button variant="destructive-outline" disabled={busy} onClick={() => void remove(k)}>
+            <Button variant="destructive-outline" disabled={busy} aria-label={t('sync.passkeys.removeNamed', { name: label(k) })} onClick={() => void remove(k)}>
               {t('sync.passkeys.remove')}
             </Button>
           </li>
@@ -672,12 +694,12 @@ function MyPasskeys({ account }: { account: Account }) {
       {pending ? (
         <form onSubmit={finish} className="space-y-3">
           <Notice>{t('sync.codeSent', { email: account.email })}</Notice>
-          <Field label={t('sync.code')} htmlFor={`passkey-code-${account.user_id}`} help={t('sync.codeHelp')}>
+          <Field label={t('sync.code')} htmlFor={`passkey-code-${account.user_id}`} help={`${t('sync.codeHelp')} ${t('sync.passkeys.systemPrompt')}`}>
             <Input id={`passkey-code-${account.user_id}`} inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} className="text-lg tracking-widest" />
           </Field>
           <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={busy || code.replace(/\D/g, '').length < 8}>
-              {t('sync.passkeys.add')}
+              {t('common.continue')}
             </Button>
             <Button type="button" variant="outline" onClick={() => setPending(undefined)}>
               {t('common.cancel')}

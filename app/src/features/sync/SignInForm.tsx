@@ -115,6 +115,12 @@ export function useApiErrorText(): (err: unknown) => string {
     (err: unknown) => {
       if (err instanceof NetworkError) return t('sync.errors.offline');
       if (err instanceof ApiError) return t(`sync.errors.${err.code}`, { defaultValue: t('sync.errors.other', { message: err.message }) });
+      // A browser's passkey error: its own text is technical and English.
+      if (err instanceof DOMException) {
+        if (err.name === 'InvalidStateError') return t('sync.errors.passkey_exists');
+        if (err.name === 'NotSupportedError') return t('sync.errors.passkeys_unavailable');
+        return t('sync.errors.passkey_failed');
+      }
       return t('common.error', { message: err instanceof Error ? err.message : String(err) });
     },
     [t],
@@ -161,6 +167,7 @@ export function SignInForm({
   sendLabel,
   secondaryAction,
   lockServer,
+  allowPasskey,
 }: {
   /** Called with the new account. Throw to show the error and let the person try again. */
   onSignedIn: (account: Account) => Promise<void> | void;
@@ -177,6 +184,11 @@ export function SignInForm({
   secondaryAction?: ReactNode;
   /** The server is fixed (a farm already on one). */
   lockServer?: string;
+  /**
+   * Offer "Sign in with a passkey" (ADR 0015): only where someone who already has an account
+   * signs in. A new account can't have a passkey yet.
+   */
+  allowPasskey?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const sync = useSyncEngine();
@@ -189,20 +201,28 @@ export function SignInForm({
   const [pending, setPending] = useState<PendingSignIn>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [busyWith, setBusyWith] = useState<'passkey' | 'email'>();
+  const [info, setInfo] = useState('');
   const [resent, setResent] = useState(false);
   const serverValue = lockServer ?? server ?? defaultServer;
-  const passkeys = usePasskeysOn(serverValue);
+  const passkeysOffered = usePasskeysOn(serverValue);
+  const passkeys = !!allowPasskey && !askName && !invitation && passkeysOffered;
+  // The passkey leads, unless an email address is already there to send a code to.
+  const passkeyFirst = passkeys && !defaultEmail;
   const language = i18n.resolvedLanguage === 'fr' ? 'fr' : 'en';
 
-  const run = async (fn: () => Promise<void>) => {
+  const run = async (fn: () => Promise<void>, which: 'passkey' | 'email' = 'email') => {
     setError('');
+    setInfo('');
     setBusy(true);
+    setBusyWith(which);
     try {
       await fn();
     } catch (err) {
       setError(errorText(err));
     } finally {
       setBusy(false);
+      setBusyWith(undefined);
     }
   };
 
@@ -212,11 +232,12 @@ export function SignInForm({
       try {
         account = await sync.signInWithPasskey(serverValue);
       } catch (err) {
-        if (isPasskeyCancelled(err)) return;
+        // Closed, timed out, or no passkey on this device: the same to the browser.
+        if (isPasskeyCancelled(err)) return setInfo(t('sync.passkeyNotUsed'));
         throw err;
       }
       await onSignedIn(account);
-    });
+    }, 'passkey');
 
   const sendCode = () => sync.signInStart(serverValue, email, { language, ...(invitation ? { invitation } : {}) });
 
@@ -284,12 +305,14 @@ export function SignInForm({
       {error ? <Notice tone="error">{error}</Notice> : null}
       {lockServer ? null : <ServerField key={defaultServer} value={serverValue} onChange={setServer} />}
       {serverValue.startsWith('http://') ? <Notice tone="warning">{t('sync.plainHttp')}</Notice> : null}
+      {info ? <Notice>{info}</Notice> : null}
       {passkeys ? (
-        <div className="space-y-3">
-          <Button type="button" size="lg" className="w-full sm:w-auto" disabled={busy} onClick={() => void passkeySignIn()}>
-            {t('sync.passkeySignIn')}
+        <div className="space-y-2">
+          <Button type="button" size="lg" variant={passkeyFirst ? 'default' : 'outline'} className="w-full sm:w-auto" disabled={busy} onClick={() => void passkeySignIn()}>
+            {busyWith === 'passkey' ? t('sync.working') : t('sync.passkeySignIn')}
           </Button>
-          <p className="text-sm text-muted-foreground">{t('sync.orEmail')}</p>
+          <p className="text-sm text-muted-foreground">{t('sync.passkeyHint')}</p>
+          <p className="pt-2 text-sm text-muted-foreground">{t('sync.orEmail')}</p>
         </div>
       ) : null}
       <Field label={t('sync.email')} htmlFor="signin-email">
@@ -301,8 +324,8 @@ export function SignInForm({
         </Field>
       ) : null}
       <FormActions sticky={false}>
-        <Button type="submit" size="lg" variant={passkeys ? 'outline' : 'default'} disabled={busy || !email.includes('@')}>
-          {busy ? t('sync.working') : (sendLabel ?? t('sync.sendCode'))}
+        <Button type="submit" size="lg" variant={passkeyFirst ? 'outline' : 'default'} disabled={busy || !email.includes('@')}>
+          {busyWith === 'email' ? t('sync.working') : (sendLabel ?? t('sync.sendCode'))}
         </Button>
         {secondaryAction ?? cancel}
       </FormActions>

@@ -866,9 +866,10 @@
       "code_required": "Un code envoyé à votre e-mail est nécessaire pour déconnecter un autre appareil.",
       "invalid_passkey": "Cette clé d’accès n’a pas marché. Réessayez, ou recevez un code par e-mail.",
       "passkeys_unavailable": "Ce serveur ne propose pas les clés d’accès. Recevez un code par e-mail.",
-      "passkey_exists": "Cette clé d’accès est déjà ajoutée.",
+      "passkey_exists": "Cet appareil a déjà une clé d’accès pour ce compte.",
       "too_many_passkeys": "Ce compte a trop de clés d’accès. Retirez-en une d’abord.",
-      "no_passkey": "Ce compte n’a pas de clé d’accès."
+      "no_passkey": "Ce compte n’a pas de clé d’accès. Recevez un code par e-mail.",
+      "passkey_failed": "La clé d’accès n’a pas fonctionné. Recevez un code par e-mail."
     },
     "localNothingSent": "Rien n'est envoyé tant que vous ne l'avez pas choisi.",
     "localAllSent": "Tout ce que vous avez déjà saisi sera envoyé.",
@@ -921,22 +922,29 @@
       "sendCode": "M’envoyer un code",
       "signOutNamed": "Déconnecter {{device}}",
       "confirmPasskey": "Confirmer avec une clé d’accès",
-      "signOutConfirmPasskey": "Déconnecter {{device}} ? À sa prochaine connexion, il supprime les élevages qu’il a par ce compte, y compris les saisies pas encore envoyées. Un téléphone qui reste hors connexion garde ce qu’il a. Vous confirmerez avec votre clé d’accès."
+      "signOutConfirmPasskey": "Déconnecter {{device}} ? À sa prochaine connexion, il supprime les élevages qu’il a par ce compte, y compris les saisies pas encore envoyées. Un téléphone qui reste hors connexion garde ce qu’il a. Vous confirmerez avec votre clé d’accès.",
+      "signOutNamedAria": "Déconnecter {{device}}"
     },
     "passkeySignIn": "Se connecter avec une clé d’accès",
     "orEmail": "Ou recevoir un code par e-mail :",
     "passkeys": {
       "show": "Clés d’accès de ce compte",
       "title": "Clés d’accès",
-      "help": "Connectez-vous avec l’empreinte, le visage ou le code de cet appareil au lieu d’un code par e-mail. Le code par e-mail marche toujours.",
+      "help": "Connectez-vous avec l’empreinte digitale, le visage ou le code de verrouillage de cet appareil au lieu d’un code par e-mail. Le code par e-mail fonctionne toujours. N’ajoutez une clé d’accès que sur votre propre téléphone ou ordinateur.",
       "none": "Aucune clé d’accès pour l’instant.",
       "add": "Ajouter une clé d’accès sur cet appareil",
-      "added": "Clé d’accès ajoutée. La prochaine fois, choisissez « Se connecter avec une clé d’accès ».",
+      "added": "Clé d’accès ajoutée. La prochaine fois que vous vous connectez sur {{host}} dans un navigateur, choisissez « Se connecter avec une clé d’accès ».",
       "remove": "Retirer",
-      "removeConfirm": "Retirer la clé d’accès « {{name}} » ? Elle ne vous connectera plus. Le code par e-mail marche toujours.",
+      "removeConfirm": "Retirer la clé d’accès « {{name}} » ? Elle ne vous connectera plus ; le code par e-mail fonctionne toujours. Elle reste aussi dans la liste des mots de passe de votre téléphone ou navigateur : vous pouvez l’y supprimer.",
       "lastUsed": "dernière utilisation le {{date}}",
-      "addedOn": "ajoutée le {{date}}"
-    }
+      "addedOn": "Ajoutée le {{date}}",
+      "removed": "Clé d’accès retirée.",
+      "systemPrompt": "Ensuite, votre appareil vous demande de confirmer avec votre empreinte digitale, votre visage ou le verrouillage de l’écran. C’est normal.",
+      "noPasskeyUsed": "Aucune clé d’accès utilisée. Un code vous a été envoyé par e-mail à la place.",
+      "removeNamed": "Retirer la clé d’accès {{name}}"
+    },
+    "passkeyHint": "Avec votre empreinte digitale, votre visage ou le verrouillage de l’appareil, si vous avez créé une clé d’accès ici.",
+    "passkeyNotUsed": "Aucune clé d’accès utilisée. Vous pouvez recevoir un code par e-mail."
   },
   "members": {
     "title": "Personnes et accès",

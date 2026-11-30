@@ -81,7 +81,7 @@ test('passkeys: add one, sign in with it on a new device, sign out a lost one, r
     await section.getByRole('button', { name: 'Add a passkey on this device' }).click();
     const codeMail = await nextMail(owner, before, /add a passkey/i);
     await section.getByLabel('Code from the email').fill(codeMail.code ?? '');
-    await section.getByRole('button', { name: 'Add a passkey on this device' }).click();
+    await section.getByRole('button', { name: 'Continue' }).click();
     await expect(section.getByText('Passkey added.', { exact: false })).toBeVisible();
     await nextMail(owner, codeMail.count, /passkey was added/i);
     const { credentials } = await ownerKey.cdp.send('WebAuthn.getCredentials', { authenticatorId: ownerKey.id });
@@ -114,8 +114,8 @@ test('passkeys: add one, sign in with it on a new device, sign out a lost one, r
     const section = syncSection(owner);
     await section.getByRole('button', { name: 'Devices signed in to this account' }).click();
     // One other device: one "Sign out" (the account's own row holds the list of its devices).
-    await expect(section.getByRole('button', { name: 'Sign out', exact: true })).toHaveCount(1);
-    await section.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await expect(section.getByRole('button', { name: /^Sign out / })).toHaveCount(1);
+    await section.getByRole('button', { name: /^Sign out / }).click();
     await owner.getByRole('button', { name: 'Confirm with a passkey' }).click();
     await expect(section.getByText(/is signed out\./)).toBeVisible();
     // Only the notice: no code was asked.
@@ -126,7 +126,7 @@ test('passkeys: add one, sign in with it on a new device, sign out a lost one, r
   await test.step('removed, the passkey no longer signs in', async () => {
     const section = syncSection(owner);
     await section.getByRole('button', { name: 'Passkeys of this account' }).click();
-    await section.getByRole('button', { name: 'Remove', exact: true }).click();
+    await section.getByRole('button', { name: /^Remove the passkey/ }).click();
     await owner.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
     await expect(section.getByText('No passkey yet.')).toBeVisible();
 

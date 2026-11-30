@@ -130,7 +130,7 @@ export function JoinFarm({ invitation: initialInvitation = '' }: { invitation?: 
             {t('sync.continueAs', { email: a.email })}
           </Button>
         ))}
-        <SignInForm key={memberEmail} defaultEmail={memberEmail} onSignedIn={showFarms} onCancel={() => setStep('code')} />
+        <SignInForm key={memberEmail} defaultEmail={memberEmail} allowPasskey onSignedIn={showFarms} onCancel={() => setStep('code')} />
       </div>
     );
   }
