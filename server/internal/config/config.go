@@ -28,6 +28,11 @@ type Config struct {
 	Signup string
 	// AdminEmail, if set, is the only address that may create the first account of an invite-only server (FARM_ADMIN_EMAIL).
 	AdminEmail string
+	// OperatorName and ContactEmail say who runs this server, on the public privacy and account
+	// deletion pages (FARM_OPERATOR_NAME, FARM_CONTACT_EMAIL, which falls back to FARM_ADMIN_EMAIL).
+	// Without a contact address those pages answer 404: a policy with nobody to write to is no policy.
+	OperatorName string
+	ContactEmail string
 	// DataDir holds attachments (FARM_DATA_DIR, default ./data).
 	DataDir string
 	// MaxAttachmentBytes caps one upload (FARM_MAX_ATTACHMENT_MB, default 20).
@@ -78,15 +83,20 @@ type S3Config struct {
 
 func FromEnv() (Config, error) {
 	c := Config{
-		DatabaseURL: os.Getenv("FARM_DATABASE_URL"),
-		Listen:      envOr("FARM_LISTEN", ":8080"),
-		PublicURL:   strings.TrimRight(os.Getenv("FARM_PUBLIC_URL"), "/"),
-		Signup:      envOr("FARM_SIGNUP", "invite"),
-		DataDir:     envOr("FARM_DATA_DIR", "data"),
-		AdminEmail:  strings.ToLower(strings.TrimSpace(os.Getenv("FARM_ADMIN_EMAIL"))),
-		SMTPURL:     os.Getenv("FARM_SMTP_URL"),
-		MailFrom:    os.Getenv("FARM_MAIL_FROM"),
-		LogFormat:   envOr("FARM_LOG_FORMAT", "json"),
+		DatabaseURL:  os.Getenv("FARM_DATABASE_URL"),
+		Listen:       envOr("FARM_LISTEN", ":8080"),
+		PublicURL:    strings.TrimRight(os.Getenv("FARM_PUBLIC_URL"), "/"),
+		Signup:       envOr("FARM_SIGNUP", "invite"),
+		DataDir:      envOr("FARM_DATA_DIR", "data"),
+		AdminEmail:   strings.ToLower(strings.TrimSpace(os.Getenv("FARM_ADMIN_EMAIL"))),
+		SMTPURL:      os.Getenv("FARM_SMTP_URL"),
+		OperatorName: strings.TrimSpace(os.Getenv("FARM_OPERATOR_NAME")),
+		ContactEmail: strings.ToLower(strings.TrimSpace(os.Getenv("FARM_CONTACT_EMAIL"))),
+		MailFrom:     os.Getenv("FARM_MAIL_FROM"),
+		LogFormat:    envOr("FARM_LOG_FORMAT", "json"),
+	}
+	if c.ContactEmail == "" {
+		c.ContactEmail = c.AdminEmail
 	}
 	var problems []string
 	if c.DatabaseURL == "" {

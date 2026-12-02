@@ -1,0 +1,34 @@
+<!--
+  SPDX-FileCopyrightText: Farm Register contributors
+  SPDX-License-Identifier: AGPL-3.0-only
+-->
+
+{{define "page"}}{{if eq .Lang "fr"}}
+<h1>Supprimer mon compte</h1>
+<p>Pour supprimer votre compte Farm Register et les données associées sur le serveur, écrivez à <a href="mailto:{{.Contact}}?subject=Suppression%20de%20mon%20compte%20Farm%20Register">{{.Contact}}</a> <strong>depuis l'adresse e-mail du compte</strong> (c'est ainsi que nous vérifions que la demande vient de vous), avec pour objet « Suppression de mon compte Farm Register ». Nous répondons sous 30 jours au plus tard.</p>
+<h2>Ce qui est supprimé</h2>
+<ul>
+<li>Votre compte : adresse e-mail, nom affiché, clés d'accès, appareils connectés.</li>
+<li>Les fermes dont vous êtes le seul membre, avec leurs fichiers, si vous le demandez.</li>
+<li>Pour les fermes partagées : votre appartenance est retirée ; votre nom reste indiqué comme auteur des inscriptions que vous avez saisies, tant que la ferme existe.</li>
+</ul>
+<h2>Ce qui est conservé, et pourquoi</h2>
+<p>Le registre d'élevage est un document légal (en France, à conserver au moins 5 ans après la dernière inscription : arrêté du 5 juin 2000, art. 11). Les inscriptions déjà faites dans une ferme partagée restent donc dans le registre de la ferme, signées de leur auteur. Les sauvegardes expirent au plus tard après 6 mois.</p>
+<h2>Avant de demander</h2>
+<p>Exportez une sauvegarde de vos fermes dans l'application (Réglages, Sauvegarde). Une ferme qui ne vit que sur votre téléphone n'est pas concernée : désinstallez l'application pour l'effacer.</p>
+<p class="muted">Responsable : {{.Operator}}. Voir la <a href="/privacy?lang=fr">politique de confidentialité</a>.</p>
+{{else}}
+<h1>Delete my account</h1>
+<p>To delete your Farm Register account and its data on the server, email <a href="mailto:{{.Contact}}?subject=Delete%20my%20Farm%20Register%20account">{{.Contact}}</a> <strong>from the account's email address</strong> (that is how we check the request comes from you), with the subject “Delete my Farm Register account”. We answer within 30 days at the latest.</p>
+<h2>What is deleted</h2>
+<ul>
+<li>Your account: email address, display name, passkeys, signed-in devices.</li>
+<li>Farms where you are the only member, with their files, if you ask.</li>
+<li>For shared farms: your membership is removed; your name stays as the author of the entries you made, as long as the farm exists.</li>
+</ul>
+<h2>What is kept, and why</h2>
+<p>The livestock register is a legal document (in France, kept at least 5 years after the last entry: arrêté of 5 June 2000, art. 11). Entries already made in a shared farm therefore stay in the farm's register, signed by their author. Backups expire after 6 months at the latest.</p>
+<h2>Before you ask</h2>
+<p>Export a backup of your farms in the app (Settings, Backup). A farm that lives only on your phone isn't concerned: uninstall the app to erase it.</p>
+<p class="muted">Controller: {{.Operator}}. See the <a href="/privacy?lang=en">privacy policy</a>.</p>
+{{end}}{{end}}

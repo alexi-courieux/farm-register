@@ -115,6 +115,8 @@ func (s *Server) Handler(web http.Handler) http.Handler {
 	mux.Handle("POST /v1/me/passkeys/check", s.authed(s.myPasskeyCheck))
 	mux.Handle("DELETE /v1/me/passkeys/{passkeyId}", s.authed(s.myPasskeyDelete))
 	mux.HandleFunc("GET /.well-known/assetlinks.json", s.assetLinks)
+	mux.HandleFunc("GET /privacy", s.legalPage("privacy"))
+	mux.HandleFunc("GET /delete-account", s.legalPage("delete-account"))
 
 	mux.Handle("POST /v1/farms", s.authed(s.createFarm))
 	mux.Handle("POST /v1/invitations/accept", s.authed(s.acceptInvitation))

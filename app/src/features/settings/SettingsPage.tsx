@@ -16,6 +16,7 @@ import { setThemePref, useThemePref, type ThemePref } from '@/lib/theme';
 import { LanguageSwitch } from '@/shell/LanguageSwitch';
 import { FarmsSection, ProfileAccountButton, SyncSection } from '@/features/sync/SyncSection';
 import { BackupSection } from './Backup';
+import { LegalLinks } from './LegalLinks';
 import { RemoveFarmSection } from './RemoveFarm';
 
 /** Light or dark: a choice of this device, not of the farm (see lib/theme). */
@@ -226,6 +227,10 @@ export function SettingsPage() {
         </div>
       </Section>
       ) : null}
+
+      <Section title={t('legal.title')}>
+        <LegalLinks />
+      </Section>
 
       {manage || syncServer ? (
         <Section title={t('removeFarm.title')}>

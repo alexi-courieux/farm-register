@@ -753,6 +753,12 @@
     "deletedOnline": "{{name}} was removed from the server by its owner. Its data was deleted from this device.",
     "signedOut": "This device was signed out of your account from another device. The data of {{name}} was deleted from it."
   },
+  "legal": {
+    "title": "Privacy and account",
+    "privacy": "Privacy policy",
+    "deleteAccount": "Delete my account",
+    "deleteHelp": "To delete your online account, email us from the address you signed in with: the page explains what is erased and what the law makes us keep. A farm that lives only on this phone is erased by uninstalling the app."
+  },
   "removeFarm": {
     "title": "Remove from this device",
     "help": "Deletes this farm's records, photos and documents from this phone or computer. Other devices and the server keep their copy.",

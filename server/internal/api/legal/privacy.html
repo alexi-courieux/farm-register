@@ -1,0 +1,90 @@
+<!--
+  SPDX-FileCopyrightText: Farm Register contributors
+  SPDX-License-Identifier: AGPL-3.0-only
+-->
+
+{{define "page"}}{{if eq .Lang "fr"}}
+<h1>Politique de confidentialité</h1>
+<p class="muted">Dernière mise à jour : 2 décembre 2026</p>
+<p>Farm Register est un registre d'élevage qui fonctionne d'abord sur votre téléphone. Cette page explique quelles données le service en ligne (« le serveur ») traite si vous choisissez de vous y connecter. Responsable du traitement : <strong>{{.Operator}}</strong>, joignable à <a href="mailto:{{.Contact}}">{{.Contact}}</a>.</p>
+
+<h2>Ce qui reste sur votre téléphone</h2>
+<p>Tant que vous ne mettez pas une ferme en ligne, tout (animaux, traitements, contacts, photos, documents) reste sur votre appareil. Nous n'y avons pas accès. L'application ne contient ni publicité ni outil de mesure d'audience tiers.</p>
+
+<h2>Ce que le serveur conserve si vous vous connectez</h2>
+<ul>
+<li><strong>Votre compte</strong> : adresse e-mail, nom affiché, date de création, clés d'accès (passkeys : clé publique uniquement).</li>
+<li><strong>Vos appareils connectés</strong> : nom, plateforme, dernière activité. Les codes de connexion et les jetons ne sont conservés que sous forme d'empreinte.</li>
+<li><strong>Les fermes que vous mettez en ligne</strong> : le registre (animaux, naissances, mouvements, traitements, ventes, lait, stocks), les contacts de la ferme (éleveurs, vétérinaires, acheteurs, qui peuvent être des personnes physiques), les auteurs et membres, et les photos et documents joints.</li>
+<li><strong>Un journal d'audit</strong> des actions d'administration (invitations, retrait d'un membre, blocage d'un appareil).</li>
+<li><strong>Des journaux techniques</strong> : identifiants, et adresse IP lors d'alertes de sécurité. Ils ne contiennent ni e-mail, ni code, ni contenu du registre.</li>
+</ul>
+
+<h2>Pourquoi, et sur quelle base</h2>
+<p>Pour fournir le service que vous demandez : vous connecter, synchroniser vos appareils et partager une ferme avec les personnes que vous invitez (exécution du contrat), et pour sécuriser le service (intérêt légitime). Nous ne vendons pas vos données, nous ne les utilisons ni pour de la publicité ni pour entraîner des modèles.</p>
+
+<h2>Qui y a accès</h2>
+<ul>
+<li>Les membres d'une ferme voient ce que leur rôle permet de voir.</li>
+<li>Nos prestataires techniques agissent pour notre compte : l'hébergeur du serveur et le service d'envoi des e-mails de connexion. Ils ne reçoivent que ce que leur tâche exige.</li>
+</ul>
+
+<h2>Durées de conservation</h2>
+<ul>
+<li>Compte et ferme : tant que le compte existe. Quand un propriétaire retire une ferme du serveur, elle est conservée {{.RemovedDays}} jours (pour pouvoir la restaurer), puis effacée avec ses fichiers.</li>
+<li>Sauvegardes : elles tournent (7 jours, 4 semaines, 6 mois) ; une donnée effacée disparaît des sauvegardes à leur expiration.</li>
+<li>Journaux techniques : au plus 90 jours.</li>
+<li>Le registre d'élevage est une obligation légale de l'éleveur (en France, à conserver au moins 5 ans après la dernière inscription : arrêté du 5 juin 2000, art. 11). Gardez votre propre copie (export dans l'application).</li>
+</ul>
+
+<h2>Vos droits</h2>
+<p>Vous pouvez demander l'accès à vos données, leur rectification, leur effacement, leur portabilité (export complet dans l'application) et vous opposer à un traitement. Pour supprimer votre compte, voir <a href="/delete-account?lang=fr">Supprimer mon compte</a>. Écrivez à <a href="mailto:{{.Contact}}">{{.Contact}}</a>. Vous pouvez aussi saisir la CNIL (<a href="https://www.cnil.fr">cnil.fr</a>).</p>
+
+<h2>Sécurité</h2>
+<p>Les échanges sont chiffrés (HTTPS). Sur Android, les jetons de compte sont chiffrés avec le coffre de clés du téléphone. L'accès aux données d'une ferme est limité à ses membres, côté serveur.</p>
+
+<h2>Appareil photo et notifications</h2>
+<p>L'appareil photo n'est utilisé que lorsque vous joignez une photo (ordonnance, bon de livraison). Les notifications ne servent qu'aux rappels de votre registre.</p>
+{{else}}
+<h1>Privacy policy</h1>
+<p class="muted">Last updated: 2 December 2026</p>
+<p>Farm Register is a livestock register that works on your phone first. This page explains what the online service (“the server”) processes if you choose to sign in to it. Data controller: <strong>{{.Operator}}</strong>, reachable at <a href="mailto:{{.Contact}}">{{.Contact}}</a>.</p>
+
+<h2>What stays on your phone</h2>
+<p>Until you put a farm online, everything (animals, treatments, contacts, photos, documents) stays on your device. We can't see it. The app has no advertising and no third-party analytics.</p>
+
+<h2>What the server keeps if you sign in</h2>
+<ul>
+<li><strong>Your account</strong>: email address, display name, creation date, passkeys (public key only).</li>
+<li><strong>Your signed-in devices</strong>: name, platform, last activity. Sign-in codes and tokens are kept only as hashes.</li>
+<li><strong>Farms you put online</strong>: the register (animals, births, movements, treatments, sales, milk, stock), the farm's contacts (breeders, vets, buyers, who may be natural persons), authors and members, and attached photos and documents.</li>
+<li><strong>An audit log</strong> of administrative actions (invitations, removing a member, blocking a device).</li>
+<li><strong>Technical logs</strong>: identifiers, and IP addresses on security warnings. They hold no email address, code or register content.</li>
+</ul>
+
+<h2>Why, and on what basis</h2>
+<p>To provide the service you ask for: signing you in, syncing your devices and sharing a farm with the people you invite (performance of a contract), and keeping the service secure (legitimate interest). We don't sell your data, use it for advertising, or train models on it.</p>
+
+<h2>Who has access</h2>
+<ul>
+<li>Members of a farm see what their role allows.</li>
+<li>Technical providers act on our behalf: the server host and the email delivery service for sign-in emails. They receive only what their task needs.</li>
+</ul>
+
+<h2>Retention</h2>
+<ul>
+<li>Account and farm: as long as the account exists. When an owner removes a farm from the server, it is kept {{.RemovedDays}} days (so it can be restored), then erased with its files.</li>
+<li>Backups rotate (7 daily, 4 weekly, 6 monthly); erased data leaves the backups when they expire.</li>
+<li>Technical logs: 90 days at most.</li>
+<li>The livestock register is a legal obligation of the farmer (in France, kept at least 5 years after the last entry: arrêté of 5 June 2000, art. 11). Keep your own copy (export in the app).</li>
+</ul>
+
+<h2>Your rights</h2>
+<p>You can ask for access to your data, correction, erasure, portability (full export in the app), and object to processing. To delete your account, see <a href="/delete-account?lang=en">Delete my account</a>. Write to <a href="mailto:{{.Contact}}">{{.Contact}}</a>. You may also complain to your data protection authority (in France, the CNIL: <a href="https://www.cnil.fr">cnil.fr</a>).</p>
+
+<h2>Security</h2>
+<p>Traffic is encrypted (HTTPS). On Android, account tokens are encrypted with the phone's key store. Access to a farm's data is limited to its members, enforced on the server.</p>
+
+<h2>Camera and notifications</h2>
+<p>The camera is used only when you attach a photo (a prescription, a delivery note). Notifications are used only for your register's reminders.</p>
+{{end}}{{end}}

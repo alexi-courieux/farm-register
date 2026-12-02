@@ -52,6 +52,8 @@ export default defineConfig(({ mode, isPreview }) => ({
         globPatterns: ['**/*.{js,css,html,svg,wasm,png}'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         navigateFallback: '/index.html',
+        // Pages the server renders itself: the app must not answer them from its own shell.
+        navigateFallbackDenylist: [/^\/privacy/, /^\/delete-account/, /^\/v1\//, /^\/\.well-known\//],
       },
     }),
   ],

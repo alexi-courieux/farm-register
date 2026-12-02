@@ -753,6 +753,12 @@
     "deletedOnline": "{{name}} a été retiré du serveur par son exploitant. Ses données ont été supprimées de cet appareil.",
     "signedOut": "Cet appareil a été déconnecté de votre compte depuis un autre appareil. Les données de {{name}} y ont été supprimées."
   },
+  "legal": {
+    "title": "Confidentialité et compte",
+    "privacy": "Politique de confidentialité",
+    "deleteAccount": "Supprimer mon compte",
+    "deleteHelp": "Pour supprimer votre compte en ligne, écrivez-nous depuis l'adresse avec laquelle vous vous connectez : la page explique ce qui est effacé et ce que la loi nous oblige à conserver. Une ferme qui vit seulement sur ce téléphone s'efface en désinstallant l'application."
+  },
   "removeFarm": {
     "title": "Retirer de cet appareil",
     "help": "Supprime les données de cet élevage (registre, photos, documents) de ce téléphone ou ordinateur. Les autres appareils et le serveur gardent leur copie.",
