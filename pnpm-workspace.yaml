@@ -13,7 +13,11 @@ catalog:
 
 # Security fixes in build-time dependencies (vite-plugin-pwa -> workbox-build -> glob -> minimatch):
 # GHSA-3g3m-2fjr-6pw4 (glob < 13.0.7) and GHSA-g3hv-75wg-m249 (minimatch < 11.0.1, no 10.x fix).
-# Drop these once workbox-build depends on fixed versions itself.
+# Also cross-spawn (GHSA-ghv9-86vm-4v8m, < 7.1.0) and tar (many GHSAs, < 8.0.2), reached through
+# @capacitor/cli and shadcn: build-time tools only. Drop these once they depend on fixed versions.
+# (glob@14 needs Node 18, 20 or 22+; tar@8 needs Node 22+.)
 overrides:
-  workbox-build>glob: ^13.0.7
-  glob@13>minimatch: ^11.0.1
+  workbox-build>glob: ^14.0.6
+  glob@14>minimatch: ^11.0.1
+  cross-spawn: ^7.1.2
+  tar: ^8.0.2
