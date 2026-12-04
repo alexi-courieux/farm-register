@@ -192,8 +192,11 @@ func checkSubjects(ev *Event, info *EventType) []Issue {
 		}
 		ids[s.ID] = true
 	}
+	// A correction or void carries the subjects of the event it targets, whatever their kind
+	// (a stock item, a kind a plugin declares), so the schema's core kinds don't limit it.
+	anyKind := info.Type == "core.correction" || info.Type == "core.void"
 	for _, kind := range order {
-		if _, ok := rules.Kinds[kind]; !ok {
+		if _, ok := rules.Kinds[kind]; !ok && !anyKind {
 			issues = append(issues, Issue{Code: "subject_kind_not_allowed", Message: fmt.Sprintf("%s does not accept subjects of kind %s", info.Type, kind), Path: "/subjects"})
 		}
 	}

@@ -187,8 +187,11 @@ function checkSubjects(event: FarmEvent, info: EventTypeInfo): ValidationIssue[]
     if (ids.has(s.id)) issues.push({ code: 'duplicate_subject', message: `Subject ${s.id} is listed twice`, path: '/subjects' });
     ids.add(s.id);
   }
+  // A correction or void carries the subjects of the event it targets, whatever their kind
+  // (a stock item, a kind a plugin declares), so the schema's core kinds don't limit it.
+  const anyKind = info.type === 'core.correction' || info.type === 'core.void';
   for (const kind of counts.keys()) {
-    if (!(kind in rules.kinds)) issues.push({ code: 'subject_kind_not_allowed', message: `${info.type} does not accept subjects of kind ${kind}`, path: '/subjects' });
+    if (!anyKind && !(kind in rules.kinds)) issues.push({ code: 'subject_kind_not_allowed', message: `${info.type} does not accept subjects of kind ${kind}`, path: '/subjects' });
   }
   for (const [kind, { min, max }] of Object.entries(rules.kinds)) {
     const n = counts.get(kind) ?? 0;

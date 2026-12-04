@@ -102,6 +102,16 @@ describe('corrections', () => {
     expect(validator.validate(fix({ payload: { weight_kg: 'heavy' } }), { getEvent }).errors[0]?.path).toBe('/payload/changes/payload/weight_kg');
   });
 
+  it('accepts the subjects of the target whatever their kind (a stock item, a ration entry)', () => {
+    const item = { kind: 'item', id: uid(7) };
+    const entry = ev('stock.used', { id: uid(101), at: '2025-05-01', subjects: [item], payload: { quantity: 5 } });
+    const getEntry = (id: string) => (id === entry.id ? entry : undefined);
+    const fixEntry = ev('core.correction', { at: '2025-05-02', subjects: [item], payload: { target_event_id: entry.id, reason: 'Weighed', changes: { payload: { quantity: 6 } } } });
+    expect(codes(validator.validate(fixEntry, { getEvent: getEntry }))).not.toContain('subject_kind_not_allowed');
+    const strike = ev('core.void', { at: '2025-05-02', subjects: [item], payload: { target_event_id: entry.id, reason: 'Not fed' } });
+    expect(codes(validator.validate(strike, { getEvent: getEntry }))).not.toContain('subject_kind_not_allowed');
+  });
+
   it('needs the target in the log, and refuses correcting a correction', () => {
     expect(codes(validator.validate(fix({ payload: { weight_kg: 42 } }, uid(999)), { getEvent }))).toEqual(['target_not_found']);
     const first = fix({ payload: { weight_kg: 42 } });
