@@ -288,7 +288,16 @@
     "otherLot": "Autre numéro de lot…",
     "groupOptional": "Lot d’animaux (facultatif)",
     "fromStockLot": "Sortie de stock : {{quantity}} {{unit}}, lot {{lot}}",
-    "fromStockNoLot": "Sortie de stock : {{quantity}} {{unit}}"
+    "fromStockNoLot": "Sortie de stock : {{quantity}} {{unit}}",
+    "fromStockLots": "Sortie de stock : {{quantity}} {{unit}} ({{lots}})",
+    "lotShort": "Il ne reste que {{left}} {{unit}} dans le lot {{lot}}. Les {{rest}} {{unit}} restants viennent d'un autre lot ?",
+    "takeRest": "Prendre le reste dans un autre lot",
+    "anotherLot": "Autre lot",
+    "removeLot": "Retirer ce lot",
+    "addLot": "Ajouter un autre lot",
+    "quantityFromLot": "Quantité prise dans ce lot ({{unit}})",
+    "totalUsed": "Total utilisé : {{quantity}} {{unit}}",
+    "dosePerAnimal": "Soit {{dose}} {{unit}} par animal ({{count}} animaux). La dose est remplie pour vous."
   },
   "settings": {
     "appearance": "Apparence",

@@ -249,7 +249,10 @@ export function EventForm({ type, initialAnimals = [], initialSubjects: initialM
 
   if (!info) return <Notice tone="error">{t('notFound.title')}</Notice>;
 
-  const visibleFields = fields.filter((f) => !f.ui.subjectKind || f.ui.subjectKind === (eitherKind ? subjectKind : currentSubjects[0]?.kind));
+  // A product taken from stock gives the quantity and its unit: the dose per animal is worked out from them, not typed again.
+  const stockProduct = typeof values['product_ref'] === 'object' && !Array.isArray(values['product_ref']) && !!values['product_ref']?.['item_id'];
+  const doseFromStock = stockProduct && fields.some((f) => f.name === 'dose');
+  const visibleFields = fields.filter((f) => (!f.ui.subjectKind || f.ui.subjectKind === (eitherKind ? subjectKind : currentSubjects[0]?.kind)) && !(doseFromStock && (f.name === 'dose' || f.name === 'dose_unit')));
   const fieldIssue = (name: string) =>
     errors.find((e) => {
       const rel = payloadPath(e.path);
@@ -279,6 +282,13 @@ export function EventForm({ type, initialAnimals = [], initialSubjects: initialM
     try {
       let subjects: SubjectRef[] = currentSubjects;
       const payload = toPayload(daysToDates(values, dayFields, date), info.schema as never);
+      // From stock: the dose per animal is the quantity used (all lots) over the animals, in the product's unit.
+      const ref = payload['product_ref'] as { item_id?: string; quantity: number; unit: string; more?: { quantity: number }[] } | undefined;
+      if (doseFromStock && ref?.item_id && animalIds.length) {
+        const used = ref.quantity + (ref.more ?? []).reduce((n, m) => n + m.quantity, 0);
+        payload['dose'] = Math.max(0.001, Math.round((used / animalIds.length) * 1000) / 1000);
+        payload['dose_unit'] = ref.unit;
+      }
       // IDs are stored as printed without spaces ("FR 123456 00001" -> "FR12345600001"), as on the registration page.
       if (type === 'core.identification') {
         for (const k of ['value', 'replaces']) if (typeof payload[k] === 'string') payload[k] = normalizeIdentifier(payload[k] as string);

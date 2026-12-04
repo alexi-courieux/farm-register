@@ -288,7 +288,16 @@
     "otherLot": "Another lot number…",
     "groupOptional": "Group (optional)",
     "fromStockLot": "From stock: {{quantity}} {{unit}}, lot {{lot}}",
-    "fromStockNoLot": "From stock: {{quantity}} {{unit}}"
+    "fromStockNoLot": "From stock: {{quantity}} {{unit}}",
+    "fromStockLots": "From stock: {{quantity}} {{unit}} ({{lots}})",
+    "lotShort": "Only {{left}} {{unit}} left in lot {{lot}}. The other {{rest}} {{unit}} came from another lot?",
+    "takeRest": "Take the rest from another lot",
+    "anotherLot": "Another lot",
+    "removeLot": "Remove this lot",
+    "addLot": "Add another lot",
+    "quantityFromLot": "Quantity from this lot ({{unit}})",
+    "totalUsed": "Total used: {{quantity}} {{unit}}",
+    "dosePerAnimal": "That is {{dose}} {{unit}} per animal ({{count}} animals). The dose is filled in for you."
   },
   "settings": {
     "appearance": "Appearance",

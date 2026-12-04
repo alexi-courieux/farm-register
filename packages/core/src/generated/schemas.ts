@@ -40,7 +40,7 @@ export const DEFS_SCHEMA: JsonSchema = {
     "product_ref": {
       "title": "ProductRef",
       "type": "object",
-      "description": "Link to a stock item and lot, so an optional stock module can deduct it. All fields optional except quantity and unit.",
+      "description": "Link to a stock item and lot, so an optional stock module can deduct it. All fields optional except quantity and unit. `quantity` and `lot_number` are the first lot's share; `more` lists the other lots the same product was also taken from (a bottle ran out), each with its own share. The total used is `quantity` plus the shares in `more`.",
       "additionalProperties": false,
       "required": [
         "quantity",
@@ -63,6 +63,28 @@ export const DEFS_SCHEMA: JsonSchema = {
           "type": "string",
           "minLength": 1,
           "maxLength": 20
+        },
+        "more": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "quantity"
+            ],
+            "properties": {
+              "lot_number": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "quantity": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
+          }
         }
       }
     },

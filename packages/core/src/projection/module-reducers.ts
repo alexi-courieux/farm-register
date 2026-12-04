@@ -70,18 +70,25 @@ export function applyModuleProjections(
 ): void {
   for (const p of projections) {
     if (!p.on.includes(event.type)) continue;
-    for (const { id, subject } of recordIds(p, event)) {
-      if (p.species) {
-        const s = subject ? state.subjects.get(subject) : undefined;
-        if (s?.kind !== 'animal' || !p.species.includes(s.species)) continue;
-      }
-      const key = recordKey(p.moduleId, p.record.kind, id);
-      let record = state.records.get(key);
-      if (!record) {
-        record = { module_id: p.moduleId, kind: p.record.kind, id, ...(subject ? { subject } : {}), data: {} };
-        state.records.set(key, record);
-      }
-      for (const op of p.ops) applyOp(record.data, op, event);
+    // With `each`, once per element of the list, which the paths read as `element.<field>`.
+    const list = p.each ? getPath(event, p.each) : undefined;
+    const views: FarmEvent[] = p.each ? (Array.isArray(list) ? list.map((element) => ({ ...event, element }) as FarmEvent) : []) : [event];
+    for (const view of views) applyOne(state, view, p);
+  }
+}
+
+function applyOne(state: ProjectionState, event: FarmEvent, p: DeclarativeProjection & { moduleId: string }): void {
+  for (const { id, subject } of recordIds(p, event)) {
+    if (p.species) {
+      const s = subject ? state.subjects.get(subject) : undefined;
+      if (s?.kind !== 'animal' || !p.species.includes(s.species)) continue;
     }
+    const key = recordKey(p.moduleId, p.record.kind, id);
+    let record = state.records.get(key);
+    if (!record) {
+      record = { module_id: p.moduleId, kind: p.record.kind, id, ...(subject ? { subject } : {}), data: {} };
+      state.records.set(key, record);
+    }
+    for (const op of p.ops) applyOp(record.data, op, event);
   }
 }

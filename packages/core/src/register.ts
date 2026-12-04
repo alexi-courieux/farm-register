@@ -144,7 +144,12 @@ export function registerRows(log: readonly FarmEvent[], registry: Registry, opti
       const animals = e.subjects.filter((s) => s.kind === 'animal').map((s) => animal(s.id)).filter(wanted) as AnimalState[];
       if (!animals.length) continue;
       const prescription = typeof p['prescription_id'] === 'string' ? effective.find((x) => x.id === p['prescription_id']) : undefined;
-      const ref = p['product_ref'] as { quantity?: number; unit?: string; lot_number?: string } | undefined;
+      const ref = p['product_ref'] as { quantity?: number; unit?: string; lot_number?: string; more?: { lot_number?: string; quantity: number }[] } | undefined;
+      // One product from several lots (a bottle ran out): the total used, and each lot with its share.
+      const more = Array.isArray(ref?.more) ? ref.more : [];
+      const used = ref?.quantity !== undefined ? Math.round((ref.quantity + more.reduce((n, m) => n + m.quantity, 0)) * 1e9) / 1e9 : undefined;
+      const unit = ref?.unit ? ` ${ref.unit}` : '';
+      const lots = more.length ? [{ lot_number: ref?.lot_number, quantity: ref?.quantity }, ...more].map((l) => `${l.lot_number ?? '–'} (${l.quantity}${unit})`).join(', ') : ref?.lot_number;
       const duration = typeof p['duration_days'] === 'number' ? p['duration_days'] : undefined;
       treatments.push({
         date,
@@ -153,8 +158,8 @@ export function registerRows(log: readonly FarmEvent[], registry: Registry, opti
         product: p['product_name'] as string,
         route: p['route'] as string | undefined,
         dose: p['dose'] !== undefined ? `${String(p['dose'])}${p['dose_unit'] ? ` ${String(p['dose_unit'])}` : ''}` : undefined,
-        quantity: ref?.quantity !== undefined ? `${ref.quantity}${ref.unit ? ` ${ref.unit}` : ''}` : undefined,
-        lot: ref?.lot_number,
+        quantity: used !== undefined ? `${used}${unit}` : undefined,
+        lot: lots,
         reason: (p['reason'] ?? p['disease']) as string | undefined,
         administered_by: p['administered_by'] as string | undefined,
         prescriber: prescription?.payload['prescriber_name'] as string | undefined,

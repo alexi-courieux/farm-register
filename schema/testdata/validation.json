@@ -146,6 +146,22 @@
         }
       },
       "expect": { "ok": false, "codes": ["birth_subjects_mismatch"] }
+    },
+    {
+      "name": "a treatment that took a product from two lots",
+      "event": {
+        "type": "core.treatment",
+        "payload": { "product_name": "Wormer", "product_ref": { "item_id": "00000000-0000-7000-8000-000000000201", "lot_number": "A1", "quantity": 10, "unit": "ml", "more": [{ "lot_number": "B2", "quantity": 5 }] } }
+      },
+      "expect": { "ok": true, "codes": [] }
+    },
+    {
+      "name": "another lot of a product without its quantity, or with none",
+      "event": {
+        "type": "core.treatment",
+        "payload": { "product_name": "Wormer", "product_ref": { "item_id": "00000000-0000-7000-8000-000000000201", "quantity": 10, "unit": "ml", "more": [{ "lot_number": "B2" }, { "lot_number": "C3", "quantity": 0 }] } }
+      },
+      "expect": { "ok": false, "codes": ["invalid_payload"] }
     }
   ]
 }

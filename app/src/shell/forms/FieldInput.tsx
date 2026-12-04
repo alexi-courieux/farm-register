@@ -218,6 +218,11 @@ function ObjectRows({ eventType, label, field, value, onChange, error, nestedErr
   );
 }
 
+/** A number typed in a form ("12,5"), 0 when it isn't one. */
+const toNumber = (x: unknown): number => Number(String(x ?? '').replace(',', '.')) || 0;
+/** A quantity as form text, to three decimals. */
+const round = (x: number): string => String(Math.round(x * 1000) / 1000);
+
 /**
  * The product a treatment or vaccination used, from stock (core `product_ref`): shown when an
  * enabled module keeps products (subjects of kind `item`). Picking one offers its lots with some
@@ -249,6 +254,19 @@ function ProductRefInput({ eventType, id, label, value, onChange, error, eventDa
   };
   const name = typeof values['product_name'] === 'string' ? values['product_name'].trim() : '';
   const inStock = itemId ? allLots(projection, kind, itemId) : [];
+  // One product from several lots (a bottle ran out): this entry's `quantity` is the first lot's share, `more` the others'.
+  const more: FormValues[] = Array.isArray(v['more']) ? (v['more'] as FormValues[]) : [];
+  const chosen = new Set([lot, ...more.map((m) => String(m['lot_number'] ?? ''))].filter(Boolean));
+  const otherLots = lots.filter((l) => l.number && !chosen.has(l.number));
+  const left = lot ? inStock.find((l) => l.number === lot)?.quantity : undefined;
+  const asked = toNumber(v['quantity']);
+  const short = more.length === 0 && left !== undefined && left > 0 && asked > left;
+  const setMore = (next: FormValues[]) => {
+    const { more: _dropped, ...rest } = v;
+    onChange(next.length ? { ...rest, more: next } : rest);
+  };
+  const lotLabel = (l: { number?: string; quantity: number; expires?: string }) => [l.number, `${labels.number(l.quantity)} ${unitLabel(item?.unit)}`, l.expires ? t('record.useBy', { date: labels.date(l.expires) }) : ''].filter(Boolean).join(' · ');
+  const total = Math.round((asked + more.reduce((n, m) => n + toNumber(m['quantity']), 0)) * 1000) / 1000;
   const outOfDate = inStock.filter((l) => l.quantity > 0 && l.expires && l.expires < (eventDate ?? today()));
   if (!items.length) return null;
   return (
@@ -281,9 +299,55 @@ function ProductRefInput({ eventType, id, label, value, onChange, error, eventDa
                 ))}
             </NativeSelect>
           </Field>
-          <Field label={animalCount > 1 ? t('record.quantityUsedTotal', { count: animalCount, unit: unitLabel(item.unit) }) : t('record.quantityUsedIn', { unit: unitLabel(item.unit) })} htmlFor={`${id}-qty`} required error={error}>
+          <Field
+            label={more.length ? t('record.quantityFromLot', { unit: unitLabel(item.unit) }) : animalCount > 1 ? t('record.quantityUsedTotal', { count: animalCount, unit: unitLabel(item.unit) }) : t('record.quantityUsedIn', { unit: unitLabel(item.unit) })}
+            htmlFor={`${id}-qty`}
+            required
+            error={error}
+          >
             <Input id={`${id}-qty`} type="text" inputMode="decimal" value={typeof v['quantity'] === 'string' ? v['quantity'] : ''} onChange={(e) => onChange({ ...v, quantity: e.target.value })} />
           </Field>
+          {short ? (
+            <Notice tone="warning">
+              <span className="block">{t('record.lotShort', { left: labels.number(left ?? 0), unit: unitLabel(item.unit), lot, rest: labels.number(Math.round((asked - (left ?? 0)) * 1000) / 1000) })}</span>
+              <Button type="button" variant="outline" className="mt-2" onClick={() => onChange({ ...v, quantity: round(left ?? 0), more: [{ ...(otherLots[0]?.number ? { lot_number: otherLots[0].number } : {}), quantity: round(asked - (left ?? 0)) }] })}>
+                {t('record.takeRest')}
+              </Button>
+            </Notice>
+          ) : null}
+          {more.map((row, i) => {
+            const rowLot = String(row['lot_number'] ?? '');
+            return (
+              <div key={i} className="space-y-3 rounded-xl border p-3">
+                <Field label={t('record.anotherLot')} htmlFor={`${id}-more-${i}-lot`}>
+                  <NativeSelect id={`${id}-more-${i}-lot`} value={rowLot} onChange={(e) => setMore(more.map((r, j) => (j === i ? { ...r, lot_number: e.target.value } : r)))}>
+                    <option value="">{t('record.noLot')}</option>
+                    {rowLot && !lots.some((l) => l.number === rowLot) ? <option value={rowLot}>{rowLot}</option> : null}
+                    {lots
+                      .filter((l) => l.number && (l.number === rowLot || !chosen.has(l.number)))
+                      .map((l) => (
+                        <option key={l.number} value={l.number}>
+                          {lotLabel(l)}
+                        </option>
+                      ))}
+                  </NativeSelect>
+                </Field>
+                <Field label={t('record.quantityFromLot', { unit: unitLabel(item.unit) })} htmlFor={`${id}-more-${i}-qty`} required>
+                  <Input id={`${id}-more-${i}-qty`} type="text" inputMode="decimal" value={typeof row['quantity'] === 'string' ? row['quantity'] : ''} onChange={(e) => setMore(more.map((r, j) => (j === i ? { ...r, quantity: e.target.value } : r)))} />
+                </Field>
+                <Button type="button" variant="ghost" onClick={() => setMore(more.filter((_, j) => j !== i))}>
+                  {t('record.removeLot')}
+                </Button>
+              </div>
+            );
+          })}
+          {more.length ? <p className="text-sm font-medium">{t('record.totalUsed', { quantity: labels.number(total), unit: unitLabel(item.unit) })}</p> : null}
+          {animalCount > 1 && total > 0 ? <p className="text-sm text-muted-foreground">{t('record.dosePerAnimal', { dose: labels.number(Math.round((total / animalCount) * 1000) / 1000), unit: unitLabel(item.unit), count: animalCount })}</p> : null}
+          {!short && otherLots.length ? (
+            <Button type="button" variant="outline" onClick={() => setMore([...more, { ...(otherLots[0]?.number ? { lot_number: otherLots[0].number } : {}), quantity: '' }])}>
+              {t('record.addLot')}
+            </Button>
+          ) : null}
         </>
       ) : null}
     </fieldset>

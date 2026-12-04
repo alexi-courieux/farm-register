@@ -222,6 +222,12 @@ export interface DeclarativeProjection {
   };
   /** Only when the record's subject is an animal of one of these species. */
   species?: readonly string[];
+  /**
+   * A dot path to a list in the event (`payload.product_ref.more`): the projection runs once per
+   * element, and `element.<field>` (in the key and the ops) reads that element. An event without the
+   * list does nothing. (An entry that takes a product from several lots.)
+   */
+  each?: string;
   ops: readonly ProjectionOp[];
 }
 

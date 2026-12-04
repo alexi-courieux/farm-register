@@ -44,6 +44,16 @@ function stockOf(log: readonly FarmEvent[], itemId: string): Record<string, unkn
 
 const remindersOn = (log: readonly FarmEvent[], today: string) => evaluateReminders(project(log, registry), log, registry, today).filter((r) => r.moduleId === 'stock');
 
+const withMore = (more: unknown) => ev('core.treatment', { at: '2025-03-01', subjects: [animal(DOE)], payload: { product_name: 'Wormer', product_ref: { item_id: WORMER, quantity: 10, unit: 'ml', more } } });
+
+// 10 mL left in the first bottle, 5 mL from another.
+const twoLots = (at = '2025-03-01') =>
+  ev('core.treatment', {
+    at,
+    subjects: [animal(DOE)],
+    payload: { product_name: 'Wormer', product_ref: { item_id: WORMER, lot_number: 'A1', quantity: 10, unit: 'ml', more: [{ lot_number: 'B2', quantity: 5 }] } },
+  });
+
 describe('stock module', () => {
   it('keeps what is on hand per lot: received, used, thrown away, counted', () => {
     const log = [
@@ -114,6 +124,53 @@ describe('stock module', () => {
     expect(validator.validate(received('2025-02-01', 10, 'A1', '2026-01-31')).errors).toEqual([]);
     // No date, no lot: still fine (a sack of feed).
     expect(validator.validate(received('2025-02-01', 10)).errors).toEqual([]);
+  });
+
+  describe('a treatment that takes a product from more than one lot', () => {
+    const stocked = [addWormer, doe, received('2025-02-01', 10, 'A1'), received('2025-02-02', 100, 'B2')];
+
+    it('takes the share of each lot off that lot', () => {
+      const t = twoLots();
+      expectValid(registry, [...stocked, t]);
+      expect(stockOf([...stocked, t], WORMER)).toEqual({ A1: 0, B2: 95 });
+    });
+
+    it('gives every lot back when the treatment is struck out', () => {
+      const t = twoLots();
+      const log = [...stocked, t, ev('core.void', { at: '2025-03-02', subjects: [animal(DOE)], payload: { target_event_id: t.id, reason: 'Wrong animal' } })];
+      expect(stockOf(log, WORMER)).toEqual({ A1: 10, B2: 100 });
+    });
+
+    it('follows a correction of the shares', () => {
+      const t = twoLots();
+      const log = [
+        ...stocked,
+        t,
+        ev('core.correction', {
+          at: '2025-03-02',
+          subjects: [animal(DOE)],
+          payload: { target_event_id: t.id, reason: 'Typing error', changes: { payload: { product_name: 'Wormer', product_ref: { item_id: WORMER, lot_number: 'A1', quantity: 8, unit: 'ml', more: [{ lot_number: 'B2', quantity: 7 }] } } } },
+        }),
+      ];
+      expect(stockOf(log, WORMER)).toEqual({ A1: 2, B2: 93 });
+    });
+
+    it('does not depend on the order the events arrive in', () => {
+      const log = [...stocked, twoLots()];
+      for (const seed of [1, 2, 3]) expect(stockOf(shuffled(log, seed), WORMER)).toEqual({ A1: 0, B2: 95 });
+    });
+
+    it('shows the total and each lot in the medicine log', () => {
+      const { treatments } = registerRows([...stocked, twoLots()], registry, { to: '2025-12-31' });
+      expect(treatments).toMatchObject([{ product: 'Wormer', quantity: '15 ml', lot: 'A1 (10 ml), B2 (5 ml)' }]);
+    });
+
+    it('is checked: another lot needs a quantity above zero', () => {
+      const validator = createValidator(registry);
+      expect(validator.validate(withMore([{ lot_number: 'B2', quantity: 5 }])).ok).toBe(true);
+      expect(validator.validate(withMore([{ lot_number: 'B2' }])).ok).toBe(false);
+      expect(validator.validate(withMore([{ lot_number: 'B2', quantity: 0 }])).ok).toBe(false);
+    });
   });
 
   it('raises no "unknown subject" for products', () => {

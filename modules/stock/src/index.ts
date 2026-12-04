@@ -356,6 +356,18 @@ export const stockModule = defineModule({
         { op: 'set', field: 'last_used_at', value: { path: 'occurred_at' } },
       ],
     },
+    {
+      // The same entry took more from other lots (a bottle ran out): each lot's share comes off that lot.
+      id: 'given_more',
+      on: ['core.treatment', 'core.vaccination'],
+      each: 'payload.product_ref.more',
+      record: { kind: 'stock', key: { paths: ['payload.product_ref.item_id', 'element.lot_number'] } },
+      ops: [
+        { op: 'set', field: 'lot_number', value: { path: 'element.lot_number' } },
+        { op: 'sum', field: 'on_hand', value: { path: 'element.quantity' }, factor: -1 },
+        { op: 'set', field: 'last_used_at', value: { path: 'occurred_at' } },
+      ],
+    },
   ],
   reminders: [
     {

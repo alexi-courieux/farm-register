@@ -40,11 +40,17 @@ export function useSummary(): (e: FarmEvent) => string {
       parts.push(formatValue(e.type, k, v, labels));
     }
     // A product taken from stock (a treatment's product_ref): how much, and from which lot.
-    const ref = e.payload['product_ref'] as { item_id?: string; lot_number?: string; quantity?: number; unit?: string } | undefined;
+    const ref = e.payload['product_ref'] as { item_id?: string; lot_number?: string; quantity?: number; unit?: string; more?: { lot_number?: string; quantity: number }[] } | undefined;
     const items = moduleKind(modules, 'item');
     if (ref && typeof ref.quantity === 'number') {
       const unit = items && ref.unit ? labels.module(items.moduleId, `enum.unit.${ref.unit}`) : (ref.unit ?? '');
-      parts.push(t(ref.lot_number ? 'record.fromStockLot' : 'record.fromStockNoLot', { quantity: labels.number(ref.quantity), unit, lot: ref.lot_number }));
+      const more = Array.isArray(ref.more) ? ref.more : [];
+      if (more.length) {
+        // Several lots: the total, then each lot with its share.
+        const shares = [{ lot_number: ref.lot_number, quantity: ref.quantity }, ...more];
+        const total = Math.round(shares.reduce((n, l) => n + l.quantity, 0) * 1e9) / 1e9;
+        parts.push(t('record.fromStockLots', { quantity: labels.number(total), unit, lots: shares.map((l) => `${l.lot_number ?? t('record.noLot')}: ${labels.number(l.quantity)}`).join(' + ') }));
+      } else parts.push(t(ref.lot_number ? 'record.fromStockLot' : 'record.fromStockNoLot', { quantity: labels.number(ref.quantity), unit, lot: ref.lot_number }));
     }
     if (Array.isArray(e.payload['offspring'])) parts.unshift(`${labels.field(e.type, 'offspring')}: ${(e.payload['offspring'] as unknown[]).length}`);
     return parts.join(' · ');

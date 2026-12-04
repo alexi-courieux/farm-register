@@ -182,8 +182,8 @@ Notation: `reg.` = the animal's `core.subject_registered`, `id(national_id)` = l
 | Product name | Legal | `treatment.product_name` / `vaccination.product_name` |
 | Route | Legal (art. 7) | `treatment.route`; **no field on `vaccination`** |
 | Dose per animal (daily) | Legal (or reference to the prescription) | `dose` + `dose_unit` |
-| Quantity administered (total) | Legal (EU art. 108) | `product_ref.quantity` + `product_ref.unit`, else derived from dose × animals × days |
-| Batch number | Common practice | `product_ref.lot_number` |
+| Quantity administered (total) | Legal (EU art. 108) | `product_ref.quantity` + the shares in `product_ref.more` (when a bottle ran out) + `product_ref.unit`, else derived from dose × animals × days |
+| Batch number | Common practice | `product_ref.lot_number`, and the lot of each share in `product_ref.more` (the register shows each lot with its share, "A1 (10 ml), B2 (5 ml)") |
 | Supplier name and address, proof of purchase | Legal (EU art. 108), unless on a filed record | **No field** (later the `stock` module, Phase 7b; until then a filed invoice) |
 | Reason / diagnosis | Common practice (diagnosis is written by the vet, art. 9) | `treatment.reason`; `vaccination.disease` |
 | Administered by | Legal for some substances, common practice otherwise | `treatment.administered_by` / `vaccination.administered_by` (free text); author of the event as fallback |

@@ -336,13 +336,20 @@ export interface TreatmentPayload {
   milk_withdrawal_until?: string;
 }
 /**
- * Link to a stock item and lot, so an optional stock module can deduct it. All fields optional except quantity and unit.
+ * Link to a stock item and lot, so an optional stock module can deduct it. All fields optional except quantity and unit. `quantity` and `lot_number` are the first lot's share; `more` lists the other lots the same product was also taken from (a bottle ran out), each with its own share. The total used is `quantity` plus the shares in `more`.
  */
 export interface ProductRef {
   item_id?: string;
   lot_number?: string;
   quantity: number;
   unit: string;
+  /**
+   * @maxItems 10
+   */
+  more?: {
+    lot_number?: string;
+    quantity: number;
+  }[];
 }
 /**
  * A vaccine given to animals.
