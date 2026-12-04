@@ -194,6 +194,11 @@
     "leftOn": "{{name}} : {{cause}} le {{date}}",
     "hiddenByFilters": "{{name}} (masqué par les filtres)"
   },
+  "scan": {
+    "off": "Mode lecteur",
+    "on": "Mode lecteur activé",
+    "help": "Pour un bâton de lecture : le champ de recherche est prêt à recevoir le numéro de la boucle, et le clavier à l'écran reste caché."
+  },
   "groups": {
     "title": "Lots",
     "empty": "Aucun lot pour l'instant.",
@@ -201,6 +206,8 @@
     "name": "Nom du lot",
     "members_one": "{{count}} animal",
     "members_other": "{{count}} animaux",
+    "timeline": "Saisies sur ce lot",
+    "recordFor": "Noter pour ce lot",
     "move": "Changer de lot",
     "all": "Tous les lots",
     "unknown": "Lot inconnu",
@@ -222,6 +229,8 @@
   },
   "record": {
     "title": "Noter",
+    "common": "Les plus fréquents",
+    "otherTypes": "Tout le reste",
     "chooseType": "Que s'est-il passé ?",
     "animals": "Animaux",
     "animal": "Animal",
@@ -230,6 +239,8 @@
     "selected_one": "{{count}} animal choisi",
     "selected_other": "{{count}} animaux choisis",
     "dam": "Mère",
+    "newbornNameHelp": "Facultatif. Ajoutez la boucle plus tard depuis la fiche de l'animal. D'ici là, il apparaît avec son sexe et sa date de naissance.",
+    "damRequired": "Choisissez la mère.",
     "addOffspring": "Ajouter un petit",
     "newborn": "Petit {{n}}",
     "warnings": "Enregistré, mais vérifiez : {{list}}",
@@ -251,7 +262,8 @@
     "confirmExitTitle": "Confirmer la sortie",
     "confirmExit_one": "Marquer 1 animal « {{cause}} » le {{date}} ? Il n'apparaîtra plus dans le troupeau.",
     "confirmExit_other": "Marquer {{count}} animaux « {{cause}} » le {{date}} ? Ils n'apparaîtront plus dans le troupeau.",
-    "confirmExitButton": "Confirmer la sortie",
+    "confirmExitButton": "Oui, enregistrer : {{cause}}",
+    "andMore": "et {{count}} autres",
     "lateNewbornReason": "Un petit est né plus tard",
     "showOut": "Afficher les animaux sortis (à l'extérieur ou partis)",
     "saveAndNext": "Enregistrer et animal suivant",
@@ -634,6 +646,9 @@
   "backup": {
     "title": "Sauvegarde",
     "help": "Tout ce qui a été saisi, avec les photos et documents, dans un seul fichier à garder ou à transférer sur un autre téléphone. Il contient des données personnelles : rangez-le en lieu sûr.",
+    "saved": "Sauvegarde enregistrée : {{file}}. Gardez-la en lieu sûr, hors de ce téléphone.",
+    "last": "Dernière sauvegarde : {{date}}",
+    "never": "Aucune sauvegarde faite depuis ce téléphone.",
     "export": "Télécharger une sauvegarde complète",
     "import": "Choisir un fichier de sauvegarde (.zip)",
     "importing": "Import en cours…",

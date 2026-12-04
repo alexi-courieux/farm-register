@@ -29,7 +29,7 @@ test('phase 3: print the register and download its tables', async ({ page }) => 
   await page.getByLabel('Cause').selectOption({ label: 'Sale' });
   await page.getByLabel('Contact', { exact: true }).selectOption({ label: 'Martin · 87654321' });
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await page.getByRole('button', { name: 'Confirm the exit' }).click();
+  await page.getByRole('button', { name: /^Yes, record/ }).click();
   await expect(page.getByText('Exit (sale, death…) saved on this phone.')).toBeVisible();
 
   // Never printed: the home page asks for it.

@@ -15,12 +15,15 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useFarm } from '@/data/farm-context';
 import { uniqueMatch } from './display';
+import { ScanModeToggle, useScanFocus, useScanMode } from './scan-mode';
 
 export function FindAnimal() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { projection, registry } = useFarm();
   const [query, setQuery] = useState('');
+  const [scan, toggleScan] = useScanMode();
+  const scanProps = useScanFocus(scan);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -35,7 +38,9 @@ export function FindAnimal() {
       <form onSubmit={submit} className="flex gap-2">
         <Input
           type="search"
-          inputMode="search"
+          // Scan mode: ready for the reader as soon as the page opens, and no on-screen keyboard over it.
+          {...scanProps}
+          inputMode={scan ? 'none' : 'search'}
           enterKeyHint="go"
           autoComplete="off"
           aria-label={t('herd.find')}
@@ -46,6 +51,7 @@ export function FindAnimal() {
         <Button type="submit" variant="outline" className="shrink-0">
           {t('herd.findButton')}
         </Button>
+        <ScanModeToggle on={scan} onToggle={toggleScan} />
       </form>
     </search>
   );

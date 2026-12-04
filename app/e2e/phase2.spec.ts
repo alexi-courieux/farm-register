@@ -151,7 +151,7 @@ test('phase 2: a goat herd recorded offline', async ({ page, context }) => {
     await page.getByLabel('Contact', { exact: true }).selectOption({ label: 'Martin · 87654321' });
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('dialog')).toContainText('Mark 1 animal as "Sale"');
-    await page.getByRole('button', { name: 'Confirm the exit' }).click();
+    await page.getByRole('button', { name: /^Yes, record/ }).click();
     await expect(page.getByText('Exit (sale, death…) saved on this phone.')).toBeVisible();
     await expect(page.getByText('Left', { exact: true })).toBeVisible();
     await expect(page.getByText(/Contact: Martin/)).toBeVisible();

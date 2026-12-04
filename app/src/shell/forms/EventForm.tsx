@@ -136,7 +136,7 @@ export function EventForm({ type, initialAnimals = [], initialSubjects: initialM
   // An entry about one animal or one group (milk): pick which, then only that picker shows.
   const eitherKind = !fixedSubjects && !!kinds['animal'] && !!kinds['group'] && info?.subjects.max === 1;
   // Feed used for a batch: the group is optional unless the entry needs one.
-  const groupRequired = eitherKind || !!kinds['group']?.min || !(Object.keys(kinds).some((k) => !CORE_KINDS.has(k)));
+  const groupRequired = eitherKind || !!kinds['group']?.min;
   const [subjectKind, setSubjectKind] = useState<'animal' | 'group'>(initialSubjects.some((s) => s.kind === 'group') ? 'group' : 'animal');
   const speciesOf = (id: string | undefined) => {
     const s = id ? projection?.subjects.get(id) : undefined;
@@ -348,7 +348,7 @@ export function EventForm({ type, initialAnimals = [], initialSubjects: initialM
       {prefilled && !prefillDropped ? <Notice>{t('record.prefilled', { date: labels.date(prefilled.at), product: prefilled.product })}</Notice> : null}
       {run ? <Notice tone="success">{t(nextProduct ? 'record.savedRunProduct' : 'record.savedRun', { what: labels.eventType(type), name: run.last, count: run.count })}</Notice> : null}
       {run?.warnings.length ? <Notice tone="warning">{t('record.warnings', { list: run.warnings.map(warningText).join(' ') })}</Notice> : null}
-      {errors.length ? <Notice tone="error">{otherErrors.length ? otherErrors.map(issueText).join(' ') : t('common.fixErrors')}</Notice> : null}
+      {errors.length ? <Notice tone="error" reveal={errors}>{otherErrors.length ? otherErrors.map(issueText).join(' ') : t('common.fixErrors')}</Notice> : null}
 
       <Field label={t('common.date')} htmlFor={`${uid}-date`} required>
         <Input id={`${uid}-date`} type="date" value={date} max={today()} onChange={(e) => changeDate(e.target.value)} required />
@@ -452,13 +452,20 @@ export function EventForm({ type, initialAnimals = [], initialSubjects: initialM
             <DialogDescription>
               {t('record.confirmExit', { count: animalIds.length, cause: labels.enumValue('cause', String(values['cause'] ?? '')), date: labels.date(date) })}
             </DialogDescription>
+            <p className="text-base font-medium">
+              {animalIds.slice(0, 6).map((id) => {
+                const s = projection?.subjects.get(id);
+                return s?.kind === 'animal' ? animalTitle(s, registry) : '';
+              }).filter(Boolean).join(', ')}
+              {animalIds.length > 6 ? ` ${t('record.andMore', { count: animalIds.length - 6 })}` : ''}
+            </p>
           </DialogHeader>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setConfirming(false)}>
               {t('common.back')}
             </Button>
-            <Button type="button" onClick={() => void save()}>
-              {t('record.confirmExitButton')}
+            <Button type="button" variant="destructive" onClick={() => void save()}>
+              {t('record.confirmExitButton', { cause: labels.enumValue('cause', String(values['cause'] ?? '')) })}
             </Button>
           </DialogFooter>
         </DialogContent>

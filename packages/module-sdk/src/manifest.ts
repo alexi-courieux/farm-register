@@ -269,6 +269,8 @@ export interface EventUiSchema {
   prefillFromLast?: readonly string[];
   /** Offered on the page of animals of this sex only (milk on females). */
   forSex?: 'female' | 'male';
+  /** Done often enough to be a large button on an animal's page (milk), not one of the smaller ones. */
+  frequent?: boolean;
   /** Shown beside the entry's name, e.g. in the "What happened?" list. */
   icon?: IconName;
   /** The entry creates its subject of this module kind (a new product): no picker, a new id. */

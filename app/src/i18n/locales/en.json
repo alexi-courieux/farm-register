@@ -194,6 +194,11 @@
     "leftOn": "{{name}}: {{cause}} on {{date}}",
     "hiddenByFilters": "{{name}} (hidden by the filters)"
   },
+  "scan": {
+    "off": "Scan mode",
+    "on": "Scan mode on",
+    "help": "For a stick reader: the search field is ready to receive the tag number, and the on-screen keyboard stays hidden."
+  },
   "groups": {
     "title": "Groups",
     "empty": "No groups yet.",
@@ -201,6 +206,8 @@
     "name": "Group name",
     "members_one": "{{count}} animal",
     "members_other": "{{count}} animals",
+    "timeline": "Entries about this group",
+    "recordFor": "Record for this group",
     "move": "Move animals",
     "all": "All groups",
     "unknown": "Unknown group",
@@ -222,6 +229,8 @@
   },
   "record": {
     "title": "Record",
+    "common": "Most used",
+    "otherTypes": "Everything else",
     "chooseType": "What happened?",
     "animals": "Animals",
     "animal": "Animal",
@@ -230,6 +239,8 @@
     "selected_one": "{{count}} animal selected",
     "selected_other": "{{count}} animals selected",
     "dam": "Mother",
+    "newbornNameHelp": "Optional. Add the ear tag later from the animal's page. Until then it shows as its sex and birth date.",
+    "damRequired": "Choose the mother.",
     "addOffspring": "Add a newborn",
     "newborn": "Newborn {{n}}",
     "warnings": "Saved, but please check: {{list}}",
@@ -251,7 +262,8 @@
     "confirmExitTitle": "Confirm the exit",
     "confirmExit_one": "Mark 1 animal as \"{{cause}}\" on {{date}}? It will no longer appear in the herd.",
     "confirmExit_other": "Mark {{count}} animals as \"{{cause}}\" on {{date}}? They will no longer appear in the herd.",
-    "confirmExitButton": "Confirm the exit",
+    "confirmExitButton": "Yes, record: {{cause}}",
+    "andMore": "and {{count}} more",
     "lateNewbornReason": "A newborn arrived later",
     "showOut": "Show animals that are out (away or left the farm)",
     "saveAndNext": "Save and next animal",
@@ -634,6 +646,9 @@
   "backup": {
     "title": "Backup",
     "help": "Everything recorded, with photos and documents, in one file you can keep or move to another phone. Contains personal data: keep it safe.",
+    "saved": "Backup saved as {{file}}. Keep it somewhere safe, away from this phone.",
+    "last": "Last backup: {{date}}",
+    "never": "No backup made from this phone yet.",
     "export": "Download a full backup",
     "import": "Choose a backup file (.zip)",
     "importing": "Importing…",

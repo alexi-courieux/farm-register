@@ -3,7 +3,7 @@
 
 /** Small form building blocks. Native controls on purpose: big, familiar and reliable on phones. */
 import { Check, CircleAlert, CircleCheck, Info, TriangleAlert } from 'lucide-react';
-import { useId, type ReactNode, type SelectHTMLAttributes } from 'react';
+import { useEffect, useId, useRef, type ReactNode, type SelectHTMLAttributes } from 'react';
 import { cn } from '@/lib/utils';
 
 export function Field({ label, help, error, required, children, htmlFor }: { label: string; help?: string; error?: string; required?: boolean; htmlFor?: string; children: ReactNode }) {
@@ -52,7 +52,15 @@ export function CheckboxRow({ label, checked, onChange, description }: { label: 
 }
 
 /** A message in a box. The icon says the tone too, so it never rests on colour alone. */
-export function Notice({ tone = 'info', children }: { tone?: 'info' | 'success' | 'warning' | 'error'; children: ReactNode }) {
+/**
+ * `reveal`: scrolls the notice into view whenever the value changes (a failed Save on a long form,
+ * where the farmer is looking at the Save button far below the error).
+ */
+export function Notice({ tone = 'info', children, reveal }: { tone?: 'info' | 'success' | 'warning' | 'error'; children: ReactNode; reveal?: unknown }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (reveal !== undefined) ref.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+  }, [reveal]);
   const { styles, Icon } = {
     info: { styles: 'border-border bg-muted text-foreground', Icon: Info },
     success: { styles: 'border-success/30 bg-success-soft text-success-soft-foreground', Icon: CircleCheck },
@@ -60,7 +68,7 @@ export function Notice({ tone = 'info', children }: { tone?: 'info' | 'success' 
     error: { styles: 'border-destructive/40 bg-destructive-soft text-destructive-soft-foreground', Icon: CircleAlert },
   }[tone];
   return (
-    <div role={tone === 'error' ? 'alert' : 'status'} className={cn('flex gap-3 rounded-xl border px-4 py-3 text-base', styles)}>
+    <div ref={ref} role={tone === 'error' ? 'alert' : 'status'} className={cn('flex gap-3 rounded-xl border px-4 py-3 text-base', styles)}>
       <Icon aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
       <div className="min-w-0 flex-1">{children}</div>
     </div>

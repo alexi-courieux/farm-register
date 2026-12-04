@@ -89,7 +89,7 @@ export function SetupPage({ invitation }: { invitation?: string } = {}) {
       <>
       <p className="text-muted-foreground">{t('setup.intro')}</p>
       <form onSubmit={submit} className="space-y-5">
-        {error ? <Notice tone="error">{error}</Notice> : null}
+        {error ? <Notice tone="error" reveal={error}>{error}</Notice> : null}
         <Field label={t('setup.farmName')} htmlFor="setup-name" required>
           <Input id="setup-name" value={form.name} onChange={(e) => set({ name: e.target.value })} required />
         </Field>

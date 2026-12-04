@@ -16,6 +16,7 @@ import { GENERIC_CORE_TYPES } from '@/shell/forms/core-ui';
 import { EventForm } from '@/shell/forms/EventForm';
 import { BirthForm } from './BirthForm';
 import { eventTypeIcon } from './icons';
+import { groupTypes, readRecentTypes, rememberType } from './recent-types';
 
 /** Event types the current person can record (fully or with some options). */
 export function useRecordableTypes(): string[] {
@@ -31,12 +32,34 @@ export function useRecordableTypes(): string[] {
   }, [registry, can]);
 }
 
+function TypeList({ items, animal, animalList }: { items: string[]; animal: string | undefined; animalList: string[] }) {
+  const { modules } = useFarm();
+  const labels = useLabels();
+  return (
+    <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+      {items.map((ty) => {
+        const Icon = eventTypeIcon(ty, modules);
+        return (
+          <li key={ty}>
+            <Button asChild variant="outline" size="lg" className="min-h-16 w-full justify-start gap-3 whitespace-normal text-left">
+              <Link to={`/record?type=${encodeURIComponent(ty)}${animal ? `&animal=${animal}` : ''}${animalList.length ? `&animals=${animalList.join(',')}` : ''}`}>
+                <Icon aria-hidden="true" className="size-6 text-primary" />
+                {labels.eventType(ty)}
+              </Link>
+            </Button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export function RecordEventPage() {
   const { t } = useTranslation();
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const labels = useLabels();
-  const { events, projection, modules } = useFarm();
+  const { events, projection, farm } = useFarm();
   const types = useRecordableTypes();
   const type = params.get('type');
   const animal = params.get('animal') ?? undefined;
@@ -71,6 +94,7 @@ export function RecordEventPage() {
    */
   const done = (result: { events: { type: string; subjects: { kind: string; id: string }[]; payload: Record<string, unknown> }[]; warnings: ValidationIssue[] }) => {
     const first = result.events[0];
+    if (first && !correctId) rememberType(farm?.id, first.type);
     const what = labels.eventType(correctId ? 'core.correction' : (first?.type ?? ''));
     const animals = new Set(result.events.flatMap((e) => e.subjects.filter((s) => s.kind === 'animal').map((s) => s.id)));
     // A birth, or any correction, is about one animal from the farmer's point of view: the mother, or the animal corrected.
@@ -106,21 +130,23 @@ export function RecordEventPage() {
       <section>
         <PageHeader title={t('record.chooseType')} />
         {types.length === 0 ? <Notice>{t('record.noTypes')}</Notice> : null}
-        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {types.map((ty) => {
-            const Icon = eventTypeIcon(ty, modules);
-            return (
-              <li key={ty}>
-                <Button asChild variant="outline" size="lg" className="min-h-16 w-full justify-start gap-3 whitespace-normal text-left">
-                  <Link to={`/record?type=${encodeURIComponent(ty)}${animal ? `&animal=${animal}` : ''}`}>
-                    <Icon aria-hidden="true" className="size-6 text-primary" />
-                    {labels.eventType(ty)}
-                  </Link>
-                </Button>
-              </li>
-            );
-          })}
-        </ul>
+        {(() => {
+          const { common, others } = types.length > 6 ? groupTypes(types, readRecentTypes(farm?.id)) : { common: [], others: types };
+          return common.length ? (
+            <div className="space-y-5">
+              <div className="space-y-2">
+                <h2 className="text-lg font-semibold">{t('record.common')}</h2>
+                <TypeList items={common} animal={animal} animalList={animalList} />
+              </div>
+              <div className="space-y-2">
+                <h2 className="text-lg font-semibold">{t('record.otherTypes')}</h2>
+                <TypeList items={others} animal={animal} animalList={animalList} />
+              </div>
+            </div>
+          ) : (
+            <TypeList items={others} animal={animal} animalList={animalList} />
+          );
+        })()}
       </section>
     );
   }

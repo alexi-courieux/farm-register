@@ -17,6 +17,7 @@ import { today } from '@/data/time';
 import { useLabels } from '@/lib/labels';
 import { useParamState } from '@/lib/use-param-state';
 import { useGroups } from '@/shell/forms/pickers';
+import { ScanModeToggle, useScanFocus, useScanMode } from './scan-mode';
 import { activeId, ageInMonths, animalTitle, registerParamFor, searchAnimals, uniqueMatch, workNumberOf } from './display';
 import { filterAnimals, REPRO_FILTERS, STATUS_FILTERS, type AnimalFilters } from './filter';
 
@@ -29,6 +30,8 @@ export function AnimalListPage() {
   const { get, set, params } = useParamState();
   const navigate = useNavigate();
   const [query, setQuery] = useState(get('q'));
+  const [scan, toggleScan] = useScanMode();
+  const scanProps = useScanFocus(scan);
   const filters: AnimalFilters = useMemo(() => {
     const status = params.get('status');
     const repro = REPRO_FILTERS.find((x) => x === params.get('repro'));
@@ -89,9 +92,11 @@ export function AnimalListPage() {
         }
       />
       <StickyToolbar>
+        <div className="flex gap-2">
         <Input
           type="search"
-          inputMode="search"
+          {...scanProps}
+          inputMode={scan ? 'none' : 'search'}
           aria-label={t('common.search')}
           placeholder={t('animals.searchPlaceholder')}
           enterKeyHint="go"
@@ -112,6 +117,8 @@ export function AnimalListPage() {
           }}
           onFocus={(e) => e.currentTarget.select()}
         />
+        <ScanModeToggle on={scan} onToggle={toggleScan} />
+        </div>
         <FilterPanel
           chips={chips}
           onClear={() => set({ species: undefined, group: undefined, sex: undefined, status: undefined, withdrawal: undefined, repro: undefined })}

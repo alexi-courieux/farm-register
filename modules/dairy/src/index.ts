@@ -60,6 +60,7 @@ export const dairyModule = defineModule({
       // One animal after another: keep the milking and destination, empty the litres.
       clearOnNext: ['volume_l', 'note', 'animal_count'],
       forSex: 'female',
+      frequent: true,
       icon: 'milk',
     },
     'dairy.lactation_started': { forSex: 'female', icon: 'drop' },

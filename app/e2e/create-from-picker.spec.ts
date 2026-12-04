@@ -32,7 +32,7 @@ test('create a missing contact, group, prescription or animal from the event for
     await expect(page.getByText('Martin added and picked.')).toBeVisible();
     await expect(page.getByLabel('Contact', { exact: true }).locator('option:checked')).toHaveText('Martin');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await page.getByRole('button', { name: 'Confirm the exit' }).click();
+    await page.getByRole('button', { name: /^Yes, record/ }).click();
     await expect(page.getByText(/Contact: Martin/)).toBeVisible();
   });
 

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /** How animals are shown and found: by the work number farmers use, their tag, or their name. */
+import i18n from 'i18next';
 import { matchFormat, nationalFromEid, normalizeIdentifier, workNumber, type AnimalState, type Registry } from '@farm-register/core';
 
 export function activeId(animal: AnimalState, scheme: string): string | undefined {
@@ -15,9 +16,23 @@ export function workNumberOf(animal: AnimalState, registry: Registry | undefined
   return format ? workNumber(national, format) : undefined;
 }
 
-/** Main label: name, else work number, else the official ID, else a short internal id. */
+/**
+ * Main label: name, else work number, else the official ID. An animal with none of them (a newborn
+ * not tagged yet) is "Female · 12 Mar 2026 (#a1b2c3)": what a farmer can recognise it by, with the short
+ * internal id to tell twins apart.
+ */
 export function animalTitle(animal: AnimalState, registry: Registry | undefined): string {
-  return animal.name ?? workNumberOf(animal, registry) ?? activeId(animal, 'national_id') ?? `#${animal.id.slice(-6)}`;
+  const known = animal.name ?? workNumberOf(animal, registry) ?? activeId(animal, 'national_id');
+  if (known) return known;
+  const short = `#${animal.id.slice(-6)}`;
+  const parts: string[] = [];
+  if (animal.sex && animal.sex !== 'unknown') parts.push(i18n.t(`enum.sex.${animal.sex}`, { defaultValue: '' }));
+  if (animal.birth_date) {
+    const d = new Date(`${animal.birth_date}T12:00:00`);
+    if (!Number.isNaN(d.getTime())) parts.push(new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: 'medium' }).format(d));
+  }
+  const described = parts.filter(Boolean).join(' · ');
+  return described ? `${described} (${short})` : short;
 }
 
 /** Age in whole months at `now`, if the birth date is known. */

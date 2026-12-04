@@ -19,6 +19,9 @@ import { activeId, ageInMonths, animalTitle, workNumberOf } from './display';
 
 const QUICK = ['core.weighing', 'core.treatment', 'core.vaccination', 'core.birth', 'core.group_assigned', 'core.movement', 'core.exit', 'core.identification', 'core.note'];
 
+/** The entries recorded most often on an animal. */
+const PRIMARY = ['core.weighing', 'core.treatment', 'core.note'];
+
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="space-y-2 rounded-xl border bg-card p-4">
@@ -78,11 +81,13 @@ export function AnimalDetailPage() {
   );
   const originScope = origin && registry ? requiredScope(origin, registry) : undefined;
   const canCorrectOrigin = !!origin && !!originScope?.ok && can(originScope.scope);
-  // Modules' entries about an animal (milk...) come first: they are why the module is on. Drying
+  // Modules' entries about an animal (milk...) come first: they are why the module is on. Only the ones a
+  // module marks `frequent` are large buttons. Drying
   // off is offered when a module follows lactations.
   const forSex = (type: string) => modules.find((m) => m.id === registry?.eventType(type)?.moduleId)?.uiSchemas?.[type]?.forSex;
   const moduleTypes = recordable.filter((type) => !type.startsWith('core.') && registry?.eventType(type)?.subjects.kinds['animal'] && (!forSex(type) || forSex(type) === a.sex));
   const dryingOff = a.sex === 'female' && recordable.includes('core.drying_off') && modules.some((m) => m.reads?.includes('core.drying_off')) ? ['core.drying_off'] : [];
+  const primary = (type: string) => PRIMARY.includes(type) || !!modules.find((m) => m.id === registry?.eventType(type)?.moduleId)?.uiSchemas?.[type]?.frequent;
   const quick = [...moduleTypes, ...dryingOff, ...QUICK.filter((type) => recordable.includes(type) && (type !== 'core.birth' || a.sex === 'female'))];
 
   return (
@@ -95,6 +100,12 @@ export function AnimalDetailPage() {
       />
       <Flash />
 
+      {meat || milk ? (
+        <Notice tone="warning">
+          {[meat ? t('herd.meatUntil', { date: labels.date(meat) }) : '', milk ? t('herd.milkUntil', { date: labels.date(milk) }) : ''].filter(Boolean).join(' · ')}
+        </Notice>
+      ) : null}
+
       {(a.status === 'exited' || a.status === 'away') && recordable.includes('core.movement') ? (
         <Button asChild size="lg">
           <Link to={`/record?type=core.movement&animal=${a.id}&direction=in`}>{t('animals.bringBack')}</Link>
@@ -102,12 +113,29 @@ export function AnimalDetailPage() {
       ) : null}
 
       {quick.length && a.status !== 'exited' && a.status !== 'stillborn' ? (
-        <div className="flex flex-wrap gap-2">
-          {quick.map((type) => (
-            <Button key={type} asChild variant="outline">
-              <Link to={`/record?type=${type}&animal=${a.id}`}>{labels.eventType(type)}</Link>
-            </Button>
-          ))}
+        <div className="space-y-2">
+          {/* What is recorded most often: big, first. The rest is quieter; the exit is apart and red. */}
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {quick.filter((type) => primary(type)).map((type) => (
+              <Button key={type} asChild size="lg" className="whitespace-normal">
+                <Link to={`/record?type=${type}&animal=${a.id}`}>{labels.eventType(type)}</Link>
+              </Button>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {quick.filter((type) => !primary(type) && type !== 'core.exit').map((type) => (
+              <Button key={type} asChild variant="outline">
+                <Link to={`/record?type=${type}&animal=${a.id}`}>{labels.eventType(type)}</Link>
+              </Button>
+            ))}
+          </div>
+          {quick.includes('core.exit') ? (
+            <div className="pt-2">
+              <Button asChild variant="destructive-outline">
+                <Link to={`/record?type=core.exit&animal=${a.id}`}>{labels.eventType('core.exit')}</Link>
+              </Button>
+            </div>
+          ) : null}
         </div>
       ) : null}
 
@@ -191,13 +219,7 @@ export function AnimalDetailPage() {
         </Section>
 
         <Section title={t('animals.health')}>
-          {meat || milk ? (
-            <Notice tone="warning">
-              {[meat ? t('herd.meatUntil', { date: labels.date(meat) }) : '', milk ? t('herd.milkUntil', { date: labels.date(milk) }) : ''].filter(Boolean).join(' · ')}
-            </Notice>
-          ) : (
-            <p className="text-sm text-muted-foreground">{t('animals.noWithdrawal')}</p>
-          )}
+          {meat || milk ? null : <p className="text-sm text-muted-foreground">{t('animals.noWithdrawal')}</p>}
           {a.pregnancy || a.breeding ? (
             <dl>
               {a.breeding ? <Row label={labels.eventType('core.breeding')}>{`${labels.date(a.breeding.at)}${a.breeding.expected_due_date ? ` · ${t('animals.expectedDue', { date: labels.date(a.breeding.expected_due_date) })}` : ''}`}</Row> : null}

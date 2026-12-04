@@ -82,6 +82,8 @@ export function BirthForm({ damId = '', onDone }: { damId?: string; onDone: (r: 
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    // Said in words, like every other form, instead of a Save button that stays grey.
+    if (!dam) return setErrors([{ code: 'dam_required', message: t('record.damRequired'), path: '/dam_id' }]);
     setBusy(true);
     const offspring = rows.map((r) => ({
       id: uuidv7(),
@@ -106,9 +108,9 @@ export function BirthForm({ damId = '', onDone }: { damId?: string; onDone: (r: 
 
   return (
     <form onSubmit={submit} className="space-y-5" noValidate>
-      {errors.length ? <Notice tone="error">{errors.map(issueText).join(' ')}</Notice> : null}
+      {errors.length ? <Notice tone="error" reveal={errors}>{errors.map(issueText).join(' ')}</Notice> : null}
       {duplicate.length ? <Notice tone="warning">{duplicate.map(warningText).join(' ')}</Notice> : null}
-      <Field label={t('record.dam')} htmlFor="birth-dam" required>
+      <Field label={t('record.dam')} htmlFor="birth-dam" required error={!dam && errors.length ? t('record.damRequired') : undefined}>
         <AnimalSelect id="birth-dam" value={dam} onChange={(v) => pickParents({ dam: v })} filter={{ sex: 'female' }} required />
       </Field>
       <Field label={labels.field('core.birth', 'sire_id')} htmlFor="birth-sire">
@@ -151,7 +153,7 @@ export function BirthForm({ damId = '', onDone }: { damId?: string; onDone: (r: 
               ))}
             </NativeSelect>
           </Field>
-          <Field label={labels.field('core.birth', 'name')} htmlFor={`kid-${i}-name`}>
+          <Field label={labels.field('core.birth', 'name')} htmlFor={`kid-${i}-name`} help={t('record.newbornNameHelp')}>
             <Input id={`kid-${i}-name`} value={r.name} onChange={(e) => update(i, { name: e.target.value })} />
           </Field>
           <label className="flex min-h-11 items-center gap-3">
@@ -170,7 +172,7 @@ export function BirthForm({ damId = '', onDone }: { damId?: string; onDone: (r: 
         {t('record.addOffspring')}
       </Button>
       <FormActions>
-        <Button type="submit" size="lg" disabled={busy || !dam}>
+        <Button type="submit" size="lg" disabled={busy}>
           {t('common.save')}
         </Button>
       </FormActions>

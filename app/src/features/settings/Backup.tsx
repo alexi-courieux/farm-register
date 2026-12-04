@@ -5,6 +5,7 @@
 import { cn } from '@/lib/utils';
 import { Upload } from 'lucide-react';
 import { useState } from 'react';
+import { useLabels } from '@/lib/labels';
 import { useTranslation } from 'react-i18next';
 import { Notice } from '@/components/form';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -52,24 +53,50 @@ export function ImportBackupInput({ onDone }: { onDone?: (text: string) => void 
   );
 }
 
+const lastBackupKey = (farmId: string | undefined) => `farm-register.last-backup.${farmId ?? ''}`;
+function readLastBackup(farmId: string | undefined): string | null {
+  try {
+    return localStorage.getItem(lastBackupKey(farmId));
+  } catch {
+    return null;
+  }
+}
+function writeLastBackup(farmId: string | undefined, date: string): void {
+  try {
+    localStorage.setItem(lastBackupKey(farmId), date);
+  } catch {
+    // Private mode or blocked storage: the note is a convenience only.
+  }
+}
+
 /** Downloads the farm's full backup (event log and attachments) as one .zip file. */
 export function ExportBackupButton() {
   const { t } = useTranslation();
   const store = useFarmStore();
   const { farm } = useFarm();
   const [busy, setBusy] = useState(false);
+  const labels = useLabels();
   const [failed, setFailed] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
+  const [last, setLast] = useState(() => readLastBackup(farm?.id));
   return (
     <>
       {failed ? <Notice tone="error">{t('common.fileFailed')}</Notice> : null}
+      {saved ? <Notice tone="success">{t('backup.saved', { file: saved })}</Notice> : null}
+      <p className="text-sm text-muted-foreground">{last ? t('backup.last', { date: labels.date(last) }) : t('backup.never')}</p>
       <Button
         variant="outline"
         disabled={busy}
         onClick={async () => {
           setBusy(true);
           setFailed(false);
+          setSaved(null);
           try {
-            await downloadFile(fileName(farm?.name, 'backup', today(), 'zip'), await store.exportBackup(), 'application/zip');
+            const name = fileName(farm?.name, 'backup', today(), 'zip');
+            await downloadFile(name, await store.exportBackup(), 'application/zip');
+            setSaved(name);
+            writeLastBackup(farm?.id, today());
+            setLast(today());
           } catch (error) {
             console.error('Backup failed', error instanceof Error ? error.name : 'unknown');
             setFailed(true);
