@@ -30,6 +30,8 @@ export interface ModuleSubject {
   archived: boolean;
   /** The unit its quantities are in (a product's), if the module says where. */
   unit?: string;
+  /** Its category (feed, medicine...), if the module says where. */
+  category?: string;
 }
 
 function labelRecord(projection: ProjectionState | undefined, k: ModuleKind, id: string): ModuleRecord | undefined {
@@ -39,19 +41,22 @@ function labelRecord(projection: ProjectionState | undefined, k: ModuleKind, id:
 export function moduleSubject(projection: ProjectionState | undefined, k: ModuleKind, id: string): ModuleSubject | undefined {
   const r = labelRecord(projection, k, id);
   if (!r || !k.def.label) return undefined;
-  const { field, archived, unit } = k.def.label;
+  const { field, archived, unit, category } = k.def.label;
   const u = unit ? r.data[unit] : undefined;
-  return { id, label: typeof r.data[field] === 'string' ? (r.data[field] as string) : id, archived: archived ? r.data[archived] === true : false, ...(typeof u === 'string' ? { unit: u } : {}) };
+  const c = category ? r.data[category] : undefined;
+  return { id, label: typeof r.data[field] === 'string' ? (r.data[field] as string) : id, archived: archived ? r.data[archived] === true : false, ...(typeof u === 'string' ? { unit: u } : {}), ...(typeof c === 'string' ? { category: c } : {}) };
 }
 
 /** Every subject of the kind, by name; archived ones only when asked (or the one already picked). */
-export function moduleSubjects(projection: ProjectionState | undefined, k: ModuleKind, options: { archived?: boolean; keep?: string } = {}): ModuleSubject[] {
+export function moduleSubjects(projection: ProjectionState | undefined, k: ModuleKind, options: { archived?: boolean; keep?: string; categories?: readonly string[] } = {}): ModuleSubject[] {
   if (!k.def.label) return [];
   const out: ModuleSubject[] = [];
   for (const r of projection?.records.values() ?? []) {
     if (r.module_id !== k.moduleId || r.kind !== k.def.label.record || !r.subject) continue;
     const s = moduleSubject(projection, k, r.subject);
-    if (s && (!s.archived || options.archived || s.id === options.keep)) out.push(s);
+    // Products without a category, or of one the module doesn't filter on, are always offered.
+    const inCategory = !options.categories || !s?.category || options.categories.includes(s.category);
+    if (s && (s.id === options.keep || ((!s.archived || options.archived) && inCategory))) out.push(s);
   }
   return out.toSorted((a, b) => a.label.localeCompare(b.label));
 }

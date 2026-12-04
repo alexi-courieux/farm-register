@@ -48,6 +48,7 @@ export type AppUiSchema = {
   /** See the SDK's EventUiSchema (a module's new subject, details given again). */
   newSubject?: string;
   prefillFromRecord?: string;
+  nextSubject?: boolean;
 };
 
 export interface FormField {

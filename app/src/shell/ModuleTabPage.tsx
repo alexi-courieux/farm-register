@@ -101,15 +101,24 @@ export function RecordTable({ moduleId, tab, subject }: { moduleId: string; tab:
           {rows.map(({ r, label }) => {
             const s = r.subject ? projection?.subjects.get(r.subject) : undefined;
             const link = label && !subject ? `/s/${label.kind}/${label.id}` : undefined;
+            // Running low: the flagged column's number is at or below the record's own threshold.
+            const flagged = tab.flag ? tab.columns.find((c) => c.field === tab.flag?.field) : undefined;
+            const level = flagged ? (flagged.from ? fromValue(projection, moduleId, flagged.from, flagged.field, r.subject) : r.data[flagged.field]) : undefined;
+            const threshold = tab.flag ? r.data[tab.flag.atMost] : undefined;
+            const low = !!tab.flag && typeof level === 'number' && typeof threshold === 'number' && level <= threshold;
             return (
               <tr key={r.id} className="border-t">
                 {showsSubject ? null : <td className="px-3 py-2">{s?.kind === 'animal' ? <Link className="underline" to={`/animals/${s.id}`}>{animalTitle(s, registry)}</Link> : link ? <Link className="underline" to={link}>{label?.label}</Link> : s?.kind ? s.name : (label?.label ?? '–')}</td>}
                 {tab.columns.map((c, i) => {
                   const value = c.from ? fromValue(projection, moduleId, c.from, c.field, r.subject) : r.data[c.field];
-                  const text = formatRecordValue(value, c.format, labels, { moduleId, name: c.field });
+                  const unit = c.unitField ? r.data[c.unitField] : undefined;
+                  const text = formatRecordValue(value, c.format, labels, { moduleId, name: c.field }) + (typeof unit === 'string' && value !== undefined && value !== null ? ` ${labels.module(moduleId, `enum.${c.unitField}.${unit}`)}` : '');
                   return (
                     <td key={c.field} className="px-3 py-2">
                       {showsSubject && i === 0 && link ? <Link className="font-medium underline" to={link}>{text}</Link> : text}
+                      {low && tab.flag && c.field === tab.flag.field ? (
+                        <span className="ml-2 rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-semibold text-destructive">{labels.module(moduleId, tab.flag.label)}</span>
+                      ) : null}
                     </td>
                   );
                 })}

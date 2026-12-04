@@ -78,7 +78,13 @@ export interface EventFormProps {
 
 export function useIssueText() {
   const { t } = useTranslation();
-  return (issue: ValidationIssue) => t(`errors.${issue.code}`, { defaultValue: issue.message });
+  const { modules } = useFarm();
+  const labels = useLabels();
+  return (issue: ValidationIssue) => {
+    // A module's own rule (a requirement): its code is the module's message key.
+    const m = modules.find((x) => Object.values(x.i18n ?? {}).some((strings) => issue.code in strings));
+    return m ? labels.module(m.id, issue.code) : t(`errors.${issue.code}`, { defaultValue: issue.message });
+  };
 }
 
 export function EventForm({ type, initialAnimals = [], initialSubjects: initialModuleSubjects = [], initialValues = {}, addRowTo, initialReason = '', correcting, onDone, inDialog = false, initialDate }: EventFormProps) {
@@ -298,8 +304,11 @@ export function EventForm({ type, initialAnimals = [], initialSubjects: initialM
       if (result.ok && next) {
         // Keep the date and the product; empty the animal and what changes from one animal to the next.
         const names = animalIds.map((id) => projection?.subjects.get(id)).map((a) => (a?.kind === 'animal' ? animalTitle(a, registry) : ''));
+        // A delivery of several products: the product just saved is named, then the picker is emptied.
+        for (const { kind, mk } of moduleKinds) if (mk && moduleIds[kind]) names.push(moduleSubject(projection, mk, moduleIds[kind])?.label ?? '');
         setRun((r) => ({ count: (r?.count ?? 0) + 1, last: names.filter(Boolean).join(', '), warnings: result.warnings }));
         setAnimalIds([]);
+        setModuleIds((m) => Object.fromEntries(Object.keys(m).map((k) => [k, ''])));
         setValues((v) => Object.fromEntries(Object.entries(v).filter(([k]) => !ui?.clearOnNext?.includes(k))));
         setFiles([]);
         setErrors([]);
@@ -320,12 +329,14 @@ export function EventForm({ type, initialAnimals = [], initialSubjects: initialM
     else void save(next);
   };
   // "Save and next" for a run of single animals (weighing the kids one by one).
-  const offerNext = !correcting && singleAnimal && type !== 'core.exit' && !inDialog;
+  // A delivery of several products: next is the next product, not the next animal.
+  const nextProduct = !!ui?.nextSubject && !fixedSubjects && !ui?.newSubject && moduleKinds.some((k) => k.mk);
+  const offerNext = !correcting && type !== 'core.exit' && !inDialog && (singleAnimal || nextProduct);
 
   return (
     <form onSubmit={submit} className="space-y-5" noValidate>
       {prefilled && !prefillDropped ? <Notice>{t('record.prefilled', { date: labels.date(prefilled.at), product: prefilled.product })}</Notice> : null}
-      {run ? <Notice tone="success">{t('record.savedRun', { what: labels.eventType(type), name: run.last, count: run.count })}</Notice> : null}
+      {run ? <Notice tone="success">{t(nextProduct ? 'record.savedRunProduct' : 'record.savedRun', { what: labels.eventType(type), name: run.last, count: run.count })}</Notice> : null}
       {run?.warnings.length ? <Notice tone="warning">{t('record.warnings', { list: run.warnings.map(warningText).join(' ') })}</Notice> : null}
       {errors.length ? <Notice tone="error">{otherErrors.length ? otherErrors.map(issueText).join(' ') : t('common.fixErrors')}</Notice> : null}
 
@@ -419,7 +430,7 @@ export function EventForm({ type, initialAnimals = [], initialSubjects: initialM
         </Button>
         {offerNext ? (
           <Button type="button" variant="outline" disabled={busy} onClick={(e) => submit(e, true)}>
-            {t('record.saveAndNext')}
+            {t(nextProduct ? 'record.saveAndNextProduct' : 'record.saveAndNext')}
           </Button>
         ) : null}
       </FormActions>

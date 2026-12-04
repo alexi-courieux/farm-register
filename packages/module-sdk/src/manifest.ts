@@ -65,7 +65,13 @@ export interface SubjectKindDefinition {
    * item's name). `archived`: a boolean field; such subjects are left out of the pickers.
    * `unit`: a field holding the unit its quantities are in.
    */
-  label?: { record: string; field: string; archived?: string; unit?: string };
+  label?: { record: string; field: string; archived?: string; unit?: string; category?: string };
+  /**
+   * With `label.category`: the categories offered where a core entry names a product, by event
+   * type (a treatment takes medicines, a vaccination vaccines). A product already picked stays.
+   * Without an entry for the type, every product is offered.
+   */
+  categoriesFor?: Readonly<Record<string, readonly string[]>>;
   /**
    * Lots of it, in the module's records of kind `record` about the subject (a product's lots):
    * the lot number, the quantity on hand, and the use-by date. The app offers the lots in stock and
@@ -151,7 +157,8 @@ export interface IdentifierFormat {
 /** A payload field that must or should be present, contributed by a module (usually a country). */
 export interface FieldRequirement {
   eventType: string;
-  when?: { field: string; in: readonly JsonPrimitive[] };
+  /** Only when the field holds one of these values (`in`), or is filled in (`present`). */
+  when?: { field: string; in?: readonly JsonPrimitive[]; present?: boolean };
   require: readonly string[];
   severity: 'error' | 'warning';
   message: I18nKey;
@@ -258,6 +265,11 @@ export interface EventUiSchema {
   /** The entry creates its subject of this module kind (a new product): no picker, a new id. */
   newSubject?: string;
   /**
+   * Offer "Save and next" for an entry about a module subject (a delivery of several products): it
+   * keeps the date and the remembered fields, and empties the product and `clearOnNext`.
+   */
+  nextSubject?: boolean;
+  /**
    * Fields prefilled from the module's record of this kind about the subject (a product's details,
    * for an entry that gives them all again).
    */
@@ -275,6 +287,8 @@ export interface RecordField {
    * a row of its lots. With `sum`, added up over every such record (an item's stock over its lots).
    */
   from?: { record: string; sum?: boolean };
+  /** A field of the same record that holds a unit; its label (`enum.<field>.<value>`) follows the number. */
+  unitField?: string;
 }
 
 /** A panel on the animal detail page, showing one of the module's records for that animal. */
@@ -297,6 +311,11 @@ export interface RecordTableTab {
   sort?: { field: string; dir: 'asc' | 'desc' };
   /** Rows whose number in this field is 0 are left out (lots used up). */
   hideWhenZero?: string;
+  /**
+   * Marks a row with `label` when its number in column `field` is at or below the record's own
+   * `atMost` field, if that is set (a product running low).
+   */
+  flag?: { label: I18nKey; field: string; atMost: string };
   /** Shown beside the tab's name in the navigation. */
   icon?: IconName;
 }

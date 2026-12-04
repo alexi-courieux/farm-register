@@ -70,7 +70,7 @@ export function FieldInput({ eventType, field, value, onChange, error, nestedErr
   const set = (v: string) => onChange(v);
 
   let control;
-  if (ui.widget === 'productRef') return <ProductRefInput id={id} label={label} value={value} onChange={onChange} error={error} eventDate={eventDate} values={values} animalCount={animalIds?.length ?? 0} />;
+  if (ui.widget === 'productRef') return <ProductRefInput eventType={eventType} id={id} label={label} value={value} onChange={onChange} error={error} eventDate={eventDate} values={values} animalCount={animalIds?.length ?? 0} />;
   if (ui.widget === 'lot') control = <LotInput id={id} moduleId={moduleId} subjectId={moduleSubjectId} value={str} onChange={set} unit={unit} />;
   if (ui.widget === 'animal') control = <AnimalSelect noCreate={noCreate} id={id} value={str} onChange={set} filter={{ includeExited: true }} />;
   else if (ui.widget === 'party') {
@@ -223,7 +223,7 @@ function ObjectRows({ eventType, label, field, value, onChange, error, nestedErr
  * enabled module keeps products (subjects of kind `item`). Picking one offers its lots with some
  * left and not past their date, soonest first, and gives the quantity in the product's unit.
  */
-function ProductRefInput({ id, label, value, onChange, error, eventDate, values = {}, animalCount }: { id: string; label: string; value: FormValue; onChange: (v: FormValue) => void; error?: string; eventDate?: string; values?: FormValues; animalCount: number }) {
+function ProductRefInput({ eventType, id, label, value, onChange, error, eventDate, values = {}, animalCount }: { eventType: string; id: string; label: string; value: FormValue; onChange: (v: FormValue) => void; error?: string; eventDate?: string; values?: FormValues; animalCount: number }) {
   const { t } = useTranslation();
   const labels = useLabels();
   const { modules, projection } = useFarm();
@@ -232,7 +232,7 @@ function ProductRefInput({ id, label, value, onChange, error, eventDate, values 
   const v: FormValues = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   const itemId = typeof v['item_id'] === 'string' ? v['item_id'] : '';
   const lot = typeof v['lot_number'] === 'string' ? v['lot_number'] : '';
-  const items = moduleSubjects(projection, kind, { keep: itemId });
+  const items = moduleSubjects(projection, kind, { keep: itemId, ...(kind.def.categoriesFor?.[eventType] ? { categories: kind.def.categoriesFor[eventType] } : {}) });
   const item = itemId ? moduleSubject(projection, kind, itemId) : undefined;
   const lots = itemId ? usableLots(projection, kind, itemId, eventDate ?? today()) : [];
   const unitLabel = (u?: string) => (u ? labels.module(kind.moduleId, `enum.unit.${u}`) : '');

@@ -154,7 +154,11 @@ export function createValidator(registry: Registry): EventValidator {
     }
 
     for (const req of registry.requirements(event.type)) {
-      if (req.when && !req.when.in.includes(getPath(event.payload, req.when.field) as never)) continue;
+      if (req.when) {
+        const value = getPath(event.payload, req.when.field);
+        if (req.when.present !== undefined && isPresent(value) !== req.when.present) continue;
+        if (req.when.in && !req.when.in.includes(value as never)) continue;
+      }
       for (const field of req.require) {
         if (!isPresent(getPath(event.payload, field))) {
           (req.severity === 'error' ? errors : warnings).push({ code: req.message, message: `/payload/${field} is required here (${req.message})`, path: `/payload/${field}` });

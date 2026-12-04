@@ -10,6 +10,7 @@ import { sectionRows } from './export-rows.ts';
 import { project } from './projection/index.ts';
 import { registerRows } from './register.ts';
 import { evaluateReminders } from './reminders.ts';
+import { createValidator } from './validation.ts';
 import { animal, builtInRegistry, ev, expectValid, group, party, shuffled, uid } from './test/helpers.ts';
 
 const registry = builtInRegistry([stockModule]);
@@ -103,6 +104,15 @@ describe('stock module', () => {
     const state = project([addWormer, update], registry);
     expect(state.records.get(`stock/item/${WORMER}`)?.data).toMatchObject({ name: 'Wormer (oral)', unit: 'ml', archived: false });
     expect(state.records.get(`stock/item/${WORMER}`)?.data['low_stock_at']).toBeUndefined();
+  });
+
+  it('asks for the lot number when a use-by date is given, so each delivery keeps its own', () => {
+    const validator = createValidator(registry);
+    const withDate = ev('stock.received', { at: '2025-02-01', subjects: [item(WORMER)], payload: { quantity: 10, expires_on: '2026-01-31' } });
+    expect(validator.validate(withDate).errors).toMatchObject([{ code: 'requirement.lot_for_use_by', path: '/payload/lot_number' }]);
+    expect(validator.validate(received('2025-02-01', 10, 'A1', '2026-01-31')).errors).toEqual([]);
+    // No date, no lot: still fine (a sack of feed).
+    expect(validator.validate(received('2025-02-01', 10)).errors).toEqual([]);
   });
 
   it('raises no "unknown subject" for products', () => {

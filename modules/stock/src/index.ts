@@ -126,7 +126,9 @@ export const stockModule = defineModule({
     {
       kind: 'item',
       name: 'subject.item',
-      label: { record: 'item', field: 'name', archived: 'archived', unit: 'unit' },
+      label: { record: 'item', field: 'name', archived: 'archived', unit: 'unit', category: 'category' },
+      // A treatment is given with a medicine, a vaccination with a vaccine (or a medicine): not feed or bedding.
+      categoriesFor: { 'core.treatment': ['medicine', 'vaccine', 'minerals', 'other'], 'core.vaccination': ['vaccine', 'medicine', 'other'] },
       lots: { record: 'stock', number: 'lot_number', quantity: 'on_hand', expires: 'expires_on' },
     },
   ],
@@ -207,6 +209,16 @@ export const stockModule = defineModule({
       },
     },
   },
+  requirements: [
+    {
+      // Each delivery keeps its own use-by date: that needs its own lot number.
+      eventType: 'stock.received',
+      when: { field: 'expires_on', present: true },
+      require: ['lot_number'],
+      severity: 'error',
+      message: 'requirement.lot_for_use_by',
+    },
+  ],
   uiSchemas: {
     'stock.item_added': { order: ['name', 'category', 'unit', 'low_stock_at', 'note'], fields: { category: { widget: 'select' }, unit: { widget: 'toggle' }, note: { widget: 'textarea' } }, newSubject: 'item', icon: 'list' },
     'stock.item_updated': { order: ['name', 'category', 'low_stock_at', 'archived', 'note'], fields: { category: { widget: 'select' }, archived: { widget: 'checkbox' }, note: { widget: 'textarea' } }, prefillFromRecord: 'item', icon: 'list' },
@@ -215,6 +227,7 @@ export const stockModule = defineModule({
       fields: { lot_number: { suggestFrom: { record: 'stock', field: 'lot_number' }, help: 'help.received_lot' }, supplier_id: { widget: 'party', partyRoles: ['supplier', 'vet', 'other'] }, expires_on: { widget: 'date' }, note: { widget: 'textarea' } },
       rememberLast: ['supplier_id'],
       clearOnNext: ['quantity', 'lot_number', 'expires_on', 'price_eur', 'note'],
+      nextSubject: true,
       icon: 'truck',
     },
     'stock.consumed': { order: ['lot_number', 'quantity', 'note'], fields: { lot_number: { widget: 'lot' }, note: { widget: 'textarea' } }, clearOnNext: ['quantity', 'note'], icon: 'wheat' },
@@ -351,10 +364,10 @@ export const stockModule = defineModule({
         title: 'tab.stock',
         icon: 'list',
         record: { kind: 'item' },
+        flag: { label: 'tab.low', field: 'on_hand', atMost: 'low_stock_at' },
         columns: [
           { field: 'name', label: 'field.name' },
-          { field: 'on_hand', label: 'field.on_hand', format: 'number', from: { record: 'stock', sum: true } },
-          { field: 'unit', label: 'field.unit', format: 'enum' },
+          { field: 'on_hand', label: 'field.on_hand', format: 'number', from: { record: 'stock', sum: true }, unitField: 'unit' },
           { field: 'category', label: 'field.category', format: 'enum' },
           { field: 'low_stock_at', label: 'field.low_stock_at', format: 'number' },
         ],
@@ -428,6 +441,8 @@ export const stockModule = defineModule({
       'reminder.lot_expiry': '{{what}}: use by {{date}}',
       'tab.stock': 'Stock',
       'tab.lots': 'Lots',
+      'tab.low': 'Low',
+      'requirement.lot_for_use_by': 'Give the lot number too: each delivery keeps its own use-by date.',
       'export.stock': 'Stock',
       'export.stock_help': 'What is in stock, and what was received, used, thrown away and counted.',
       'export.levels': 'Stock levels',
@@ -517,6 +532,8 @@ export const stockModule = defineModule({
       'reminder.lot_expiry': '{{what}} : à utiliser avant le {{date}}',
       'tab.stock': 'Stocks',
       'tab.lots': 'Lots',
+      'tab.low': 'Bas',
+      'requirement.lot_for_use_by': 'Indiquez aussi le n° de lot : chaque livraison garde sa propre date limite.',
       'export.stock': 'Stocks',
       'export.stock_help': 'Ce qui est en stock, et ce qui a été reçu, utilisé, jeté et compté.',
       'export.levels': 'Niveaux de stock',

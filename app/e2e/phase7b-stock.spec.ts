@@ -25,10 +25,27 @@ test('phase 7b: receive a product, use it in a treatment, see it running low', a
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Wormer' })).toBeVisible();
 
+    // Feed too, to see that the treatment form leaves it out.
+    await go(page, 'Stock');
+    await page.getByRole('link', { name: 'New product' }).click();
+    await page.getByRole('textbox', { name: 'Product' }).fill('Hay');
+    await page.getByRole('combobox', { name: 'Type' }).selectOption({ label: 'Feed' });
+    await page.getByRole('radio', { name: 'kg' }).check();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Hay' })).toBeVisible();
+
+    // A delivery of two products: the first, then "Save and next product" for the second.
     await page.getByRole('link', { name: 'Received' }).click();
+    await page.getByLabel('Quantity (kg)').fill('20');
+    await page.getByRole('button', { name: 'Save and next product' }).click();
+    await expect(page.getByText('Received saved: Hay. Next product (1 saved so far).')).toBeVisible();
+    await page.getByRole('combobox', { name: 'Product' }).selectOption({ label: 'Wormer' });
     await page.getByLabel('Quantity (mL)').fill('100');
-    await page.getByLabel('Lot / batch no.').fill('A1');
+    // A use-by date needs the lot number: each delivery keeps its own.
     await page.getByLabel('Use by').fill('2099-06-30');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByText('Give the lot number too: each delivery keeps its own use-by date.')).toBeVisible();
+    await page.getByLabel('Lot / batch no.').fill('A1');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Wormer' })).toBeVisible();
     await expect(page.getByRole('cell', { name: 'A1' })).toBeVisible();
@@ -40,6 +57,8 @@ test('phase 7b: receive a product, use it in a treatment, see it running low', a
     await page.getByRole('link', { name: 'Register an animal' }).click();
     await registerGoat(page, 'Blanchette', 'FR12345600001', 'Female', false);
     await page.getByRole('link', { name: 'Treatment' }).click();
+    // Feed isn't offered for a treatment.
+    await expect(page.getByLabel('Product in stock').getByRole('option', { name: 'Hay' })).toHaveCount(0);
     await page.getByLabel('Product in stock').selectOption({ label: 'Wormer' });
     // The medicine's name follows, and the lot in stock is offered first.
     await expect(page.getByRole('textbox', { name: 'Product' })).toHaveValue('Wormer');
@@ -54,7 +73,10 @@ test('phase 7b: receive a product, use it in a treatment, see it running low', a
     await expect(page.getByText('Wormer is running low (40 left)')).toBeVisible();
     await go(page, 'Stock');
     const row = page.getByRole('row', { name: /Wormer/ });
-    await expect(row.getByRole('cell', { name: '40' })).toBeVisible();
+    await expect(row.getByRole('cell', { name: '40 mL' })).toBeVisible();
+    await expect(row.getByText('Low')).toBeVisible();
+    // Hay has no threshold: no marker.
+    await expect(page.getByRole('row', { name: /Hay/ }).getByText('Low')).toHaveCount(0);
     await row.getByRole('link', { name: 'Wormer' }).click();
     await expect(page.getByText(/From stock: 60 mL, lot A1/)).toBeVisible();
   });
@@ -78,6 +100,7 @@ test('phase 7b: receive a product, use it in a treatment, see it running low', a
     const levels = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Spreadsheet: Stock levels' }).click();
     const level_lines = (await readFile(await (await levels).path(), 'utf8')).replace(/^﻿/, '').trim().split('\r\n');
-    expect(level_lines[1]).toMatch(/^Wormer;Medicine;A1;40;mL;/);
+    expect(level_lines[1]).toMatch(/^Hay;Feed;;20;kg;/);
+    expect(level_lines[2]).toMatch(/^Wormer;Medicine;A1;40;mL;/);
   });
 });
