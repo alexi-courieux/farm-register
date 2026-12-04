@@ -112,6 +112,8 @@ One line per rule. `days` count from the event's `occurred_at` (date only). `tri
 | `fr.register.print_quarterly` | none (calendar) | cattle, goat | last register print | 92 (once per quarter) and after each vet visit | Print the register (PDF export) and file it with the paper register. | A register export is generated | Legal requirement | [Arrêté du 5 juin 2000 art. 10](https://www.legifrance.gouv.fr/loda/id/LEGITEXT000005629556) |
 | `core.withdrawal_end` | `core.treatment` | all | `meat_withdrawal_until`, `milk_withdrawal_until` | end date stored on the event | Meat or milk may go to the food chain again from the day after the end date (to verify how the end date is counted). | Date passed | Legal requirement to respect withdrawal; reminder is common practice | [EU 2019/6](https://eur-lex.europa.eu/eli/reg/2019/6/oj/eng) |
 
+**Exit during meat withdrawal (built in the `fr` module):** recording a `core.exit` with cause `slaughter` (firm wording) or `sale` ("tell the buyer") on or before the animal's `withdrawal.meat_until` gives a **warning**, never a block. The end date is typed by the farmer and its counting is still to verify (see open questions), so the check also fires on the end date itself. Dairy has the equivalent for milk going to the tank.
+
 ## 4. Printable register: columns and schema mapping
 
 Art. 10 asks for **chronological order per kind of data**, so the export has three tables plus a cover page, not one row per animal only. An animal that leaves and comes back simply gets several movement rows.

@@ -88,6 +88,13 @@ export const frModule = defineModule({
       source: SOURCE_ARRETE_2000,
     },
   ],
+  // An animal still under meat withdrawal must not go to slaughter (Regulation (EU) 2019/6, as
+  // listed for `core.withdrawal_end` in docs/regulations/fr/register.md). A warning, never a block: the end date is typed by the
+  // farmer, and how it is counted is still to verify, so the check also fires on the end date itself.
+  stateChecks: [
+    { eventType: 'core.exit', untilDate: 'withdrawal.meat_until', severity: 'warning', message: 'warning.slaughter_withdrawal', when: { field: 'cause', in: ['slaughter'] } },
+    { eventType: 'core.exit', untilDate: 'withdrawal.meat_until', severity: 'warning', message: 'warning.sale_withdrawal', when: { field: 'cause', in: ['sale'] } },
+  ],
   // Notification deadlines (docs/regulations/fr/register.md, "Deadlines used by reminders").
   // The app can't see the EdE/BDNI, so the farmer marks each one done. Deadlines can change at
   // short notice (goats: 48 hours in spring 2026), which is why they are data with a source.
@@ -264,6 +271,8 @@ export const frModule = defineModule({
       'requirement.movement_party': 'The French register records where animals come from or go to.',
       'requirement.exit_party': 'The French register records the buyer or slaughterhouse.',
       'requirement.exit_voucher': "The French register keeps the rendering voucher number (bon d'enlèvement).",
+      'warning.slaughter_withdrawal': 'Meat withdrawal until {{date}}: this animal must not go to slaughter before then. Check the date with your vet.',
+      'warning.sale_withdrawal': 'Meat withdrawal until {{date}}: tell the buyer, since the animal cannot be slaughtered before then.',
       "reminder.cattle_birth": "Tag {{animal}}'s calf, then notify the birth to the EdE",
       "reminder.notify_entry": "Notify the arrival of {{animal}} to the EdE",
       "reminder.notify_exit": "Notify the departure of {{animal}} to the EdE",
@@ -329,6 +338,8 @@ export const frModule = defineModule({
       'requirement.movement_party': "Le registre d'élevage indique la provenance ou la destination des animaux.",
       'requirement.exit_party': "Le registre d'élevage indique l'acheteur ou l'abattoir.",
       'requirement.exit_voucher': "Le registre d'élevage conserve le numéro du bon d'enlèvement de l'équarrisseur.",
+      'warning.slaughter_withdrawal': "Délai d'attente viande jusqu'au {{date}} : cet animal ne doit pas partir à l'abattoir avant. Vérifiez la date avec votre vétérinaire.",
+      'warning.sale_withdrawal': "Délai d'attente viande jusqu'au {{date}} : prévenez l'acheteur, l'animal ne peut pas être abattu avant.",
       "reminder.cattle_birth": "Boucler le veau de {{animal}}, puis notifier la naissance à l'EdE",
       "reminder.notify_entry": "Notifier l'entrée de {{animal}} à l'EdE",
       "reminder.notify_exit": "Notifier la sortie de {{animal}} à l'EdE",
