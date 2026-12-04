@@ -45,4 +45,13 @@ describe('fr: meat withdrawal on exit', () => {
     const voided = ev('core.void', { at: '2025-04-02', subjects: [animal(DOE)], payload: { target_event_id: t.id, reason: 'Wrong animal' } });
     expect(validator.validate(exit('2025-04-10', 'slaughter'), ctxFor(register, t, voided)).warnings).toEqual([]);
   });
+
+  it('also warns after a vaccine with a meat withdrawal, and keeps the later date over a treatment', () => {
+    const vaccine = (until: string) => ev('core.vaccination', { at: '2025-04-02', subjects: [animal(DOE)], payload: { product_name: 'V', meat_withdrawal_until: until } });
+    expect(validator.validate(exit('2025-04-10', 'slaughter'), ctxFor(register, vaccine('2025-04-15'))).warnings).toMatchObject([{ code: 'warning.slaughter_withdrawal', params: { date: '2025-04-15' } }]);
+    expect(validator.validate(exit('2025-04-10', 'sale'), ctxFor(register, treated('2025-04-20'), vaccine('2025-04-15'))).warnings).toMatchObject([{ params: { date: '2025-04-20' } }]);
+    // A milk-only withdrawal doesn't hold back a slaughter.
+    const milkOnly = ev('core.vaccination', { at: '2025-04-02', subjects: [animal(DOE)], payload: { product_name: 'V', milk_withdrawal_until: '2025-04-15' } });
+    expect(validator.validate(exit('2025-04-10', 'slaughter'), ctxFor(register, milkOnly)).warnings).toEqual([]);
+  });
 });

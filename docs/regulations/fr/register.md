@@ -180,7 +180,7 @@ Notation: `reg.` = the animal's `core.subject_registered`, `id(national_id)` = l
 | Duration | Legal (EU art. 108) | `treatment.duration_days`; **no field on `vaccination`** |
 | Animal(s) or group | Legal | Subjects → national IDs (or group name) |
 | Product name | Legal | `treatment.product_name` / `vaccination.product_name` |
-| Route | Legal (art. 7) | `treatment.route`; **no field on `vaccination`** |
+| Route | Legal (art. 7) | `treatment.route` / `vaccination.route` |
 | Dose per animal (daily) | Legal (or reference to the prescription) | `dose` + `dose_unit` |
 | Quantity administered (total) | Legal (EU art. 108) | `product_ref.quantity` + the shares in `product_ref.more` (when a bottle ran out) + `product_ref.unit`, else derived from dose × animals × days |
 | Batch number | Common practice | `product_ref.lot_number`, and the lot of each share in `product_ref.more` (the register shows each lot with its share, "A1 (10 ml), B2 (5 ml)") |
@@ -188,9 +188,9 @@ Notation: `reg.` = the animal's `core.subject_registered`, `id(national_id)` = l
 | Reason / diagnosis | Common practice (diagnosis is written by the vet, art. 9) | `treatment.reason`; `vaccination.disease` |
 | Administered by | Legal for some substances, common practice otherwise | `treatment.administered_by` / `vaccination.administered_by` (free text); author of the event as fallback |
 | Prescribing vet: name and contact details | Legal (EU art. 108) | `prescription.prescriber_name`, contact via `prescriber_party_id` → `party.phone`, `party.address` |
-| Prescription reference and date | Legal (prescriptions filed, art. 7) | `treatment.prescription_id` → `prescription.prescription_number`, `prescription.issued_on`; photo in `attachments` |
-| Meat withdrawal: end date (and days) | Legal (even if zero) | `treatment.meat_withdrawal_until`; **no field on `vaccination`** |
-| Milk withdrawal: end date (and days) | Legal (even if zero) | `treatment.milk_withdrawal_until`; **no field on `vaccination`** |
+| Prescription reference and date | Legal (prescriptions filed, art. 7) | `treatment.prescription_id` / `vaccination.prescription_id` → `prescription.prescription_number`, `prescription.issued_on`; photo in `attachments` |
+| Meat withdrawal: end date (and days) | Legal (even if zero) | `treatment.meat_withdrawal_until` / `vaccination.meat_withdrawal_until` |
+| Milk withdrawal: end date (and days) | Legal (even if zero) | `treatment.milk_withdrawal_until` / `vaccination.milk_withdrawal_until` |
 | Correction marker | Our invariant | `core.correction` / `core.void` as above |
 
 The export should also list the filed prescriptions (number, date, vet, products) as an appendix, and leave a numbered blank "vet visits and inspector visas" page for signatures (art. 9 and 13).
@@ -198,10 +198,10 @@ The export should also list the filed prescriptions (number, date, vet, products
 ## Gaps (for `schema-steward`)
 
 1. **Farm details:** farm address, holder name and address, owner if different, *vétérinaire sanitaire* (a flag or role on a vet party), production type and health body. These are settings, not events, but they must be versioned (the register shows them for a period).
-2. **`core.exit`:** no `document_number` (rendering voucher, delivery note). Art. 6 requires the voucher for deaths.
+2. ~~**`core.exit`:** no `document_number`~~ **Done:** `core.exit.document_number` holds the rendering voucher or delivery note, and the `fr` module warns when a death or euthanasia has none (art. 6).
 3. **Vehicle registration** for goat movements (art. 19-1): no field on `movement` or `exit`.
 4. **Notification to the EdE/BDNI:** no way to record "notified on ... (reference)". Needed to clear reminders and to show the deadline was met. Probably a new `fr.notification_sent` event, or a core event; to decide.
-5. **`core.vaccination`:** no `route`, `duration_days`, `prescription_id`, meat/milk withdrawal end dates. The EU record asks for the withdrawal period even when it is zero.
+5. **`core.vaccination`:** `route`, `prescription_id` and the meat/milk withdrawal end dates **now exist** (they feed the same animal withdrawal state as a treatment, so the exit and milk warnings apply). Still no `duration_days`. The EU record asks for the withdrawal period even when it is zero, and "zero" can't be told from "not filled in" (see 6).
 6. **`core.treatment`:** "withdrawal zero" cannot be told apart from "not filled in". Suggest storing the end date equal to the treatment date for zero, or an explicit flag; and make the `fr` module warn when both are missing.
 7. **Supplier and proof of purchase** of medicines: no field (acceptable if invoices are filed; the `stock` module covers it later).
 8. **Vet visits (art. 9):** no event type for a vet visit with observations and diagnosis. `core.note` could carry it for now; a dedicated event is a proposal for later.
