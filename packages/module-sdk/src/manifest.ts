@@ -182,7 +182,10 @@ export interface StateCheck {
   when?: { field: string; in: readonly JsonPrimitive[] };
 }
 
-/** Where a projection reads a value: a dot path into the event (`payload.volume_l`, `occurred_at`), or a literal. */
+/**
+ * Where a projection reads a value: a dot path into the event (`payload.volume_l`, `occurred_at`),
+ * or a literal. `subjects.@group.id` is the id of the entry's first subject of kind `group`.
+ */
 export type ValueRef = { path: string } | { literal: JsonValue };
 
 export type ProjectionOp =
@@ -280,8 +283,11 @@ export interface EventUiSchema {
 export interface RecordField {
   field: string;
   label: I18nKey;
-  /** `enum`: the value's label from the module's strings (`enum.<field>.<value>`). */
-  format?: 'text' | 'number' | 'date' | 'datetime' | 'enum';
+  /**
+   * `enum`: the value's label from the module's strings (`enum.<field>.<value>`). `subject`: the
+   * field holds the id of an animal, group or contact, and its name is shown.
+   */
+  format?: 'text' | 'number' | 'date' | 'datetime' | 'enum' | 'subject';
   /**
    * The value from the module's records of another kind about the same subject: an item's name on
    * a row of its lots. With `sum`, added up over every such record (an item's stock over its lots).
@@ -316,6 +322,8 @@ export interface RecordTableTab {
    * `atMost` field, if that is set (a product running low).
    */
   flag?: { label: I18nKey; field: string; atMost: string };
+  /** Event types offered as buttons above the table ("Set a ration"), to people who may record them. */
+  actions?: readonly string[];
   /** Shown beside the tab's name in the navigation. */
   icon?: IconName;
 }
@@ -470,6 +478,38 @@ export interface ExportDefinition {
   source?: string;
 }
 
+/**
+ * An entry the app appends by itself every day, from a standing instruction kept in the module's
+ * records (a daily feed ration for a group). Declarative: the module has no code and the server
+ * never runs anything.
+ *
+ * The record keeps two parallel lists, written by projections from the instruction's events: the
+ * dates a change took effect (`dates`, the entries' `occurred_at`) and the daily amount from then
+ * on (`amounts`, 0 = stopped). For each day from the first change (at most `catchUpDays` back)
+ * to today, with an amount above 0, one entry is appended. Its id is a UUIDv5 of the farm, the rule,
+ * the record and the day, so two devices that generate it produce the same event and sync keeps
+ * one; a day whose entry is already in the log (even struck out) is never generated again. The
+ * amount of a day is the latest change on or before it. Entries are recorded by whoever has the
+ * app open, and only if they may record the event type.
+ */
+export interface ScheduleRule {
+  id: string;
+  /** The module's record kind that holds the instruction. */
+  record: string;
+  /** Fields of the record holding the lists (see above). */
+  dates: string;
+  amounts: string;
+  /** The event type appended (the module's own). */
+  event: string;
+  /** Its subjects: the record's subject (of this kind), then, if given, the one whose id is in a field of the record. */
+  subjects: { kind: string; other?: { kind: string; field: string } };
+  /** The payload field that receives the day's amount; `payload` adds fixed fields. */
+  amountField: string;
+  payload?: Readonly<Record<string, JsonValue>>;
+  /** Days back to catch up after the device was closed (default 14). */
+  catchUpDays?: number;
+}
+
 export interface ModuleManifest {
   /** `^[a-z][a-z0-9_]*$`, and not `core`. Also the namespace of its events. */
   id: string;
@@ -495,6 +535,7 @@ export interface ModuleManifest {
   projections?: readonly DeclarativeProjection[];
   reminders?: readonly ReminderRule[];
   exports?: readonly ExportDefinition[];
+  schedules?: readonly ScheduleRule[];
   /** Form hints for the module's own event types, keyed by event type. */
   uiSchemas?: Readonly<Record<string, EventUiSchema>>;
   contributions?: Contributions;

@@ -4,6 +4,7 @@
 import { createContext, useContext, useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { FarmProvider } from './farm-context.tsx';
 import type { FarmsManager, FarmsSnapshot } from './farms.ts';
+import { ScheduleRunner } from './schedules.ts';
 import type { SyncEngine, SyncStatus } from './sync.ts';
 
 const Ctx = createContext<{ farms: FarmsManager; sync: SyncEngine } | null>(null);
@@ -12,6 +13,8 @@ const Ctx = createContext<{ farms: FarmsManager; sync: SyncEngine } | null>(null
 export function DeviceProvider({ farms, sync, children, loading }: { farms: FarmsManager; sync: SyncEngine; children: ReactNode; loading: ReactNode }) {
   const snap = useSyncExternalStore(farms.subscribe, farms.getSnapshot);
   useEffect(() => sync.start(), [sync]);
+  // Daily entries a module's schedule says are due (a feed ration), recorded while the app is open.
+  useEffect(() => new ScheduleRunner(farms).start(), [farms]);
   return <Ctx.Provider value={{ farms, sync }}>{snap.store ? <FarmProvider store={snap.store}>{children}</FarmProvider> : snap.status === 'error' ? <p role="alert" className="p-8 text-center text-destructive">{snap.error}</p> : loading}</Ctx.Provider>;
 }
 

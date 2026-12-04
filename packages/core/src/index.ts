@@ -21,5 +21,6 @@ export * from './projection/index.ts';
 export * from './register.ts';
 export * from './registry.ts';
 export * from './reminders.ts';
+export * from './schedules.ts';
 export * from './validation.ts';
 export { CORE_PAYLOAD_SCHEMAS, DEFS_SCHEMA, ENVELOPE_SCHEMA, PERMISSIONS } from './generated/schemas.ts';

@@ -5,6 +5,7 @@ import {
   MODULE_API_VERSION,
   type DeclarativeProjection,
   type ExportDefinition,
+  type ScheduleRule,
   type FieldRequirement,
   type StateCheck,
   type IdentifierFormat,
@@ -42,6 +43,7 @@ export interface Registry {
   readonly projections: readonly (DeclarativeProjection & { moduleId: string })[];
   readonly reminders: readonly (ReminderRule & { moduleId: string })[];
   readonly exports: readonly (ExportDefinition & { moduleId: string })[];
+  readonly schedules: readonly (ScheduleRule & { moduleId: string })[];
   eventType(type: string): EventTypeInfo | undefined;
   eventTypes(): readonly EventTypeInfo[];
   requirements(eventType: string): readonly FieldRequirement[];
@@ -161,6 +163,7 @@ export function createRegistry(manifests: readonly ModuleManifest[], options: Re
   const projections: (DeclarativeProjection & { moduleId: string })[] = [];
   const reminders: (ReminderRule & { moduleId: string })[] = [];
   const exports: (ExportDefinition & { moduleId: string })[] = [];
+  const schedules: (ScheduleRule & { moduleId: string })[] = [];
 
   for (const m of modules) {
     for (const k of m.subjectKinds ?? []) {
@@ -241,6 +244,12 @@ export function createRegistry(manifests: readonly ModuleManifest[], options: Re
       }
       exports.push({ ...x, moduleId: m.id });
     }
+
+    for (const sch of m.schedules ?? []) {
+      if (!ID.test(sch.id) || schedules.some((y) => y.moduleId === m.id && y.id === sch.id)) problems.push(`${m.id}: schedule id ${sch.id} is invalid or used twice`);
+      if (!m.events?.[sch.event]) problems.push(`${m.id}: schedule ${sch.id} appends ${sch.event}, which is not one of the module's own event types`);
+      schedules.push({ ...sch, moduleId: m.id });
+    }
   }
 
   // Event types used in reads/requirements must exist once every module is loaded.
@@ -281,6 +290,7 @@ export function createRegistry(manifests: readonly ModuleManifest[], options: Re
     projections,
     reminders,
     exports,
+    schedules,
     eventType: (type) => eventTypes.get(type),
     eventTypes: () => [...eventTypes.values()],
     requirements: (eventType) => requirements.filter((r) => r.eventType === eventType),

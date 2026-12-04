@@ -129,6 +129,11 @@ export interface ImportBatch {
 }
 
 export interface EventDraft {
+  /**
+   * A fixed id, for entries the app generates itself (a daily ration), so two devices produce the
+   * same event. Already in the log: skipped. Otherwise a new UUIDv7 is made.
+   */
+  id?: string;
   type: string;
   occurred_at: string;
   subjects: SubjectRef[];
@@ -532,10 +537,15 @@ export class FarmStore {
     if (!registry || !this.validator) throw new Error('FarmStore is not ready');
     if (!currentUser) return { ok: false, reason: 'no_user', errors: [] };
 
+    // An entry with a fixed id that is already in the log is already recorded.
+    const logged = new Set(log.map((e) => e.id));
+    drafts = drafts.filter((d) => !d.id || !logged.has(d.id));
+    if (!drafts.length) return { ok: true, events: [], warnings: [] };
+
     const recordedAt = this.nowIso();
     const baseTime = this.now().getTime();
     const events: FarmEvent[] = drafts.map((d, i) => ({
-      id: uuidv7(baseTime + i),
+      id: d.id ?? uuidv7(baseTime + i),
       farm_id: farm.id,
       type: d.type,
       schema_version: registry.eventType(d.type)?.schemaVersion ?? 1,

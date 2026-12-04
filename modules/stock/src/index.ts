@@ -36,6 +36,10 @@ const itemDetails = {
   note,
 } as const;
 
+/** A standing daily ration: a product given to a group. One record per product and group, whatever the order of the subjects. */
+const rationOf = { kind: 'ration', key: { paths: ['subjects.@group.id'] }, subjectKind: 'item' } as const;
+const rationSubjects = { kinds: { item: { min: 1, max: 1 }, group: { min: 1, max: 1 } }, min: 2, max: 2 } as const;
+
 /** One record per product and lot: the entry's product (its subject of kind `item`), then the lot number. */
 const lotOfItem = { kind: 'stock', key: { paths: ['payload.lot_number'] }, subjectKind: 'item' } as const;
 /** The same record, from a core entry that names the product (`product_ref`). */
@@ -76,6 +80,7 @@ const USED_COLUMNS = [
   UNIT,
   { field: 'lot_number', label: 'col.lot' },
   { field: 'group_name', label: 'col.group' },
+  { field: 'automatic', label: 'col.automatic', width: 0.7 },
   REMARK,
   CORRECTION,
 ] as const;
@@ -183,8 +188,30 @@ export const stockModule = defineModule({
         type: 'object',
         additionalProperties: false,
         required: ['quantity'],
-        properties: { quantity, lot_number: lotNumber, note },
+        properties: {
+          quantity,
+          lot_number: lotNumber,
+          note,
+          automatic: { type: 'boolean', description: 'Recorded by the app from a daily ration, not typed in.' },
+        },
       },
+    },
+    'stock.ration_set': {
+      schemaVersion: 1,
+      scope: 'stock.write',
+      subjects: rationSubjects,
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['quantity'],
+        properties: { quantity: { ...quantity, description: 'Per day, for the whole group.' }, note },
+      },
+    },
+    'stock.ration_stopped': {
+      schemaVersion: 1,
+      scope: 'stock.write',
+      subjects: rationSubjects,
+      schema: { type: 'object', additionalProperties: false, properties: { note } },
     },
     'stock.adjusted': {
       schemaVersion: 1,
@@ -232,6 +259,8 @@ export const stockModule = defineModule({
       icon: 'truck',
     },
     'stock.consumed': { order: ['lot_number', 'quantity', 'note'], fields: { lot_number: { widget: 'lot' }, note: { widget: 'textarea' } }, clearOnNext: ['quantity', 'note'], icon: 'wheat' },
+    'stock.ration_set': { order: ['quantity', 'note'], fields: { quantity: { help: 'help.ration_quantity' }, note: { widget: 'textarea' } }, icon: 'wheat' },
+    'stock.ration_stopped': { order: ['note'], fields: { note: { widget: 'textarea' } }, icon: 'wheat' },
     'stock.adjusted': { order: ['lot_number', 'counted_quantity', 'note'], fields: { lot_number: { widget: 'lot', help: 'help.count_lot' }, note: { widget: 'textarea' } }, clearOnNext: ['counted_quantity', 'lot_number', 'note'], icon: 'clipboard' },
     'stock.discarded': { order: ['lot_number', 'quantity', 'reason', 'note'], fields: { lot_number: { widget: 'lot' }, reason: { widget: 'toggle' }, note: { widget: 'textarea' } }, icon: 'file' },
   },
@@ -294,6 +323,29 @@ export const stockModule = defineModule({
       ],
     },
     {
+      // A daily ration starts or changes: the dates and amounts are kept in order, so every day gets the amount in force that day.
+      id: 'ration_set',
+      on: ['stock.ration_set'],
+      record: rationOf,
+      ops: [
+        { op: 'set', field: 'group_id', value: { path: 'subjects.@group.id' } },
+        { op: 'append', field: 'change_on', value: { path: 'occurred_at' } },
+        { op: 'append', field: 'change_quantity', value: { path: 'payload.quantity' } },
+        { op: 'set', field: 'daily_quantity', value: { path: 'payload.quantity' } },
+      ],
+    },
+    {
+      id: 'ration_stopped',
+      on: ['stock.ration_stopped'],
+      record: rationOf,
+      ops: [
+        { op: 'set', field: 'group_id', value: { path: 'subjects.@group.id' } },
+        { op: 'append', field: 'change_on', value: { path: 'occurred_at' } },
+        { op: 'append', field: 'change_quantity', value: { literal: 0 } },
+        { op: 'set', field: 'daily_quantity', value: { literal: 0 } },
+      ],
+    },
+    {
       // A treatment or vaccination that names a product: the quantity it gives is taken out.
       id: 'given',
       on: ['core.treatment', 'core.vaccination'],
@@ -322,6 +374,20 @@ export const stockModule = defineModule({
       where: [{ path: 'on_hand', above: 0 }],
       window: { before: 30, after: 90 },
       scope: 'stock.write',
+    },
+  ],
+  schedules: [
+    {
+      // Every day, the app records what each ration gives the group. Same id on every device, so one entry.
+      id: 'daily_ration',
+      record: 'ration',
+      dates: 'change_on',
+      amounts: 'change_quantity',
+      event: 'stock.consumed',
+      subjects: { kind: 'item', other: { kind: 'group', field: 'group_id' } },
+      amountField: 'quantity',
+      payload: { automatic: true },
+      catchUpDays: 14,
     },
   ],
   exports: [
@@ -371,6 +437,20 @@ export const stockModule = defineModule({
           { field: 'on_hand', label: 'field.on_hand', format: 'number', from: { record: 'stock', sum: true }, unitField: 'unit' },
           { field: 'category', label: 'field.category', format: 'enum' },
           { field: 'low_stock_at', label: 'field.low_stock_at', format: 'number' },
+        ],
+      },
+      {
+        id: 'rations',
+        title: 'tab.rations',
+        icon: 'wheat',
+        record: { kind: 'ration' },
+        hideWhenZero: 'daily_quantity',
+        actions: ['stock.ration_set', 'stock.ration_stopped'],
+        columns: [
+          { field: 'name', label: 'field.name', from: { record: 'item' } },
+          { field: 'group_id', label: 'field.group', format: 'subject' },
+          { field: 'daily_quantity', label: 'field.per_day', format: 'number' },
+          { field: 'unit', label: 'field.unit', format: 'enum', from: { record: 'item' } },
         ],
       },
       {
@@ -443,6 +523,14 @@ export const stockModule = defineModule({
       'tab.stock': 'Stock',
       'tab.lots': 'Lots',
       'tab.low': 'Low',
+      'tab.rations': 'Rations',
+      'event.ration_set': 'Daily ration',
+      'event.ration_stopped': 'Stop a ration',
+      'field.automatic': 'Recorded automatically',
+      'field.group': 'Group',
+      'field.per_day': 'Per day',
+      'help.ration_quantity': 'Per day, for the whole group. The app records it every day, and a stock count puts the stock right if it drifts. Setting a ration again changes it from that date.',
+      'col.automatic': 'Automatic',
       'requirement.lot_for_use_by': 'No lot number: this use-by date replaces the one of any other stock of this product without a lot number.',
       'export.stock': 'Stock',
       'export.stock_help': 'What is in stock, and what was received, used, thrown away and counted.',
@@ -534,6 +622,14 @@ export const stockModule = defineModule({
       'tab.stock': 'Stocks',
       'tab.lots': 'Lots',
       'tab.low': 'Bas',
+      'tab.rations': 'Rations',
+      'event.ration_set': 'Ration quotidienne',
+      'event.ration_stopped': 'Arrêter une ration',
+      'field.automatic': 'Enregistré automatiquement',
+      'field.group': 'Groupe',
+      'field.per_day': 'Par jour',
+      'help.ration_quantity': "Par jour, pour tout le groupe. L'application l'enregistre chaque jour, et un inventaire remet le stock juste s'il dérive. Refaire une ration la change à partir de cette date.",
+      'col.automatic': 'Automatique',
       'requirement.lot_for_use_by': "Pas de n° de lot : cette date limite remplace celle du reste du stock de ce produit sans n° de lot.",
       'export.stock': 'Stocks',
       'export.stock_help': 'Ce qui est en stock, et ce qui a été reçu, utilisé, jeté et compté.',

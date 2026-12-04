@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import type { FarmEvent, SubjectRef } from './events.ts';
 import { authorizeEvent } from './permissions.ts';
 import { sectionRows } from './export-rows.ts';
+import { dueScheduleEntries, type ScheduledEntry } from './schedules.ts';
 import { project } from './projection/index.ts';
 import { registerRows } from './register.ts';
 import { evaluateReminders } from './reminders.ts';
@@ -218,3 +219,82 @@ describe('stock exports', () => {
   });
 });
 
+const due = (log: readonly FarmEvent[], today: string, farm = '0190f000-0000-7000-8000-00000000f000') => dueScheduleEntries(registry, project(log, registry), log, farm, today);
+/** What the app records: the entries, as events with their own ids. */
+const recorded = (entries: readonly ScheduledEntry[]): FarmEvent[] => entries.map((e) => ev(e.type, { id: e.id, at: e.occurred_at, subjects: e.subjects, payload: e.payload }));
+const quantities = (entries: readonly ScheduledEntry[]) => entries.map((e) => [e.occurred_at.slice(0, 10), e.payload['quantity']]);
+
+describe('daily rations', () => {
+  const MILKERS = BATCH;
+  const milkers = ev('core.subject_registered', { at: '2025-01-01', subjects: [group(MILKERS)], payload: { name: 'Milkers' } });
+  const hay = [addHay, ev('stock.received', { at: '2025-03-01', subjects: [item(HAY)], payload: { quantity: 100 } })];
+  const ration = (at: string, quantity: number, subjects = [item(HAY), group(MILKERS)]) => ev('stock.ration_set', { at, subjects, payload: { quantity } });
+  const stop = (at: string) => ev('stock.ration_stopped', { at, subjects: [item(HAY), group(MILKERS)] });
+  const base = [milkers, ...hay];
+
+  it('keeps a ration per product and group, whatever the order of the subjects', () => {
+    const a = project([...base, ration('2025-03-10', 2)], registry);
+    const b = project([...base, ration('2025-03-10', 2, [group(MILKERS), item(HAY)])], registry);
+    const records = (state: typeof a) => [...state.records.values()].filter((r) => r.kind === 'ration').map((r) => r.data);
+    expect(records(a)).toEqual([{ group_id: MILKERS, change_on: ['2025-03-10T08:00:00Z'], change_quantity: [2], daily_quantity: 2 }]);
+    expect(records(b)).toEqual(records(a));
+  });
+
+  it('is due for every day from the start to today, for the group, as automatic use of the product', () => {
+    const entries = due([...base, ration('2025-03-10', 2)], '2025-03-12');
+    expect(quantities(entries)).toEqual([['2025-03-10', 2], ['2025-03-11', 2], ['2025-03-12', 2]]);
+    expect(entries[0]).toMatchObject({ type: 'stock.consumed', subjects: [{ kind: 'item', id: HAY }, { kind: 'group', id: MILKERS }], payload: { quantity: 2, automatic: true } });
+    expectValid(registry, [...base, ration('2025-03-10', 2), ...recorded(entries)]);
+  });
+
+  it('is due nothing before the start, nor once recorded (even struck out), so the job can run any number of times', () => {
+    const log = [...base, ration('2025-03-10', 2)];
+    expect(due(log, '2025-03-09')).toEqual([]);
+    const entries = due(log, '2025-03-12');
+    const done = [...log, ...recorded(entries)];
+    expect(due(done, '2025-03-12')).toEqual([]);
+    expect(quantities(due(done, '2025-03-13'))).toEqual([['2025-03-13', 2]]);
+    // The farmer struck a day out (nothing was fed): it stays out.
+    const struck = [...done, ev('core.void', { at: '2025-03-12T20:00:00Z', subjects: [item(HAY)], payload: { target_event_id: entries[2]!.id, reason: 'Fed nothing' } })];
+    expect(due(struck, '2025-03-12')).toEqual([]);
+  });
+
+  it('gives two devices the same entries, and another farm others', () => {
+    const log = [...base, ration('2025-03-10', 2)];
+    const phone = due(log, '2025-03-12').map((e) => e.id);
+    const tablet = due([...log].toReversed(), '2025-03-12').map((e) => e.id);
+    expect(tablet).toEqual(phone);
+    expect(due(log, '2025-03-12', '0190f000-0000-7000-8000-00000000f001').map((e) => e.id)).not.toEqual(phone);
+  });
+
+  it('uses the amount in force each day, and stops when the ration is stopped', () => {
+    const log = [...base, ration('2025-03-10', 2), ration('2025-03-12', 3), stop('2025-03-14'), ration('2025-03-16', 1)];
+    expect(quantities(due(log, '2025-03-17'))).toEqual([['2025-03-10', 2], ['2025-03-11', 2], ['2025-03-12', 3], ['2025-03-13', 3], ['2025-03-16', 1], ['2025-03-17', 1]]);
+  });
+
+  it('catches up two weeks at most after the app was closed', () => {
+    const entries = due([...base, ration('2025-03-10', 2)], '2025-04-30');
+    expect(entries[0]?.occurred_at.slice(0, 10)).toBe('2025-04-16');
+    expect(entries).toHaveLength(15);
+  });
+
+  it('takes the ration out of the stock, and gives it back when an entry is struck out', () => {
+    const log = [...base, ration('2025-03-10', 2)];
+    const entries = recorded(due(log, '2025-03-12'));
+    expect(stockOf([...log, ...entries], HAY)).toEqual({ '-': 94 });
+    const struck = [...log, ...entries, ev('core.void', { at: '2025-03-12T20:00:00Z', subjects: [item(HAY)], payload: { target_event_id: entries[2]!.id, reason: 'Fed nothing' } })];
+    expect(stockOf(struck, HAY)).toEqual({ '-': 96 });
+  });
+
+  it('lets people who may record stock set a ration, not vets or viewers', () => {
+    for (const [role, ok] of [['owner', true], ['employee', true], ['vet', false], ['viewer', false]] as const) {
+      expect({ role, ok: authorizeEvent(ration('2025-03-10', 2), { role }, registry).ok }).toEqual({ role, ok });
+    }
+  });
+
+  it('needs both a product and a group', () => {
+    const validator = createValidator(registry);
+    expect(validator.validate(ration('2025-03-10', 2, [item(HAY)])).ok).toBe(false);
+    expect(validator.validate(ration('2025-03-10', 2)).ok).toBe(true);
+  });
+});

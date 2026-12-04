@@ -112,7 +112,9 @@ export function RecordTable({ moduleId, tab, subject }: { moduleId: string; tab:
                 {tab.columns.map((c, i) => {
                   const value = c.from ? fromValue(projection, moduleId, c.from, c.field, r.subject) : r.data[c.field];
                   const unit = c.unitField ? r.data[c.unitField] : undefined;
-                  const text = formatRecordValue(value, c.format, labels, { moduleId, name: c.field }) + (typeof unit === 'string' && value !== undefined && value !== null ? ` ${labels.module(moduleId, `enum.${c.unitField}.${unit}`)}` : '');
+                  // An id of an animal, group or contact shows as its name.
+                  const target = c.format === 'subject' && typeof value === 'string' ? projection?.subjects.get(value) : undefined;
+                  const text = (c.format === 'subject' ? (target ? (target.kind === 'animal' ? animalTitle(target, registry) : target.name) : '–') : formatRecordValue(value, c.format, labels, { moduleId, name: c.field })) + (typeof unit === 'string' && value !== undefined && value !== null ? ` ${labels.module(moduleId, `enum.${c.unitField}.${unit}`)}` : '');
                   return (
                     <td key={c.field} className="px-3 py-2">
                       {showsSubject && i === 0 && link ? <Link className="font-medium underline" to={link}>{text}</Link> : text}
@@ -145,14 +147,19 @@ export function ModuleTabPage() {
   return (
     <section className="space-y-4">
       <PageHeader title={labels.module(moduleId, tab.title)} />
-      {newType ? <NewSubjectButton type={newType} /> : null}
+      <div className="flex flex-wrap gap-2">
+        {newType ? <EventButton type={newType} /> : null}
+        {(tab.actions ?? []).map((type) => (
+          <EventButton key={type} type={type} />
+        ))}
+      </div>
       <RecordTable moduleId={moduleId} tab={tab} />
     </section>
   );
 }
 
-/** "New product": shown to people who may record it. */
-function NewSubjectButton({ type }: { type: string }) {
+/** A button to record an entry ("New product", "Daily ration"): shown to people who may record it. */
+function EventButton({ type }: { type: string }) {
   const labels = useLabels();
   const types = useRecordableTypes();
   if (!types.includes(type)) return null;
