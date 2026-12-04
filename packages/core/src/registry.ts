@@ -235,7 +235,9 @@ export function createRegistry(manifests: readonly ModuleManifest[], options: Re
       if (!ID.test(x.id) || exports.some((y) => y.moduleId === m.id && y.id === x.id)) problems.push(`${m.id}: export id ${x.id} is invalid or used twice`);
       if (x.scope && !(x.scope in scopes)) problems.push(`${m.id}: export ${x.id} uses unknown scope ${x.scope}`);
       for (const sec of x.sections) {
-        if (!['inventory', 'movements', 'treatments'].includes(sec.rows)) problems.push(`${m.id}: export ${x.id} has unknown rows ${String(sec.rows)}`);
+        if (!['inventory', 'movements', 'treatments', 'events', 'records'].includes(sec.rows)) problems.push(`${m.id}: export ${x.id} has unknown rows ${String(sec.rows)}`);
+        if (sec.rows === 'events' && !sec.events?.length) problems.push(`${m.id}: export ${x.id} section ${sec.id} needs event types`);
+        if (sec.rows === 'records' && !sec.records) problems.push(`${m.id}: export ${x.id} section ${sec.id} needs a record kind`);
       }
       exports.push({ ...x, moduleId: m.id });
     }

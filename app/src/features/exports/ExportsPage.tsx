@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 /** Exports declared by the modules (the French register...): PDF to print, CSV per table. */
-import { registerRows, type PartyState } from '@farm-register/core';
+import { registerRows, sectionRows, type PartyState } from '@farm-register/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Field, Notice, PageHeader } from '@/components/form';
@@ -37,8 +37,9 @@ export function ExportsPage() {
     setBusy(true);
     setFailed(false);
     try {
-      const data = registerRows(events, registry, { ...(from ? { from } : {}), to, ...(def.species ? { species: def.species } : {}) });
-      const built = tables(def, data);
+      const options = { ...(from ? { from } : {}), to, ...(def.species ? { species: def.species } : {}) };
+      const data = registerRows(events, registry, options);
+      const built = tables(def, (s) => (s.rows === 'events' || s.rows === 'records' ? sectionRows(s, def.moduleId, events, registry, options) : data[s.rows]));
       const title = labels.module(def.moduleId, def.title);
       if (kind === 'pdf') {
         const vets = [...(projection?.subjects.values() ?? [])].filter((s): s is PartyState => s.kind === 'party' && s.roles.includes('vet')).map((v) => v.name);

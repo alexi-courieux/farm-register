@@ -6,9 +6,11 @@ import { stockModule } from '@farm-register/module-stock';
 import { describe, expect, it } from 'vitest';
 import type { FarmEvent, SubjectRef } from './events.ts';
 import { authorizeEvent } from './permissions.ts';
+import { sectionRows } from './export-rows.ts';
 import { project } from './projection/index.ts';
+import { registerRows } from './register.ts';
 import { evaluateReminders } from './reminders.ts';
-import { animal, builtInRegistry, ev, expectValid, group, shuffled, uid } from './test/helpers.ts';
+import { animal, builtInRegistry, ev, expectValid, group, party, shuffled, uid } from './test/helpers.ts';
 
 const registry = builtInRegistry([stockModule]);
 const item = (id: string): SubjectRef => ({ kind: 'item', id });
@@ -131,3 +133,78 @@ describe('stock module', () => {
     }
   });
 });
+
+const exportsOf = (id: string) => registry.exports.find((x) => x.moduleId === 'stock' && x.id === id)!;
+
+const rows = (exportId: string, sectionId: string, log: readonly FarmEvent[], options: { from?: string; to: string } = { to: '2025-12-31' }) => {
+  const def = exportsOf(exportId);
+  return sectionRows(def.sections.find((s) => s.id === sectionId)!, 'stock', log, registry, options);
+};
+describe('stock exports', () => {
+  const SUPPLIER = uid(8);
+  const supplier = ev('core.party_registered', { at: '2025-01-01', subjects: [party(SUPPLIER)], payload: { name: 'Coop Aveyron', roles: ['supplier'] } });
+  const delivery = ev('stock.received', { at: '2025-02-01', subjects: [item(WORMER)], payload: { quantity: 250, lot_number: 'A1', expires_on: '2025-12-31', supplier_id: SUPPLIER, price_eur: 42.5, invoice_number: 'F-12' } });
+  const log = [
+    supplier,
+    addWormer,
+    addHay,
+    doe,
+    delivery,
+    ev('stock.received', { at: '2025-02-03', subjects: [item(HAY)], payload: { quantity: 20 } }),
+    ev('stock.consumed', { at: '2025-03-01', subjects: [item(HAY), group(BATCH)], payload: { quantity: 4 } }),
+    treated('2025-03-05', 12.5, 'A1'),
+  ];
+
+  it('declares valid exports', () => {
+    expect(registry.exports.filter((x) => x.moduleId === 'stock').map((x) => x.id)).toEqual(['stock', 'medicines', 'feed']);
+  });
+
+  it('lists what is in stock per lot, with the product and its unit', () => {
+    expect(rows('stock', 'levels', log)).toMatchObject([
+      { item_name: 'Hay', item_unit: 'bale', on_hand: 16, item_category: 'feed' },
+      { item_name: 'Wormer', item_unit: 'ml', lot_number: 'A1', on_hand: 237.5, expires_on: '2025-12-31' },
+    ]);
+  });
+
+  it('lists deliveries with the supplier name, in date order, within the period', () => {
+    expect(rows('stock', 'deliveries', log).map((r) => [r['date'], r['item_name'], r['quantity'], r['supplier_name'], r['invoice_number'], r['price_eur']])).toEqual([
+      ['2025-02-01', 'Wormer', 250, 'Coop Aveyron', 'F-12', 42.5],
+      ['2025-02-03', 'Hay', 20, undefined, undefined, undefined],
+    ]);
+    expect(rows('stock', 'deliveries', log, { from: '2025-02-02', to: '2025-12-31' }).map((r) => r['item_name'])).toEqual(['Hay']);
+    expect(rows('stock', 'deliveries', log, { to: '2025-02-01' }).map((r) => r['item_name'])).toEqual(['Wormer']);
+  });
+
+  it('filters by product type: medicines only in the medicine log, feed only in the feed export', () => {
+    expect(rows('medicines', 'deliveries', log).map((r) => r['item_name'])).toEqual(['Wormer']);
+    expect(rows('feed', 'deliveries', log).map((r) => r['item_name'])).toEqual(['Hay']);
+    expect(rows('feed', 'used', log)).toMatchObject([{ item_name: 'Hay', quantity: 4, group_name: undefined }]);
+  });
+
+  it('names the group feed went to', () => {
+    const withGroup = [...log, ev('core.subject_registered', { at: '2025-01-01', subjects: [group(BATCH)], payload: { name: 'Milkers' } })];
+    expect(rows('stock', 'used', withGroup)).toMatchObject([{ item_name: 'Hay', group_name: 'Milkers' }]);
+  });
+
+  it('keeps struck-out entries, marked with the reason, and notes corrections', () => {
+    const wrong = ev('stock.received', { at: '2025-02-10', subjects: [item(HAY)], payload: { quantity: 999 } });
+    const fixed = ev('stock.received', { at: '2025-02-11', subjects: [item(HAY)], payload: { quantity: 5 } });
+    const all = [
+      ...log,
+      wrong,
+      fixed,
+      ev('core.void', { at: '2025-02-12', subjects: [item(HAY)], payload: { target_event_id: wrong.id, reason: 'Typing error' } }),
+      ev('core.correction', { at: '2025-02-13', subjects: [item(HAY)], payload: { target_event_id: fixed.id, reason: 'Counted again', changes: { payload: { quantity: 6 } } } }),
+    ];
+    const hay = rows('stock', 'deliveries', all).filter((r) => r['item_name'] === 'Hay');
+    expect(hay.find((r) => r['quantity'] === 999)).toMatchObject({ voided: 'yes', reason_note: 'Typing error' });
+    expect(hay.find((r) => r['quantity'] !== 999 && r['date'] === '2025-02-11')).toMatchObject({ reason_note: 'Counted again' });
+    expect(rows('stock', 'levels', all).find((r) => r['item_name'] === 'Hay')).toMatchObject({ on_hand: 16 + 6 });
+  });
+
+  it('gives the treatments with their lot for the medicine log', () => {
+    const { treatments } = registerRows(log, registry, { to: '2025-12-31' });
+    expect(treatments).toMatchObject([{ product: 'Wormer', lot: 'A1', quantity: '12.5 ml' }]);
+  });
+});
+

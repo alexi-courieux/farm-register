@@ -388,7 +388,7 @@ export interface ReminderGrouping {
  * animal per entry or exit, in date order), `treatments` (treatments and vaccinations, in
  * date order). Corrected rows carry the correction; struck-out rows stay, marked.
  */
-export type ExportRowSource = 'inventory' | 'movements' | 'treatments';
+export type ExportRowSource = 'inventory' | 'movements' | 'treatments' | 'events' | 'records';
 
 /** How a value is shown: a date, a translated code (`enum:<field>`), species, a number, or text. */
 export type ExportFormat = 'text' | 'date' | 'number' | 'species' | 'breed' | `enum:${string}`;
@@ -402,10 +402,31 @@ export interface ExportColumn {
   width?: number;
 }
 
+/** Keep only rows whose field has one of these values (compared as text). */
+export interface ExportFilter {
+  field: string;
+  in: readonly string[];
+}
+
+/**
+ * Two sources are generic, for modules that add their own events and records:
+ * - `events`: one row per effective event of the types in `events` (struck-out ones stay,
+ *   marked), in date order. Fields: `date`, `type`, every payload field (the nested ones as
+ *   `product_ref_quantity`), `<field>_name` for a payload `<field>_id` that is a contact or
+ *   group, `<kind>_<field>` for each field of the record of an event's subject of another kind
+ *   (`item_name`, `item_unit`), `reason_note` (correction or strike-out reason), `voided`.
+ * - `records`: one row per module record of kind `records` (of the module's own records),
+ *   with its fields, plus the record of its subject as `<kind>_<field>`.
+ */
 export interface ExportSection {
   id: string;
   title: I18nKey;
   rows: ExportRowSource;
+  /** With `rows: 'events'`: the event types (of any module the export may read). */
+  events?: readonly string[];
+  /** With `rows: 'records'`: the record kind. */
+  records?: string;
+  where?: readonly ExportFilter[];
   columns: readonly ExportColumn[];
 }
 

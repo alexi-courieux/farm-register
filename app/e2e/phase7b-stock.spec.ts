@@ -5,6 +5,7 @@
  * Roadmap Phase 7b: the stock module. A product is added and received, a treatment takes it out
  * of stock from its lot, and the low-stock reminder shows.
  */
+import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { go, registerGoat, setUpGoatFarm } from './helpers';
 
@@ -56,5 +57,27 @@ test('phase 7b: receive a product, use it in a treatment, see it running low', a
     await expect(row.getByRole('cell', { name: '40' })).toBeVisible();
     await row.getByRole('link', { name: 'Wormer' }).click();
     await expect(page.getByText(/From stock: 60 mL, lot A1/)).toBeVisible();
+  });
+
+  await test.step('the medicine log: what came in and what was given, with the lot', async () => {
+    await go(page, 'Register and exports');
+    const received = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Spreadsheet: Medicines and vaccines received' }).click();
+    const lines = (await readFile(await (await received).path(), 'utf8')).replace(/^﻿/, '').trim().split('\r\n');
+    expect(lines[0]).toContain('Date;Product;Quantity;Unit;Lot no.;Use by');
+    expect(lines).toHaveLength(2);
+    expect(lines[1]).toMatch(/;Wormer;100;mL;A1;/);
+
+    const given = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Spreadsheet: Treatments and vaccinations given' }).click();
+    const given_lines = (await readFile(await (await given).path(), 'utf8')).replace(/^﻿/, '').trim().split('\r\n');
+    expect(given_lines).toHaveLength(2);
+    expect(given_lines[1]).toMatch(/;FR12345600001;Wormer;60 ml;A1;/);
+
+    // Levels: 40 mL left in lot A1.
+    const levels = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Spreadsheet: Stock levels' }).click();
+    const level_lines = (await readFile(await (await levels).path(), 'utf8')).replace(/^﻿/, '').trim().split('\r\n');
+    expect(level_lines[1]).toMatch(/^Wormer;Medicine;A1;40;mL;/);
   });
 });

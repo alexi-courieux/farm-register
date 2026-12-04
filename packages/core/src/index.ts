@@ -12,6 +12,7 @@ import { MODULE_API_VERSION } from '@farm-register/module-sdk';
 export const SUPPORTED_MODULE_API_VERSIONS: readonly number[] = [MODULE_API_VERSION];
 
 export * from './events.ts';
+export * from './export-rows.ts';
 export * from './ids.ts';
 export * from './identifiers.ts';
 export * from './paths.ts';

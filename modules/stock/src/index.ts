@@ -41,6 +41,80 @@ const lotOfItem = { kind: 'stock', key: { paths: ['payload.lot_number'] }, subje
 /** The same record, from a core entry that names the product (`product_ref`). */
 const lotOfRef = { kind: 'stock', key: { paths: ['payload.product_ref.item_id', 'payload.product_ref.lot_number'] } } as const;
 
+const PRODUCT = { field: 'item_name', label: 'col.product', width: 1.4 } as const;
+const UNIT = { field: 'item_unit', label: 'col.unit', format: 'enum:unit', width: 0.6 } as const;
+const REMARK = { field: 'note', label: 'col.note', width: 1.3 } as const;
+const CORRECTION = { field: 'reason_note', label: 'col.correction', width: 1.3 } as const;
+
+const LEVEL_COLUMNS = [
+  PRODUCT,
+  { field: 'item_category', label: 'col.category', format: 'enum:category' },
+  { field: 'lot_number', label: 'col.lot' },
+  { field: 'on_hand', label: 'col.on_hand', format: 'number', width: 0.8 },
+  UNIT,
+  { field: 'expires_on', label: 'col.expires_on', format: 'date' },
+  { field: 'last_received_at', label: 'col.last_received', format: 'date' },
+] as const;
+
+const DELIVERY_COLUMNS = [
+  { field: 'date', label: 'col.date', format: 'date' },
+  PRODUCT,
+  { field: 'quantity', label: 'col.quantity', format: 'number', width: 0.8 },
+  UNIT,
+  { field: 'lot_number', label: 'col.lot' },
+  { field: 'expires_on', label: 'col.expires_on', format: 'date' },
+  { field: 'supplier_name', label: 'col.supplier', width: 1.3 },
+  { field: 'invoice_number', label: 'col.invoice' },
+  { field: 'price_eur', label: 'col.price_eur', format: 'number', width: 0.8 },
+  CORRECTION,
+] as const;
+
+const USED_COLUMNS = [
+  { field: 'date', label: 'col.date', format: 'date' },
+  PRODUCT,
+  { field: 'quantity', label: 'col.quantity', format: 'number', width: 0.8 },
+  UNIT,
+  { field: 'lot_number', label: 'col.lot' },
+  { field: 'group_name', label: 'col.group' },
+  REMARK,
+  CORRECTION,
+] as const;
+
+const DISCARDED_COLUMNS = [
+  { field: 'date', label: 'col.date', format: 'date' },
+  PRODUCT,
+  { field: 'quantity', label: 'col.quantity', format: 'number', width: 0.8 },
+  UNIT,
+  { field: 'lot_number', label: 'col.lot' },
+  { field: 'reason', label: 'col.reason', format: 'enum:reason' },
+  REMARK,
+  CORRECTION,
+] as const;
+
+const COUNT_COLUMNS = [
+  { field: 'date', label: 'col.date', format: 'date' },
+  PRODUCT,
+  { field: 'counted_quantity', label: 'col.counted', format: 'number', width: 0.8 },
+  UNIT,
+  { field: 'lot_number', label: 'col.lot' },
+  REMARK,
+  CORRECTION,
+] as const;
+
+/** Treatments and vaccinations (core events), with the lot taken from stock when one was picked. */
+const GIVEN_COLUMNS = [
+  { field: 'date', label: 'col.date', format: 'date' },
+  { field: 'animals', label: 'col.animals', width: 2 },
+  { field: 'product', label: 'col.product', width: 1.4 },
+  { field: 'quantity', label: 'col.quantity', width: 0.8 },
+  { field: 'lot', label: 'col.lot' },
+  { field: 'prescriber', label: 'col.prescriber' },
+  { field: 'prescription_number', label: 'col.prescription' },
+  { field: 'meat_until', label: 'col.meat_until', format: 'date' },
+  { field: 'milk_until', label: 'col.milk_until', format: 'date' },
+  { field: 'note', label: 'col.correction', width: 1.2 },
+] as const;
+
 export const stockModule = defineModule({
   id: 'stock',
   version: '0.1.0',
@@ -236,6 +310,40 @@ export const stockModule = defineModule({
       scope: 'stock.write',
     },
   ],
+  exports: [
+    {
+      id: 'stock',
+      title: 'export.stock',
+      description: 'export.stock_help',
+      sections: [
+        { id: 'levels', title: 'export.levels', rows: 'records', records: 'stock', columns: [...LEVEL_COLUMNS] },
+        { id: 'deliveries', title: 'export.deliveries', rows: 'events', events: ['stock.received'], columns: [...DELIVERY_COLUMNS] },
+        { id: 'used', title: 'export.used', rows: 'events', events: ['stock.consumed'], columns: [...USED_COLUMNS] },
+        { id: 'discarded', title: 'export.discarded', rows: 'events', events: ['stock.discarded'], columns: [...DISCARDED_COLUMNS] },
+        { id: 'counts', title: 'export.counts', rows: 'events', events: ['stock.adjusted'], columns: [...COUNT_COLUMNS] },
+      ],
+    },
+    {
+      // What came in and what was given, with lot numbers: for the vet's visit and inspections.
+      id: 'medicines',
+      title: 'export.medicines',
+      description: 'export.medicines_help',
+      sections: [
+        { id: 'deliveries', title: 'export.med_deliveries', rows: 'events', events: ['stock.received'], where: [{ field: 'item_category', in: ['medicine', 'vaccine'] }], columns: [...DELIVERY_COLUMNS] },
+        { id: 'given', title: 'export.med_given', rows: 'treatments', columns: [...GIVEN_COLUMNS] },
+      ],
+    },
+    {
+      // Purchases and use of feed, for organic certification and the accountant.
+      id: 'feed',
+      title: 'export.feed',
+      description: 'export.feed_help',
+      sections: [
+        { id: 'deliveries', title: 'export.feed_deliveries', rows: 'events', events: ['stock.received'], where: [{ field: 'item_category', in: ['feed'] }], columns: [...DELIVERY_COLUMNS] },
+        { id: 'used', title: 'export.feed_used', rows: 'events', events: ['stock.consumed'], where: [{ field: 'item_category', in: ['feed'] }], columns: [...USED_COLUMNS] },
+      ],
+    },
+  ],
   contributions: {
     navTabs: [
       {
@@ -320,6 +428,43 @@ export const stockModule = defineModule({
       'reminder.lot_expiry': '{{what}}: use by {{date}}',
       'tab.stock': 'Stock',
       'tab.lots': 'Lots',
+      'export.stock': 'Stock',
+      'export.stock_help': 'What is in stock, and what was received, used, thrown away and counted.',
+      'export.levels': 'Stock levels',
+      'export.deliveries': 'Deliveries',
+      'export.used': 'Used',
+      'export.discarded': 'Thrown away',
+      'export.counts': 'Stock counts',
+      'export.medicines': 'Medicine log',
+      'export.medicines_help': 'Medicines and vaccines received, and treatments given, with lot numbers. For the vet and for inspections.',
+      'export.med_deliveries': 'Medicines and vaccines received',
+      'export.med_given': 'Treatments and vaccinations given',
+      'export.feed': 'Feed purchases',
+      'export.feed_help': 'Feed received and used, for organic certification and the accountant.',
+      'export.feed_deliveries': 'Feed received',
+      'export.feed_used': 'Feed used',
+      'col.product': 'Product',
+      'col.category': 'Type',
+      'col.lot': 'Lot no.',
+      'col.on_hand': 'In stock',
+      'col.unit': 'Unit',
+      'col.expires_on': 'Use by',
+      'col.last_received': 'Last received',
+      'col.date': 'Date',
+      'col.quantity': 'Quantity',
+      'col.supplier': 'Supplier',
+      'col.invoice': 'Invoice / delivery note',
+      'col.price_eur': 'Price (€)',
+      'col.group': 'Group',
+      'col.note': 'Note',
+      'col.correction': 'Correction',
+      'col.reason': 'Why',
+      'col.counted': 'Counted',
+      'col.animals': 'Animals',
+      'col.prescriber': 'Prescriber',
+      'col.prescription': 'Prescription no.',
+      'col.meat_until': 'Meat withdrawal until',
+      'col.milk_until': 'Milk withdrawal until',
     },
     fr: {
       'module.name': 'Stocks',
@@ -372,6 +517,43 @@ export const stockModule = defineModule({
       'reminder.lot_expiry': '{{what}} : à utiliser avant le {{date}}',
       'tab.stock': 'Stocks',
       'tab.lots': 'Lots',
+      'export.stock': 'Stocks',
+      'export.stock_help': 'Ce qui est en stock, et ce qui a été reçu, utilisé, jeté et compté.',
+      'export.levels': 'Niveaux de stock',
+      'export.deliveries': 'Réceptions',
+      'export.used': 'Utilisations',
+      'export.discarded': 'Mises au rebut',
+      'export.counts': 'Inventaires',
+      'export.medicines': 'Registre des médicaments',
+      'export.medicines_help': 'Médicaments et vaccins reçus, et traitements donnés, avec les numéros de lot. Pour le vétérinaire et les contrôles.',
+      'export.med_deliveries': 'Médicaments et vaccins reçus',
+      'export.med_given': 'Traitements et vaccinations réalisés',
+      'export.feed': 'Achats d’aliments',
+      'export.feed_help': 'Aliments reçus et utilisés, pour la certification bio et le comptable.',
+      'export.feed_deliveries': 'Aliments reçus',
+      'export.feed_used': 'Aliments utilisés',
+      'col.product': 'Produit',
+      'col.category': 'Type',
+      'col.lot': 'N° de lot',
+      'col.on_hand': 'En stock',
+      'col.unit': 'Unité',
+      'col.expires_on': 'À utiliser avant',
+      'col.last_received': 'Dernière réception',
+      'col.date': 'Date',
+      'col.quantity': 'Quantité',
+      'col.supplier': 'Fournisseur',
+      'col.invoice': 'Facture / bon de livraison',
+      'col.price_eur': 'Prix (€)',
+      'col.group': 'Groupe',
+      'col.note': 'Remarque',
+      'col.correction': 'Correction',
+      'col.reason': 'Pourquoi',
+      'col.counted': 'Compté',
+      'col.animals': 'Animaux',
+      'col.prescriber': 'Prescripteur',
+      'col.prescription': 'N° d’ordonnance',
+      'col.meat_until': 'Fin d’attente viande',
+      'col.milk_until': 'Fin d’attente lait',
     },
   },
 });
