@@ -296,6 +296,7 @@
     "removeLot": "Remove this lot",
     "addLot": "Add another lot",
     "quantityFromLot": "Quantity from this lot ({{unit}})",
+    "lastDay": "Last day: {{date}}.",
     "totalUsed": "Total used: {{quantity}} {{unit}}",
     "dosePerAnimal": "That is {{dose}} {{unit}} per animal ({{count}} animals). The dose is filled in for you."
   },
@@ -372,6 +373,9 @@
       "reminder_done": "Removed from To do"
     }
   },
+  "fieldHelp": {
+    "duration_days": "How many days the treatment is given, counting the first day. This is not the withdrawal period: that is set below."
+  },
   "fields": {
     "species": "Species",
     "sex": "Sex",
@@ -404,7 +408,7 @@
     "route": "Route",
     "administered_by": "Given by",
     "prescription_id": "Prescription",
-    "duration_days": "Duration (days)",
+    "duration_days": "Treatment length (days)",
     "meat_withdrawal_until": "Meat withdrawal until",
     "milk_withdrawal_until": "Milk withdrawal until",
     "prescriber_party_id": "Vet",

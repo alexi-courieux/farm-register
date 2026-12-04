@@ -4,7 +4,7 @@
 // @vitest-environment node
 import { effectiveEvents, type FarmEvent, type SubjectRef } from '@farm-register/core';
 import { describe, expect, it } from 'vitest';
-import { applicablePrescriptions, pastValues, prescriptionMedicines } from './past-entries';
+import { applicablePrescriptions, mergeNames, pastValues, prescriptionMedicines } from './past-entries';
 
 const uid = (n: number) => `00000000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const animal = (id: string): SubjectRef => ({ kind: 'animal', id });
@@ -69,5 +69,12 @@ describe('pastValues', () => {
   it('stops at the maximum', () => {
     const events = Array.from({ length: 5 }, (_, i) => ev('core.treatment', `2026-01-0${i + 1}`, [animal(DOE)], { product_name: `P${i}` }));
     expect(pastValues(events, 'product_name', 2)).toEqual(['P4', 'P3']);
+  });
+});
+
+describe('mergeNames', () => {
+  it('keeps the order of the lists, each name once whatever its case, and drops blanks', () => {
+    expect(mergeNames(['Camille'], ['camille', 'Sam', '  '], ['Vera', 'SAM', ' Marc '])).toEqual(['Camille', 'Sam', 'Vera', 'Marc']);
+    expect(mergeNames([], [])).toEqual([]);
   });
 });

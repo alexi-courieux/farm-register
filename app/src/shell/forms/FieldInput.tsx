@@ -6,13 +6,14 @@ import { useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { ChoiceButtons, Field, NativeSelect, Notice } from '@/components/form';
+import { SuggestInput } from '@/components/suggest-input';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useEffectiveEvents, useFarm } from '@/data/farm-context';
 import { addDays } from '@/data/time';
 import { useLabels } from '@/lib/labels';
 import { SUGGEST_FROM_PAST } from './core-ui';
-import { pastValues } from './past-entries';
+import { mergeNames, pastValues } from './past-entries';
 import { WithNewGroup, WithNewParty, WithNewPrescription } from './CreateNew';
 import { AnimalSelect, GroupSelect, PartySelect, PrescriptionSelect } from './pickers';
 import { resolve, type FormField, type FormValue, type FormValues } from './schema';
@@ -52,7 +53,7 @@ interface Props {
 export function FieldInput({ eventType, field, value, onChange, error, nestedError, hiddenValues = [], values = {}, eventDate, noCreate = false, animalIds, moduleSubjectId, unit }: Props) {
   const { t } = useTranslation();
   const labels = useLabels();
-  const { registry, projection } = useFarm();
+  const { registry, projection, users, currentUser } = useFarm();
   const effective = useEffectiveEvents();
   const id = useId();
   const { schema, ui, name } = field;
@@ -60,8 +61,17 @@ export function FieldInput({ eventType, field, value, onChange, error, nestedErr
   const suggest = SUGGEST_FROM_PAST.has(field.name);
   const moduleId = eventType.split('.')[0] ?? '';
   const suggestions = useMemo(
-    () => (ui.suggestFrom && moduleSubjectId ? recordValues(projection, moduleId, ui.suggestFrom.record, ui.suggestFrom.field, moduleSubjectId) : suggest ? pastValues(effective, field.name) : []),
-    [suggest, effective, field.name, ui.suggestFrom, moduleSubjectId, projection, moduleId],
+    () => {
+      if (ui.suggestFrom && moduleSubjectId) return recordValues(projection, moduleId, ui.suggestFrom.record, ui.suggestFrom.field, moduleSubjectId);
+      if (!suggest) return [];
+      const past = pastValues(effective, field.name);
+      // A person's name: whoever is recording, what was typed before, then the farm's other people and its vets.
+      const vets = [...(projection?.subjects.values() ?? [])].flatMap((s) => (s.kind === 'party' && s.roles.includes('vet') ? [s.name] : []));
+      if (field.name === 'administered_by') return mergeNames(currentUser ? [currentUser.name] : [], past, users.filter((u) => !u.disabled_at).map((u) => u.name), vets);
+      if (field.name === 'prescriber_name') return mergeNames(past, vets);
+      return past;
+    },
+    [suggest, effective, field.name, ui.suggestFrom, moduleSubjectId, projection, moduleId, users, currentUser],
   );
   // With the unit when the module says how ("Quantity (mL)"), else the field's own label.
   const withUnit = unit && moduleId !== 'core' ? t(`field.${name}_unit`, { ns: moduleNamespace(moduleId), unit, defaultValue: '' }) : '';
@@ -165,24 +175,20 @@ export function FieldInput({ eventType, field, value, onChange, error, nestedErr
   } else if (ui.widget === 'textarea' || (schema.maxLength ?? 0) > 500) {
     control = <Textarea id={id} value={str} required={field.required} onChange={(e) => set(e.target.value)} rows={3} />;
   } else {
-    control = <Input id={id} type={schema.format === 'email' ? 'email' : 'text'} value={str} required={field.required} onChange={(e) => set(e.target.value)} list={suggestions.length ? `${id}-past` : undefined} autoComplete="off" />;
-    if (suggestions.length)
-      control = (
-        <>
-          {control}
-          <datalist id={`${id}-past`}>
-            {suggestions.map((v) => (
-              <option key={v} value={v}>
-                {v}
-              </option>
-            ))}
-          </datalist>
-        </>
-      );
+    control = suggestions.length ? (
+      <SuggestInput id={id} type={schema.format === 'email' ? 'email' : 'text'} value={str} required={field.required} onChange={set} suggestions={suggestions} />
+    ) : (
+      <Input id={id} type={schema.format === 'email' ? 'email' : 'text'} value={str} required={field.required} onChange={(e) => set(e.target.value)} autoComplete="off" />
+    );
   }
 
+  // A core field's own explanation (strings `fieldHelp.<name>`), or the module's `help`. A treatment's length also says its last day.
+  const days = Number(str.replace(',', '.'));
+  const lastDay = name === 'duration_days' && eventDate && Number.isInteger(days) && days >= 1 ? t('record.lastDay', { date: labels.date(addDays(eventDate, days - 1)) }) : '';
+  const fieldHelp = [ui.help ? labels.module(eventType.split('.')[0] ?? '', ui.help) : moduleId === 'core' ? t(`fieldHelp.${name}`, { defaultValue: '' }) : '', lastDay].filter(Boolean).join(' ') || undefined;
+
   return (
-    <Field label={label} htmlFor={id} required={field.required} error={error} help={ui.help ? labels.module(eventType.split('.')[0] ?? '', ui.help) : undefined}>
+    <Field label={label} htmlFor={id} required={field.required} error={error} help={fieldHelp}>
       {control}
     </Field>
   );

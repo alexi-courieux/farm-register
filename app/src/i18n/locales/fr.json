@@ -296,6 +296,7 @@
     "removeLot": "Retirer ce lot",
     "addLot": "Ajouter un autre lot",
     "quantityFromLot": "Quantité prise dans ce lot ({{unit}})",
+    "lastDay": "Dernier jour : {{date}}.",
     "totalUsed": "Total utilisé : {{quantity}} {{unit}}",
     "dosePerAnimal": "Soit {{dose}} {{unit}} par animal ({{count}} animaux). La dose est remplie pour vous."
   },
@@ -372,6 +373,9 @@
       "reminder_done": "Retiré de la liste À faire"
     }
   },
+  "fieldHelp": {
+    "duration_days": "Nombre de jours pendant lesquels le traitement est donné, en comptant le premier jour. Ce n'est pas le délai d'attente : il se règle plus bas."
+  },
   "fields": {
     "species": "Espèce",
     "sex": "Sexe",
@@ -404,7 +408,7 @@
     "route": "Voie",
     "administered_by": "Administré par",
     "prescription_id": "Ordonnance",
-    "duration_days": "Durée (jours)",
+    "duration_days": "Durée du traitement (jours)",
     "meat_withdrawal_until": "Attente viande jusqu'au",
     "milk_withdrawal_until": "Attente lait jusqu'au",
     "prescriber_party_id": "Vétérinaire",

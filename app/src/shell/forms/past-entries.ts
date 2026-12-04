@@ -55,3 +55,22 @@ export function pastValues(effective: readonly FarmEvent[], field: string, max =
   }
   return out.slice(0, max);
 }
+
+/**
+ * Names offered for a field about a person: those first, in order, then what was typed before,
+ * then the other people of the farm and its vets, each name once (compared without case).
+ */
+export function mergeNames(...lists: readonly (readonly string[])[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const list of lists) {
+    for (const raw of list) {
+      const name = raw.trim();
+      const key = name.toLocaleLowerCase();
+      if (!name || seen.has(key)) continue;
+      seen.add(key);
+      out.push(name);
+    }
+  }
+  return out;
+}

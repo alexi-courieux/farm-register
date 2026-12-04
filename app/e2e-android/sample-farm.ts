@@ -60,8 +60,8 @@ export async function buildSampleFarm(now: Date = new Date()): Promise<SampleFar
   await store.setupFarm({ name: farmName, holding_number: `${GOAT_MARK}00`, country: 'fr', species: ['goat', 'cattle'], owner: { name: 'Camille' } });
   await store.setModuleEnabled('dairy', true);
   await store.setModuleEnabled('stock', true);
-  await store.addUser({ name: 'Sam (employee)', role: 'employee', pin: '1234' });
-  await store.addUser({ name: 'Vera (vet)', role: 'vet', pin: '1234' });
+  await store.addUser({ name: 'Sam', role: 'employee', pin: '1234' });
+  await store.addUser({ name: 'Vera', role: 'vet', pin: '1234' });
 
   const id = () => uuidv7(clock);
   let count = 0;

@@ -108,10 +108,25 @@ test('create a missing contact, group, prescription or animal from the event for
 
   await test.step('a medicine typed before is offered', async () => {
     await page.goto('/record?type=core.vaccination');
-    const product = page.getByLabel('Product');
-    const list = await product.getAttribute('list');
-    expect(list).toBeTruthy();
-    await expect(page.locator(`datalist[id="${list}"] option`)).toHaveText(['Oxytetracycline']);
+    const product = page.getByRole('combobox', { name: 'Product' });
+    await product.focus();
+    // Drawn under the field (not the browser's own list), and a tap fills it.
+    await expect(page.getByRole('listbox').getByRole('option')).toHaveText(['Oxytetracycline']);
+    await page.getByRole('listbox').getByRole('option', { name: 'Oxytetracycline' }).click();
+    await expect(product).toHaveValue('Oxytetracycline');
+    await expect(page.getByRole('listbox')).toHaveCount(0);
+  });
+
+  await test.step('"Given by" offers the person recording', async () => {
+    await page.goto('/record?type=core.treatment');
+    await page.getByRole('combobox', { name: 'Given by' }).focus();
+    await expect(page.getByRole('listbox').getByRole('option', { name: 'Alex' })).toBeVisible();
+    await page.getByRole('listbox').getByRole('option', { name: 'Alex' }).click();
+    await expect(page.getByRole('combobox', { name: 'Given by' })).toHaveValue('Alex');
+    // The treatment's length says what it is, and its last day.
+    await page.getByLabel('Treatment length (days)').fill('3');
+    await expect(page.getByText(/not the withdrawal period/)).toBeVisible();
+    await expect(page.getByText(/Last day:/)).toBeVisible();
   });
 
   await test.step('an animal not found is registered from the picker, then picked', async () => {
