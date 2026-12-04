@@ -194,6 +194,11 @@
     "leftOn": "{{name}}: {{cause}} on {{date}}",
     "hiddenByFilters": "{{name}} (hidden by the filters)"
   },
+  "guard": {
+    "title": "Leave without saving?",
+    "text": "What you started here is not saved yet.",
+    "leave": "Leave without saving"
+  },
   "scan": {
     "off": "Scan mode",
     "on": "Scan mode on",

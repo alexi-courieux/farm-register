@@ -18,6 +18,7 @@ import { occurredAtFor, toLocalIso } from '@/data/time';
 import { useLabels } from '@/lib/labels';
 import { useIssueText } from '@/shell/forms/EventForm';
 import { AnimalSelect } from '@/shell/forms/pickers';
+import { useUnsavedGuard } from '@/shell/forms/unsaved-guard';
 import { registrationDrafts, suggestedBreed } from './registration';
 
 export interface RegisterAnimalInitial {
@@ -35,6 +36,7 @@ export function RegisterAnimalForm({ initial = {}, inDialog = false, onSaved }: 
   const { registry, projection, events } = useFarm();
   const labels = useLabels();
   const issueText = useIssueText();
+  const guard = useUnsavedGuard(!inDialog);
   const species = registry?.species ?? [];
   const [form, setForm] = useState({ species: initial.species ?? (species.length === 1 ? (species[0]?.id ?? '') : ''), sex: initial.sex ?? '', birth_date: '', breed: '', name: '', national: initial.national ?? '', eid: initial.eid ?? '', origin: 'initial_inventory', dam: '', sire: '' });
   const [errors, setErrors] = useState<ValidationIssue[]>([]);
@@ -88,6 +90,7 @@ export function RegisterAnimalForm({ initial = {}, inDialog = false, onSaved }: 
       return;
     }
     setErrors([]);
+    guard.markSaved();
     if (another) {
       setSaved(form.name.trim() || normalizeIdentifier(form.national) || t('common.saved'));
       set({ sex: '', birth_date: '', name: '', national: '', eid: '', dam: '', sire: '' });
@@ -113,7 +116,8 @@ export function RegisterAnimalForm({ initial = {}, inDialog = false, onSaved }: 
 
   return (
     <>
-      <form onSubmit={onSubmit} className="max-w-xl space-y-5" noValidate>
+      {guard.dialog}
+      <form onSubmit={onSubmit} className="max-w-xl space-y-5" noValidate {...guard.formProps}>
         {saved ? <Notice tone="success">{t('animals.savedNamed', { name: saved })}</Notice> : null}
         {errors.length ? <Notice tone="error">{t('common.fixErrors')}</Notice> : null}
 
@@ -143,11 +147,11 @@ export function RegisterAnimalForm({ initial = {}, inDialog = false, onSaved }: 
             <div className="mt-2 flex flex-wrap gap-2">
               {existing.status === 'exited' ? (
                 <Button asChild>
-                  <Link to={`/record?type=core.movement&animal=${existing.id}&direction=in`}>{t('animals.bringBackNamed', { name: existing.name ?? typedId })}</Link>
+                  <Link onClick={guard.markSaved} to={`/record?type=core.movement&animal=${existing.id}&direction=in`}>{t('animals.bringBackNamed', { name: existing.name ?? typedId })}</Link>
                 </Button>
               ) : null}
               <Button asChild variant="outline">
-                <Link to={`/animals/${existing.id}`}>{t('animals.openNamed', { name: existing.name ?? typedId })}</Link>
+                <Link onClick={guard.markSaved} to={`/animals/${existing.id}`}>{t('animals.openNamed', { name: existing.name ?? typedId })}</Link>
               </Button>
             </div>
           </Notice>

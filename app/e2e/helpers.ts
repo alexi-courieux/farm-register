@@ -5,7 +5,7 @@
 import { expect, type Page } from '@playwright/test';
 
 /** Client-side navigation, waiting for the new page so fields of the old one can't be filled by mistake. */
-export async function go(page: Page, link: string, heading = link) {
+export async function go(page: Page, link: string, heading = link, leaveStartedForm = true) {
   // Phones show Herd, Animals and Record in the bottom bar; the rest is under More.
   // After a reload the app is still loading: wait for its navigation before looking in it.
   await expect(page.getByRole('navigation').filter({ visible: true }).first()).toBeVisible();
@@ -13,9 +13,20 @@ export async function go(page: Page, link: string, heading = link) {
   if (await direct.count()) await direct.first().click();
   else {
     await page.getByRole('navigation').getByRole('link', { name: 'More', exact: true }).click();
-    await page.getByRole('main').getByRole('link', { name: link, exact: true }).click();
+    const item = page.getByRole('main').getByRole('link', { name: link, exact: true });
+    const leaveMore = page.getByRole('button', { name: 'Leave without saving' });
+    if (leaveStartedForm) {
+      await Promise.race([item.waitFor(), leaveMore.waitFor()]);
+      if (await leaveMore.isVisible()) await leaveMore.click();
+    }
+    await item.click();
   }
-  await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+  const title = page.getByRole('heading', { level: 1, name: heading });
+  const leave = page.getByRole('button', { name: 'Leave without saving' });
+  // A form that was started asks first: these tests move on, a test of the guard itself passes `false`.
+  if (leaveStartedForm) await Promise.race([title.waitFor(), leave.waitFor()]);
+  if (leaveStartedForm && (await leave.isVisible())) await leave.click();
+  await expect(title).toBeVisible();
 }
 
 export async function registerGoat(page: Page, name: string, id: string, sex: 'Female' | 'Male', another: boolean) {

@@ -20,6 +20,7 @@ import { useLabels } from '@/lib/labels';
 import { useWarningText } from '@/shell/Flash';
 import { useIssueText } from '@/shell/forms/EventForm';
 import { AnimalSelect } from '@/shell/forms/pickers';
+import { useUnsavedGuard } from '@/shell/forms/unsaved-guard';
 import { suggestedBreed } from '../animals/registration';
 
 interface Row {
@@ -55,6 +56,7 @@ export function BirthForm({ damId = '', onDone }: { damId?: string; onDone: (r: 
   const [rows, setRows] = useState<Row[]>(() => [emptyRow(breedFor(damId, ''))]);
   const [errors, setErrors] = useState<ValidationIssue[]>([]);
   const [busy, setBusy] = useState(false);
+  const guard = useUnsavedGuard();
   const warningText = useWarningText();
   // The same kidding entered twice? Said before saving (a late newborn is added to the birth instead).
   const byId = useEventsById();
@@ -102,12 +104,16 @@ export function BirthForm({ damId = '', onDone }: { damId?: string; onDone: (r: 
       },
     ]);
     setBusy(false);
-    if (result.ok) onDone(result);
+    if (result.ok) {
+      guard.markSaved();
+      onDone(result);
+    }
     else setErrors(result.reason === 'forbidden' ? [{ code: 'forbidden', message: '' }] : result.errors);
   };
 
   return (
-    <form onSubmit={submit} className="space-y-5" noValidate>
+    <form onSubmit={submit} className="space-y-5" noValidate {...guard.formProps}>
+      {guard.dialog}
       {errors.length ? <Notice tone="error" reveal={errors}>{errors.map(issueText).join(' ')}</Notice> : null}
       {duplicate.length ? <Notice tone="warning">{duplicate.map(warningText).join(' ')}</Notice> : null}
       <Field label={t('record.dam')} htmlFor="birth-dam" required error={!dam && errors.length ? t('record.damRequired') : undefined}>

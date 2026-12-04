@@ -6,7 +6,7 @@
  * Also used to correct an existing event (which records a core.correction).
  */
 import { normalizeIdentifier, recordKey, stateCheckIssues, uuidv7, type AttachmentRef, type FarmEvent, type SubjectRef, type ValidationIssue } from '@farm-register/core';
-import { useId, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChoiceButtons, Field, FormActions, NativeSelect, Notice } from '@/components/form';
 import { Button } from '@/components/ui/button';
@@ -25,6 +25,7 @@ import { CORE_UI } from './core-ui';
 import { WithNewGroup } from './CreateNew';
 import { FieldInput } from './FieldInput';
 import { animalTitle } from '@/features/animals/display';
+import { useUnsavedGuard } from './unsaved-guard';
 import { AnimalMultiSelect, AnimalSelect, GroupSelect } from './pickers';
 import { ReasonChips } from './ReasonChips';
 import { formFields, fromPayload, toPayload, type AppUiSchema, type FormValue, type FormValues } from './schema';
@@ -183,6 +184,14 @@ export function EventForm({ type, initialAnimals = [], initialSubjects: initialM
   const [errors, setErrors] = useState<ValidationIssue[]>([]);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const guard = useUnsavedGuard(!inDialog);
+  // Animals, a group or a product picked with buttons don't send input events.
+  const picked = animalIds.length + (groupId ? 1 : 0) + Object.values(moduleIds).filter(Boolean).length;
+  const { markStarted } = guard;
+  const initialSubjectCount = initialSubjects.length;
+  useEffect(() => {
+    if (picked > initialSubjectCount) markStarted();
+  }, [picked, markStarted, initialSubjectCount]);
   // Another species picked: take the prefilled product and withdrawal back out.
   const pickedSpecies = speciesOf(animalIds[0]);
   const [prefillDropped, setPrefillDropped] = useState(false);
@@ -311,6 +320,7 @@ export function EventForm({ type, initialAnimals = [], initialSubjects: initialM
         for (const f of files) attachments.push(await store.saveAttachment(f, f.name));
         result = await store.appendEvents([{ type, occurred_at: occurredAtFor(date), subjects, payload, attachments }]);
       }
+      if (result.ok) guard.markSaved();
       if (result.ok && next) {
         // Keep the date and the product; empty the animal and what changes from one animal to the next.
         const names = animalIds.map((id) => projection?.subjects.get(id)).map((a) => (a?.kind === 'animal' ? animalTitle(a, registry) : ''));
@@ -344,7 +354,7 @@ export function EventForm({ type, initialAnimals = [], initialSubjects: initialM
   const offerNext = !correcting && type !== 'core.exit' && !inDialog && (singleAnimal || nextProduct);
 
   return (
-    <form onSubmit={submit} className="space-y-5" noValidate>
+    <form onSubmit={submit} className="space-y-5" noValidate {...guard.formProps}>
       {prefilled && !prefillDropped ? <Notice>{t('record.prefilled', { date: labels.date(prefilled.at), product: prefilled.product })}</Notice> : null}
       {run ? <Notice tone="success">{t(nextProduct ? 'record.savedRunProduct' : 'record.savedRun', { what: labels.eventType(type), name: run.last, count: run.count })}</Notice> : null}
       {run?.warnings.length ? <Notice tone="warning">{t('record.warnings', { list: run.warnings.map(warningText).join(' ') })}</Notice> : null}
@@ -445,6 +455,7 @@ export function EventForm({ type, initialAnimals = [], initialSubjects: initialM
         ) : null}
       </FormActions>
 
+      {guard.dialog}
       <Dialog open={confirming} onOpenChange={setConfirming}>
         <DialogContent>
           <DialogHeader>

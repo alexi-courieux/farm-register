@@ -194,6 +194,11 @@
     "leftOn": "{{name}} : {{cause}} le {{date}}",
     "hiddenByFilters": "{{name}} (masqué par les filtres)"
   },
+  "guard": {
+    "title": "Quitter sans enregistrer ?",
+    "text": "Ce que vous avez commencé n'est pas encore enregistré.",
+    "leave": "Quitter sans enregistrer"
+  },
   "scan": {
     "off": "Mode lecteur",
     "on": "Mode lecteur activé",
