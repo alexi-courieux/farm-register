@@ -80,3 +80,4 @@ deploy/restic-password
 !server/internal/web/dist/
 server/internal/web/dist/*
 !server/internal/web/dist/.gitkeep
+app/sample-farm.zip

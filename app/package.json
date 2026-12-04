@@ -17,6 +17,7 @@
     "android:release": "vite build && cap sync android && node scripts/gradlew.mjs bundleRelease assembleRelease",
     "android:smoke": "node e2e-android/smoke.mjs",
     "android:bench": "node e2e-android/bench.mjs",
+    "sample:farm": "node e2e-android/sample.mjs",
     "android:background": "node e2e-android/background.mjs",
     "android:tokens": "node e2e-android/secure-tokens.mjs",
     "android:passkeys": "node e2e-android/passkeys.mjs",
