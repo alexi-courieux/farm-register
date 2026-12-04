@@ -106,10 +106,10 @@ describe('stock module', () => {
     expect(state.records.get(`stock/item/${WORMER}`)?.data['low_stock_at']).toBeUndefined();
   });
 
-  it('asks for the lot number when a use-by date is given, so each delivery keeps its own', () => {
+  it('warns, without blocking, when a use-by date is given with no lot number', () => {
     const validator = createValidator(registry);
     const withDate = ev('stock.received', { at: '2025-02-01', subjects: [item(WORMER)], payload: { quantity: 10, expires_on: '2026-01-31' } });
-    expect(validator.validate(withDate).errors).toMatchObject([{ code: 'requirement.lot_for_use_by', path: '/payload/lot_number' }]);
+    expect(validator.validate(withDate)).toMatchObject({ ok: true, errors: [], warnings: [{ code: 'requirement.lot_for_use_by', path: '/payload/lot_number' }] });
     expect(validator.validate(received('2025-02-01', 10, 'A1', '2026-01-31')).errors).toEqual([]);
     // No date, no lot: still fine (a sack of feed).
     expect(validator.validate(received('2025-02-01', 10)).errors).toEqual([]);

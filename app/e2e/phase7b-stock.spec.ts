@@ -37,14 +37,14 @@ test('phase 7b: receive a product, use it in a treatment, see it running low', a
     // A delivery of two products: the first, then "Save and next product" for the second.
     await page.getByRole('link', { name: 'Received' }).click();
     await page.getByLabel('Quantity (kg)').fill('20');
+    // A use-by date without a lot number (an old unlabelled sack) is saved, with a warning.
+    await page.getByLabel('Use by').fill('2099-01-31');
     await page.getByRole('button', { name: 'Save and next product' }).click();
+    await expect(page.getByText(/No lot number: this use-by date replaces/)).toBeVisible();
     await expect(page.getByText('Received saved: Hay. Next product (1 saved so far).')).toBeVisible();
     await page.getByRole('combobox', { name: 'Product' }).selectOption({ label: 'Wormer' });
     await page.getByLabel('Quantity (mL)').fill('100');
-    // A use-by date needs the lot number: each delivery keeps its own.
     await page.getByLabel('Use by').fill('2099-06-30');
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.getByText('Give the lot number too: each delivery keeps its own use-by date.')).toBeVisible();
     await page.getByLabel('Lot / batch no.').fill('A1');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Wormer' })).toBeVisible();

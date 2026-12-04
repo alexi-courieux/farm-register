@@ -211,11 +211,12 @@ export const stockModule = defineModule({
   },
   requirements: [
     {
-      // Each delivery keeps its own use-by date: that needs its own lot number.
+      // Each delivery keeps its own use-by date only with its own lot number. A warning, not a
+      // block: a half-used bottle with no label still has to be entered.
       eventType: 'stock.received',
       when: { field: 'expires_on', present: true },
       require: ['lot_number'],
-      severity: 'error',
+      severity: 'warning',
       message: 'requirement.lot_for_use_by',
     },
   ],
@@ -442,7 +443,7 @@ export const stockModule = defineModule({
       'tab.stock': 'Stock',
       'tab.lots': 'Lots',
       'tab.low': 'Low',
-      'requirement.lot_for_use_by': 'Give the lot number too: each delivery keeps its own use-by date.',
+      'requirement.lot_for_use_by': 'No lot number: this use-by date replaces the one of any other stock of this product without a lot number.',
       'export.stock': 'Stock',
       'export.stock_help': 'What is in stock, and what was received, used, thrown away and counted.',
       'export.levels': 'Stock levels',
@@ -533,7 +534,7 @@ export const stockModule = defineModule({
       'tab.stock': 'Stocks',
       'tab.lots': 'Lots',
       'tab.low': 'Bas',
-      'requirement.lot_for_use_by': 'Indiquez aussi le n° de lot : chaque livraison garde sa propre date limite.',
+      'requirement.lot_for_use_by': "Pas de n° de lot : cette date limite remplace celle du reste du stock de ce produit sans n° de lot.",
       'export.stock': 'Stocks',
       'export.stock_help': 'Ce qui est en stock, et ce qui a été reçu, utilisé, jeté et compté.',
       'export.levels': 'Niveaux de stock',
