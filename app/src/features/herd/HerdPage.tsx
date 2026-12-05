@@ -37,7 +37,7 @@ function Stat({ label, value, to }: { label: string; value: number; to?: string 
 
 export function HerdPage() {
   const { t } = useTranslation();
-  const { projection, registry, farm } = useFarm();
+  const { projection, registry } = useFarm();
   const labels = useLabels();
   const can = useCan();
   const groups = useGroups();
@@ -50,7 +50,7 @@ export function HerdPage() {
   return (
     <section className="space-y-6">
       <PageHeader
-        title={farm?.name ?? t('herd.title')}
+        title={t('herd.title')}
         actions={
           <>
             {can('register.write') ? (
